@@ -13,11 +13,29 @@
 #ifndef __GLEXTENSIONS__
 #define __GLEXTENSIONS__
 
+#ifdef _MSC_VER
+#include "glext.h"
+#else
 #ifndef GL_GLEXT_VERSION
 #include <GL/glext.h>
 #endif
+#endif
 
-void ValidateUserConfig();
+
+struct GLExtensions
+{
+    int     OGLVersion;
+    bool    MMXEnable;
+
+    #define GLEXT_REF(n, r, t) bool _##n; //need a prefix to avoid conflict with GLEXT defined macros
+    #include "glext_list.h"
+    #undef GLEXT_REF
+};
+
+//GL extension from GL, but a little of them may be turned off by configs
+extern GLExtensions         GLExt;
+
+void GLEXT_Init();
 
 // Extensions Functions Declarations
 // This cannot have the same name as the prototype functions

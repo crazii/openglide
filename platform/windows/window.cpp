@@ -15,17 +15,21 @@
 
 #if !defined C_USE_SDL && defined WIN32
 
-#include <windows.h>
 #include <io.h>
 #include <math.h>
+#include <stdio.h>
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 #include "platform/window.h"
+
+ThreadLocal HGLRC hTLRC;
+static unsigned context_count;
 
 static HDC   hDC;
 static HGLRC hRC;
 static HWND  hWND;
+
 static struct
 {
     FxU16 red[ 256 ];
@@ -56,13 +60,13 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     mode_changed = false;
 
-    if ( UserConfig.InitFullScreen )
+    if ( CFG_GetInt("FullScreen") )
     {
+        mode_changed = SetScreenMode( width, height );
         SetWindowLong( hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
         MoveWindow( hwnd, 0, 0, width, height, false );
-        mode_changed = SetScreenMode( width, height );
     }
     else
     {
@@ -86,6 +90,12 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     hWND = hwnd;
 
     hDC = GetDC( hwnd );
+    if(hDC == NULL)
+    {
+        MessageBox(hwnd, "GetDC failed", "error", MB_OK);
+        exit (1);
+    }
+
     BitsPerPixel = GetDeviceCaps( hDC, BITSPIXEL );
 
     ZeroMemory( &pfd, sizeof( pfd ) );
@@ -98,7 +108,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     if ( !( PixFormat = ChoosePixelFormat( hDC, &pfd ) ) )
     {
-        MessageBox( NULL, "ChoosePixelFormat() failed:  "
+        MessageBox( hwnd, "ChoosePixelFormat() failed:  "
                     "Cannot find a suitable pixel format.", "Error", MB_OK );
         exit( 1 );
     } 
@@ -107,28 +117,28 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     // work correctly, so we SHOULD set this attributes, not doing that yet
     if ( !SetPixelFormat( hDC, PixFormat, &pfd ) )
     {
-        MessageBox( NULL, "SetPixelFormat() failed:  "
+        MessageBox( hwnd, "SetPixelFormat() failed:  "
                     "Cannot set format specified.", "Error", MB_OK );
         exit( 1 );
     } 
 
     DescribePixelFormat( hDC, PixFormat, sizeof( PIXELFORMATDESCRIPTOR ), &pfd );
-    GlideMsg( "ColorBits	= %d\n", pfd.cColorBits );
-    GlideMsg( "DepthBits	= %d\n", pfd.cDepthBits );
+    LOGM(INIT, "ColorBits	= %d\n", pfd.cColorBits );
+    LOGM(INIT, "DepthBits	= %d\n", pfd.cDepthBits );
 
     if ( pfd.cDepthBits > 16 )
     {
-        UserConfig.PrecisionFix = false;
+        CFG_SetInt("PrecisionFix", FALSE);
     }
-
-    hRC = wglCreateContext( hDC );
-    wglMakeCurrent( hDC, hRC );
 
     HDC pDC = GetDC( NULL );
 
     ramp_stored = GetDeviceGammaRamp( pDC, &old_ramp );
 
     ReleaseDC( NULL, pDC );
+
+    ENSURE_GLCONTEXT();
+    hRC = (HGLRC)GetContext();
     return true;
 }
 
@@ -144,7 +154,7 @@ void FinaliseOpenGLWindow( void)
     }
 
     wglMakeCurrent( NULL, NULL );
-    wglDeleteContext( hRC );
+    //wglDeleteContext( hRC ); //context is delete on thread detach
     ReleaseDC( hWND, hDC );
 
     if( mode_changed )
@@ -217,6 +227,74 @@ void ResetScreenMode()
 void SwapBuffers()
 {
     SwapBuffers(hDC);
+}
+
+void* GetContext()
+{
+    return (void*)hTLRC;
+}
+
+void* CreateContext()
+{
+    if(hWND == NULL || hDC == NULL)
+    {
+        LOGE(INIT, "Create context without HWND and HDC.\n");
+        return 0;
+    }
+
+    hTLRC = wglCreateContext( hDC );
+    if(hTLRC == NULL)
+    {
+        MessageBox(hWND, "wglCreateContext failed", "error", MB_OK);
+        exit (1);
+    }
+
+    ++context_count;
+    LOGD(INIT, "context created for tid: %x, total contexts: %u\n", GetCurrentThreadId(), context_count);
+    return (void*)hTLRC;
+}
+
+void DeleteContext()
+{
+    if(hTLRC == NULL)
+        return;
+    if(wglGetCurrentContext() == hTLRC)
+    {
+        wglMakeCurrent(NULL, NULL);
+    }
+    if( wglDeleteContext(hTLRC) )
+    {
+        --context_count;
+        LOGD(INIT, "delete context. total context left: %u\n", context_count);
+    }
+    else
+    {
+        LOGE(INIT, "wglDeleteContext failed\n");
+    }
+}
+
+FxBool MakeCurrent()
+{
+    if(hTLRC == NULL)
+    {
+        LOGE(INIT, "MakeCurrent with current context NULL.\n");
+        return 0;
+    }
+
+    SetLastError(NO_ERROR);
+    FxBool result = wglMakeCurrent( hDC, hTLRC);
+    if( !result )
+    {
+        char error[64];
+        snprintf(error, sizeof(error)-1, "error %x", GetLastError());
+        LOGE(INIT, "wglMakeCurrent failed. %s\n", error);
+
+        #if 1
+        MessageBox(hWND, "wglMakeCurrent failed\n", error, MB_OK);
+        exit (1);
+        #endif
+    }
+    return result;
 }
 
 #endif // !C_USE_SDL && WIN32

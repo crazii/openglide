@@ -8,27 +8,24 @@
 
 enum LogChannel //the enum should be put in the namespace, but for vc6 compaitiblity reason, it's not.
 {
-    DEFAULT = 0,
-    INIT,
-    COLORS,
-    TEXTURE,
-    BUFFER,
-    DRAW,
-    DEPTH,
-    FOG,
-    DONE,
-    PARTDONE,
-    NOTDONE,
-    DEBUG,
-    CRITICAL,
-    OPENGL_DEBUG,
-    PROFILING,
-    UTEX,
-    COMBINE,
-
-    //
-    LOG_COUNT,
-    LOG_START=DEFAULT,
+    DEFAULT = 1<<0,
+    INIT = 1<<1,
+    COLORS = 1<<2,
+    TEXTURE = 1<<3,
+    BUFFER = 1<<4,
+    DRAW = 1<<5,
+    DEPTH = 1<<6,
+    FOG = 1<<7,
+    DONE = 1<<8,
+    PARTDONE = 1<<9,
+    NOTDONE = 1<<19,
+    DEBUG = 1<<11,
+    CRITICAL = 1<<12,
+    OPENGL_DEBUG = 1<<13,
+    PROFILING = 1<<14,
+    UTEX = 1<<15,
+    COMBINE = 1<<16,
+    LOG_COUNT = 17,
 };
 
 namespace Log
@@ -46,17 +43,17 @@ void LOG_EnablePrefix(char prefix, bool enable);
 
 VARARGDECL(void) Logf(const char prefix, const char* fmt, ...);
 
-#define LOGC_ENABLED(c) (Log::channel_mask&(1<<c))
+#define LOGC_ENABLED(c) (Log::channel_mask&(c))
 #define LOGP_ENABLED(p) (Log::prefix_mask[p-'A'])
 #define LOG_ENABLED(c, p) (LOGC_ENABLED(c) && LOGP_ENABLED(p))
 
 #ifndef _MSC_VER
 
-#define LOGE(c, fmt, ...) do { if(LOGC_ENABLED(c) && LOGP_ENABLED('E')) Logf('E', fmt, __VAR_ARGS__) } while(0) //error
-#define LOGW(c, fmt, ...) do { if(LOGC_ENABLED(c) && LOGP_ENABLED('W')) Logf('W', fmt, __VAR_ARGS__) } while(0) //warning
-#define LOGM(c, fmt, ...) do { if(LOGC_ENABLED(c) && LOGP_ENABLED('M')) Logf('M', fmt, __VAR_ARGS__) } while(0) //normal message
-#define LOGD(c, fmt, ...) do { if(LOGC_ENABLED(c) && LOGP_ENABLED('D')) Logf('D', fmt, __VAR_ARGS__) } while(0) //debug
-#define LOG(fmt, ...) LOGM(DEFAULT, fmt, __VAR_ARGS__)
+#define LOGE(c, fmt, ...) do { if(LOG_ENABLED((c),'E')) Logf('E', fmt, ##__VA_ARGS__); } while(0) //error
+#define LOGW(c, fmt, ...) do { if(LOG_ENABLED((c),'W')) Logf('W', fmt, ##__VA_ARGS__); } while(0) //warning
+#define LOGM(c, fmt, ...) do { if(LOG_ENABLED((c),'M')) Logf('M', fmt, ##__VA_ARGS__); } while(0) //normal message
+#define LOGD(c, fmt, ...) do { if(LOG_ENABLED((c),'D')) Logf('D', fmt, ##__VA_ARGS__); } while(0) //debug
+#define LOG(fmt, ...) LOGM(DEFAULT, fmt, ##__VA_ARGS__)
 
 #else
 

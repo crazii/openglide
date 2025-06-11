@@ -10,7 +10,7 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
 
 //*************************************************
@@ -19,9 +19,7 @@
 FX_ENTRY void FX_CALL
 grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grDrawTriangle( ---, ---, --- )\n" );
-#endif
+    LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
 
     RenderAddTriangle( a, b, c, true );
 
@@ -38,9 +36,7 @@ grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
 FX_ENTRY void FX_CALL
 grDrawPlanarPolygonVertexList( int nVertices, const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grDrawPlanarPolygonVertexList( %d, --- )\n", nVertices );
-#endif
+    LOGD(CRITICAL, "grDrawPlanarPolygonVertexList( %d, --- )\n", nVertices );
 
     for ( int i = 2; i < nVertices; i++ )
     {
@@ -60,9 +56,7 @@ grDrawPlanarPolygonVertexList( int nVertices, const GrVertex vlist[] )
 FX_ENTRY void FX_CALL
 grDrawLine( const GrVertex *a, const GrVertex *b )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grDrawLine( ---, --- )\n");
-#endif
+    LOGD(CRITICAL, "grDrawLine( ---, --- )\n");
     
    /*
     * RenderAddLine actually renders the line, so
@@ -79,9 +73,7 @@ grDrawLine( const GrVertex *a, const GrVertex *b )
 FX_ENTRY void FX_CALL
 grDrawPoint( const GrVertex *a )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grDrawPoint( --- )\n" );
-#endif
+    LOGD(CRITICAL, "grDrawPoint( --- )\n" );
 
     RenderAddPoint( a, true );
 }
@@ -92,9 +84,7 @@ grDrawPoint( const GrVertex *a )
 FX_ENTRY void FX_CALL
 grDrawPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grDrawPolygon( %d, ---, --- )\n" );
-#endif
+    LOGD(CRITICAL, "grDrawPolygon( %d, ---, --- )\n" );
 
     for ( int i = 2; i < nverts; i++ )
     {
@@ -117,9 +107,7 @@ grDrawPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 FX_ENTRY void FX_CALL
 grDrawPlanarPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grDrawPlanarPolygon( %d, ---, --- )\n", nverts );
-#endif
+    LOGD(CRITICAL, "grDrawPlanarPolygon( %d, ---, --- )\n", nverts );
 
     for ( int i = 2; i < nverts; i++ )
     {
@@ -142,9 +130,7 @@ grDrawPlanarPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 FX_ENTRY void FX_CALL
 grDrawPolygonVertexList( int nVertices, const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grDrawPolygonVertexList( %d, --- )\n", nVertices );
-#endif
+    LOGD(CRITICAL, "grDrawPolygonVertexList( %d, --- )\n", nVertices );
 
     for ( int i = 2; i < nVertices; i++ )
     {
@@ -165,9 +151,7 @@ FX_ENTRY void FX_CALL
 guAADrawTriangleWithClip( const GrVertex *a, const GrVertex *b, 
                           const GrVertex *c )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("guAADrawTriangleWithClip( ---, ---, --- )\n");
-#endif
+    LOGD(CRITICAL, "guAADrawTriangleWithClip( ---, ---, --- )\n");
 
     RenderAddTriangle( a, b, c, false );
 
@@ -183,9 +167,7 @@ guDrawTriangleWithClip( const GrVertex *a,
                         const GrVertex *b,
                         const GrVertex *c )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("guDrawTriangleWithClip( ---, ---, --- )\n");
-#endif
+    LOGD(CRITICAL, "guDrawTriangleWithClip( ---, ---, --- )\n");
 
     RenderAddTriangle( a, b, c, false );
 
@@ -199,9 +181,7 @@ guDrawTriangleWithClip( const GrVertex *a,
 FX_ENTRY void FX_CALL
 guDrawPolygonVertexListWithClip( int nverts, const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "guDrawPolygonVertexListWithClip( %d, --- )\n", nverts );
-#endif
+    LOGD(CRITICAL, "guDrawPolygonVertexListWithClip( %d, --- )\n", nverts );
 
     for ( int i = 2; i < nverts; i++ )
     {
@@ -221,9 +201,7 @@ guDrawPolygonVertexListWithClip( int nverts, const GrVertex vlist[] )
 FX_ENTRY void FX_CALL
 grAADrawLine( const GrVertex *a, const GrVertex *b )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grAADrawLine( ---, --- )\n" );
-#endif
+    LOGD(CRITICAL, "grAADrawLine( ---, --- )\n" );
 
     RenderAddLine( a, b, true );
 }
@@ -231,9 +209,7 @@ grAADrawLine( const GrVertex *a, const GrVertex *b )
 FX_ENTRY void FX_CALL
 grAADrawPoint(const GrVertex *a )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grAADrawPoint( --- )\n");
-#endif
+    LOGD(CRITICAL, "grAADrawPoint( --- )\n");
 
     RenderAddPoint( a, true );
 }
@@ -241,9 +217,7 @@ grAADrawPoint(const GrVertex *a )
 FX_ENTRY void FX_CALL
 grAADrawPolygon( const int nverts, const int ilist[], const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grAADrawPolygon( %d, ---, --- )\n", nverts );
-#endif
+    LOGD(CRITICAL, "grAADrawPolygon( %d, ---, --- )\n", nverts );
 
     for ( int i = 2; i < nverts; i++ )
     {
@@ -263,9 +237,7 @@ grAADrawPolygon( const int nverts, const int ilist[], const GrVertex vlist[] )
 FX_ENTRY void FX_CALL
 grAADrawPolygonVertexList( const int nverts, const GrVertex vlist[] )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grAADrawPolygonVertexList( %d, --- )\n", nverts );
-#endif
+    LOGD(CRITICAL, "grAADrawPolygonVertexList( %d, --- )\n", nverts );
 
     for ( int i = 2; i < nverts; i++ )
     {
@@ -286,10 +258,8 @@ FX_ENTRY void FX_CALL
 grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
                   FxBool ab_antialias, FxBool bc_antialias, FxBool ca_antialias )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grAADrawTriangle( ---, ---, ---, %d, %d, %d )\n",
+    LOGD(CRITICAL, "grAADrawTriangle( ---, ---, ---, %d, %d, %d )\n",
         ab_antialias, bc_antialias, ca_antialias );
-#endif
 
     RenderAddTriangle( a, b, c, true );
 

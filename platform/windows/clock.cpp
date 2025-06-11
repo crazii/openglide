@@ -11,9 +11,7 @@
 //**************************************************************
 #ifdef WIN32
 
-#include <windows.h>
-#include "GlOgl.h"
-
+#include "OpenGlide.h"
 #include "platform/clock.h"
 
 #pragma optimize( "", off )

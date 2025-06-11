@@ -1,6 +1,5 @@
-
-#include "platform.h"
-#include "GlOgl.h"
+#include <stdio.h>
+#include "OpenGlide.h"
 #include "GLRender.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
@@ -71,10 +70,10 @@ static FxU32 int_log2 (FxU32 val) {
 FX_ENTRY void FX_CALL
 grGlideGetVersion( char version[80] )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grGlideGetVersion( --- )\n" );
-#endif
-    sprintf( version, "Glide 2.45 - OpenGLide %s", OpenGLideVersion );
+
+    LOGD(DONE, "grGlideGetVersion( --- )\n" );
+
+    sprintf( version, "Glide 2.45 - %s %s", LIBNAME, LIBVERSION );
 }
 
 //*************************************************
@@ -83,9 +82,9 @@ grGlideGetVersion( char version[80] )
 FX_ENTRY void FX_CALL
 grGlideInit( void )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grGlideInit( )\n" );
-#endif
+
+    LOGD(DONE, "grGlideInit( )\n" );
+
 
     if ( OpenGL.GlideInit )
     {
@@ -100,28 +99,26 @@ grGlideInit( void )
 
     ExternErrorFunction = NULL;
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     RDTSC( FinalTick );
     RDTSC( InitialTick );
     Fps = FpsAux = Frame = 0;
-#endif
+    }
 
-    GetOptions ();
     OpenGL.GlideInit = true;
 
     RenderInitialize( );
 
-    Glide.TextureMemory = UserConfig.TextureMemorySize * 1024 * 1024;
+    Glide.TextureMemory = CFG_GetInt("MemTexSize") * 1024 * 1024;
 
     Textures = new PGTexture( Glide.TextureMemory );
     if ( Textures == NULL )
     {
-        Error( "Cannot allocate enough memory for Texture Buffer in User setting, using default" );
+        LOGE(INIT, "Cannot allocate enough memory for Texture Buffer in User setting, using default" );
     }
 
     Glide.TexMemoryMaxPosition   = (FxU32)Glide.TextureMemory;
-    InternalConfig.NoSplash      = UserConfig.NoSplash;
-    InternalConfig.ShamelessPlug = UserConfig.ShamelessPlug;
 }
 
 //*************************************************
@@ -137,12 +134,14 @@ grGlideShutdown( void )
 
     OpenGL.GlideInit = false;
 
-#ifdef OGL_DEBUG
-    RDTSC( FinalTick );
-#endif
-#ifdef OGL_DONE
-    GlideMsg( "grGlideShutdown()\n" );
-#endif
+    if(LOG_ENABLED(DEBUG, 'D'))
+        RDTSC( FinalTick );
+
+    LOGD(INIT, LOG_SEPARATE);
+    LOGD(DONE, "grGlideShutdown()\n" );
+    Fps = (float) Frame * ClockFreq / FpsAux;
+    LOGD(INIT, "FPS = %f\n", Fps);
+
 
     grSstWinClose( );
 
@@ -156,9 +155,9 @@ grGlideShutdown( void )
 FX_ENTRY void FX_CALL
 grGlideSetState( const GrState *state )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grGlideSetState( --- )\n" );
-#endif
+
+    LOGD(PARTDONE, "grGlideSetState( --- )\n" );
+
 
     GlideState StateTemp;
 
@@ -202,9 +201,9 @@ grGlideSetState( const GrState *state )
 FX_ENTRY void FX_CALL
 grGlideGetState( GrState *state )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grGlideGetState( --- )\n" );
-#endif
+
+    LOGD(PARTDONE, "grGlideGetState( --- )\n" );
+
 
     CopyMemory( state, &Glide.State, sizeof( GlideState ) );
 }
@@ -213,22 +212,20 @@ grGlideGetState( GrState *state )
 FX_ENTRY void FX_CALL
 grGlideShamelessPlug( const FxBool on )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grGlideShamelessPlug( %d )\n", on );
-#endif
-    if (!UserConfig.ShamelessPlug)
-        InternalConfig.ShamelessPlug = on;
+
+    LOGD(DONE, "grGlideShamelessPlug( %d )\n", on );
+
 }
 
 //*************************************************
-//* Returns the number of Voodoo Boards Installed
+//* Returns the number of Voodoo Boards Instaled
 //*************************************************
 FX_ENTRY FxBool FX_CALL
 grSstQueryBoards( GrHwConfiguration *hwConfig )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstQueryBoards( --- )\n" );
-#endif
+
+    LOGD(DONE, "grSstQueryBoards( --- )\n" );
+
 
     ZeroMemory( hwConfig, sizeof(GrHwConfiguration) );
     hwConfig->num_sst = 1;
@@ -251,47 +248,24 @@ grSstWinOpen(   FxU hwnd,
         grSstWinClose( );
     }
 
-#ifdef OGL_DONE
-    GlideMsg( "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
+
+    LOGD(DONE, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
-#endif
 
     if (!InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight))
     {
-#ifdef OGL_DEBUG
-        Error( "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
-#endif
+        LOGD(DEBUG, "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
         return FXFALSE;
     }
 
     if (!InterpretScreenRefresh(ref, OpenGL.Refresh))
     {
-#ifdef OGL_DEBUG
-        Error( "grSstWinOpen: Refresh Incorrect\n" );
-#endif
+        LOGD(DEBUG, "grSstWinOpen: Refresh Incorrect\n" );
         return FXFALSE;
     }
 
-    // Set the size of the OpenGL window (might be different from Glide window size)
-    if (UserConfig.Resolution == 0)
-    {
-        // Use the resolution requested by the game
         OpenGL.WindowWidth = Glide.WindowWidth;
         OpenGL.WindowHeight = Glide.WindowHeight;
-    }
-    else if (UserConfig.Resolution <= 16)
-    {
-        // multiply the original size by the resolution factor
-        OpenGL.WindowWidth = Glide.WindowWidth * UserConfig.Resolution;
-        OpenGL.WindowHeight = Glide.WindowHeight * UserConfig.Resolution;
-    }
-    else
-    {
-        // override the resolution
-        OpenGL.WindowWidth = UserConfig.Resolution;
-        // Glide games have a fixed 4/3 aspect ratio
-        OpenGL.WindowHeight = UserConfig.Resolution * 3 / 4;
-    }
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
@@ -337,7 +311,7 @@ grSstWinOpen(   FxU hwnd,
     // Just checking
     if ( ( !Glide.SrcBuffer.Address ) || ( !Glide.DstBuffer.Address ) || ( !OpenGL.tmpBuf ) )
     {
-        Error( "Could NOT allocate sufficient memory for Buffers... Sorry\n" );
+        LOGE(INIT, "Could NOT allocate sufficient memory for Buffers... Sorry\n" );
         exit( -1 );
     }
 
@@ -349,9 +323,9 @@ grSstWinOpen(   FxU hwnd,
         Glide.DstBuffer.Address[i] = BLUE_SCREEN;
     }
 
-#ifdef OGL_DONE
-    GlideMsg( "----Start of grSstWinOpen()\n" );
-#endif
+
+    LOGD(DONE, "----Start of grSstWinOpen()\n" );
+
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
     grSstOrigin( org_loc );
@@ -395,20 +369,21 @@ grSstWinOpen(   FxU hwnd,
 //  grGammaCorrectionValue( 1.6f );
     grHints( GR_HINT_STWHINT, 0 );
 
-#ifdef OGL_DONE
-    GlideMsg( "----End of grSstWinOpen()\n" );
-#endif
+
+    LOGD(DONE, "----End of grSstWinOpen()\n" );
+
 
     OpenGL.WinOpen = true;
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grSstWinOpen" );
-#endif
+
+    LOGD(INIT, "grSstWinOpen\n" );
+
 
     glFinish( );
 
     // Show the splash screen? (code copied from the linux driver src)
-    if (InternalConfig.NoSplash == false)
+    static int SkipSplash = CFG_GetInt("SkipSplash", 0);
+    if (!SkipSplash)
     {
         grSplash(0.0f, 0.0f, 
             static_cast<float>(Glide.WindowWidth),
@@ -417,7 +392,7 @@ grSstWinOpen(   FxU hwnd,
         // The splash screen is displayed once, and because the
         // internal config is reinitialised each time grWinOpen()
         // is called, the value must be reset in the user config
-        InternalConfig.NoSplash = true;
+        SkipSplash = 1;
     }
 
     return FXTRUE;
@@ -429,9 +404,11 @@ grSstWinOpen(   FxU hwnd,
 FX_ENTRY void FX_CALL
 grSstWinClose( void )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstWinClose()\n" );
-#endif
+    RenderDrawTriangles( );
+
+
+    LOGD(DONE, "grSstWinClose()\n" );
+
     if ( ! OpenGL.WinOpen )
     {
         return;
@@ -439,50 +416,48 @@ grSstWinClose( void )
 
     OpenGL.WinOpen = false;
 
-#ifdef OGL_DEBUG
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( "** Debug Information **\n" );
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( "MaxTriangles in Frame = %d\n", OGLRender.MaxTriangles );
-    GlideMsg( "MaxTriangles in Sequence = %d\n", OGLRender.MaxSequencedTriangles );
-    GlideMsg( "MaxZ = %f\nMinZ = %f\n", OGLRender.MaxZ, OGLRender.MinZ );
-    GlideMsg( "MaxX = %f\nMinX = %f\nMaxY = %f\nMinY = %f\n", 
+    LOGD(INIT, LOG_SEPARATE );
+    LOGD(INIT, "** Debug Information **\n" );
+    LOGD(INIT, LOG_SEPARATE );
+    LOGD(INIT, "MaxTriangles in Frame = %d\n", OGLRender.MaxTriangles );
+    LOGD(INIT, "MaxTriangles in Sequence = %d\n", OGLRender.MaxSequencedTriangles );
+    LOGD(INIT, "MaxZ = %f\nMinZ = %f\n", OGLRender.MaxZ, OGLRender.MinZ );
+    LOGD(INIT, "MaxX = %f\nMinX = %f\nMaxY = %f\nMinY = %f\n", 
               OGLRender.MaxX, OGLRender.MinX, OGLRender.MaxY, OGLRender.MinY );
-    GlideMsg( "MaxS = %f\nMinS = %f\nMaxT = %f\nMinT = %f\n", 
+    LOGD(INIT, "MaxS = %f\nMinS = %f\nMaxT = %f\nMinT = %f\n", 
               OGLRender.MaxS, OGLRender.MinS, OGLRender.MaxT, OGLRender.MinT );
-    GlideMsg( "MaxF = %f\nMinF = %f\n", OGLRender.MaxF, OGLRender.MinF );
-    GlideMsg( "MaxR = %f\nMinR = %f\n", OGLRender.MaxR, OGLRender.MinR );
-    GlideMsg( "MaxG = %f\nMinG = %f\n", OGLRender.MaxG, OGLRender.MinG );
-    GlideMsg( "MaxB = %f\nMinB = %f\n", OGLRender.MaxB, OGLRender.MinR );
-    GlideMsg( "MaxA = %f\nMinA = %f\n", OGLRender.MaxA, OGLRender.MinA );
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( "Texture Information:\n" );
-    GlideMsg( "  565 = %d\n", Textures->Num_565_Tex );
-    GlideMsg( " 1555 = %d\n", Textures->Num_1555_Tex );
-    GlideMsg( " 4444 = %d\n", Textures->Num_4444_Tex );
-    GlideMsg( "  332 = %d\n", Textures->Num_332_Tex );
-    GlideMsg( " 8332 = %d\n", Textures->Num_8332_Tex );
-    GlideMsg( "Alpha = %d\n", Textures->Num_Alpha_Tex );
-    GlideMsg( " AI88 = %d\n", Textures->Num_AlphaIntensity88_Tex );
-    GlideMsg( " AI44 = %d\n", Textures->Num_AlphaIntensity44_Tex );
-    GlideMsg( " AP88 = %d\n", Textures->Num_AlphaPalette_Tex );
-    GlideMsg( "   P8 = %d\n", Textures->Num_Palette_Tex );
-    GlideMsg( "Inten = %d\n", Textures->Num_Intensity_Tex );
-    GlideMsg( "  YIQ = %d\n", Textures->Num_YIQ_Tex );
-    GlideMsg( " AYIQ = %d\n", Textures->Num_AYIQ_Tex );
-    GlideMsg( "Other = %d\n", Textures->Num_Other_Tex );
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( OGL_LOG_SEPARATE );
-#endif
+    LOGD(INIT, "MaxF = %f\nMinF = %f\n", OGLRender.MaxF, OGLRender.MinF );
+    LOGD(INIT, "MaxR = %f\nMinR = %f\n", OGLRender.MaxR, OGLRender.MinR );
+    LOGD(INIT, "MaxG = %f\nMinG = %f\n", OGLRender.MaxG, OGLRender.MinG );
+    LOGD(INIT, "MaxB = %f\nMinB = %f\n", OGLRender.MaxB, OGLRender.MinR );
+    LOGD(INIT, "MaxA = %f\nMinA = %f\n", OGLRender.MaxA, OGLRender.MinA );
+    LOGD(INIT, LOG_SEPARATE );
+    LOGD(INIT, "Texture Information:\n" );
+    LOGD(INIT, "  565 = %d\n", Textures->Num_565_Tex );
+    LOGD(INIT," 1555 = %d\n", Textures->Num_1555_Tex );
+    LOGD(INIT, " 4444 = %d\n", Textures->Num_4444_Tex );
+    LOGD(INIT, "  332 = %d\n", Textures->Num_332_Tex );
+    LOGD(INIT, " 8332 = %d\n", Textures->Num_8332_Tex );
+    LOGD(INIT, "Alpha = %d\n", Textures->Num_Alpha_Tex );
+    LOGD(INIT, " AI88 = %d\n", Textures->Num_AlphaIntensity88_Tex );
+    LOGD(INIT, " AI44 = %d\n", Textures->Num_AlphaIntensity44_Tex );
+    LOGD(INIT, " AP88 = %d\n", Textures->Num_AlphaPalette_Tex );
+    LOGD(INIT, "   P8 = %d\n", Textures->Num_Palette_Tex );
+    LOGD(INIT, "Inten = %d\n", Textures->Num_Intensity_Tex );
+    LOGD(INIT, "  YIQ = %d\n", Textures->Num_YIQ_Tex );
+    LOGD(INIT, " AYIQ = %d\n", Textures->Num_AYIQ_Tex );
+    LOGD(INIT, "Other = %d\n", Textures->Num_Other_Tex );
+    LOGD(INIT, LOG_SEPARATE );
+    LOGD(INIT, LOG_SEPARATE );
 
     Textures->Clear( );
-
-    FinaliseOpenGLWindow( );
 
     glDeleteTextures(1, &Glide.LFBTexture);
     delete[] Glide.SrcBuffer.Address;
     delete[] Glide.DstBuffer.Address;
     delete[] OpenGL.tmpBuf;
+
+    FinaliseOpenGLWindow( );
 }
 
 //*************************************************
@@ -491,20 +466,20 @@ grSstWinClose( void )
 FX_ENTRY FxBool FX_CALL
 grSstQueryHardware( GrHwConfiguration *hwconfig )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstQueryHardware( --- )\n" );
-#endif
+
+    LOGD(DONE, "grSstQueryHardware( --- )\n" );
+
 
     hwconfig->num_sst = 1;
     hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
 //  hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.fbRam = UserConfig.FrameBufferMemorySize;
+    hwconfig->SSTs[0].sstBoard.VoodooConfig.fbRam = CFG_GetInt("MemFBSize");
     hwconfig->SSTs[0].sstBoard.VoodooConfig.fbiRev = 2;
     hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = 1;
 //  hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = 2;
     hwconfig->SSTs[0].sstBoard.VoodooConfig.sliDetect = FXFALSE;
     hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRev = 1;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRam = UserConfig.TextureMemorySize;
+    hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRam = CFG_GetInt("MemTexSize");
 
     return FXTRUE;
 }
@@ -515,9 +490,9 @@ grSstQueryHardware( GrHwConfiguration *hwconfig )
 FX_ENTRY void FX_CALL
 grSstSelect( int which_sst )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstSelect( %d )\n", which_sst );
-#endif
+
+    LOGD(DONE, "grSstSelect( %d )\n", which_sst );
+
     // Nothing Needed Here but...
     Glide.ActiveVoodoo = which_sst;
 }
@@ -528,9 +503,9 @@ grSstSelect( int which_sst )
 FX_ENTRY FxU32 FX_CALL
 grSstScreenHeight( void )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstScreenHeight()\n" );
-#endif
+
+    LOGD(DONE, "grSstScreenHeight()\n" );
+
 
     return Glide.WindowHeight;
 }
@@ -541,9 +516,9 @@ grSstScreenHeight( void )
 FX_ENTRY FxU32 FX_CALL
 grSstScreenWidth( void )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstScreenWidth()\n" );
-#endif
+
+    LOGD(DONE, "grSstScreenWidth()\n" );
+
 
     return Glide.WindowWidth;
 }
@@ -554,9 +529,9 @@ grSstScreenWidth( void )
 FX_ENTRY void FX_CALL
 grSstOrigin( GrOriginLocation_t  origin )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSstSetOrigin( %d )\n", origin );
-#endif
+
+    LOGD(DONE, "grSstSetOrigin( %d )\n", origin );
+
 
     RenderDrawTriangles( );
 
@@ -582,36 +557,36 @@ grSstOrigin( GrOriginLocation_t  origin )
     }
     grCullMode( Glide.State.CullMode );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grSstOrigin" );
-#endif
+
+    LOGD(DEBUG, "grSstOrigin" );
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grSstPerfStats( GrSstPerfStats_t * pStats )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstPerfStats\n" );
-#endif
+
+    LOGD(NOTDONE, "grSstPerfStats\n" );
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grSstResetPerfStats( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstResetPerfStats( )\n" );
-#endif
+
+    LOGD(NOTDONE, "grSstResetPerfStats( )\n" );
+
 }
 
 //*************************************************
 FX_ENTRY FxU32 FX_CALL 
 grSstVideoLine( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstVideoLine( )\n" );
-#endif
+
+    LOGD(NOTDONE, "grSstVideoLine( )\n" );
+
 
     return 0;
 }
@@ -620,9 +595,9 @@ grSstVideoLine( void )
 FX_ENTRY FxBool FX_CALL 
 grSstVRetraceOn( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstVRetraceOn( )\n" );
-#endif
+
+    LOGD(NOTDONE, "grSstVRetraceOn( )\n" );
+
 
     return Glide.State.VRetrace;
 }
@@ -631,9 +606,9 @@ grSstVRetraceOn( void )
 FX_ENTRY FxBool FX_CALL 
 grSstIsBusy( void )
 { 
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstIsBusy( )\n" ); 
-#endif
+
+    LOGD(NOTDONE, "grSstIsBusy( )\n" ); 
+
 
     return FXFALSE; 
 }
@@ -642,9 +617,9 @@ grSstIsBusy( void )
 FX_ENTRY FxBool FX_CALL
 grSstControl( FxU32 code )
 { 
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstControl( %lu )\n", code ); 
-#endif
+
+    LOGD(NOTDONE, "grSstControl( %lu )\n", code ); 
+
 
     return GR_CONTROL_ACTIVATE; 
 }
@@ -653,9 +628,9 @@ grSstControl( FxU32 code )
 FX_ENTRY FxBool FX_CALL
 grSstControlMode( GrControl_t mode )
 { 
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSstControlMode( %d )\n", mode );
-#endif
+
+    LOGD(NOTDONE, "grSstControlMode( %d )\n", mode );
+
 
     switch ( mode )
     {
@@ -677,9 +652,9 @@ grSstControlMode( GrControl_t mode )
 FX_ENTRY FxU32 FX_CALL 
 grSstStatus( void )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grSstStatus( )\n" );
-#endif
+
+    LOGD(PARTDONE, "grSstStatus( )\n" );
+
 
 //    FxU32 Status = 0x0FFFF43F;
     FxU32 Status = 0x0FFFF03F;
@@ -706,16 +681,15 @@ grSstStatus( void )
 FX_ENTRY void FX_CALL
 grSstIdle( void )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grSetIdle( )\n" );
-#endif
+
+    LOGD(DONE, "grSetIdle( )\n" );
+
 
     RenderDrawTriangles( );
     glFlush( );
     glFinish( );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grSstIdle" );
-#endif
+
+    LOGD(OPENGL_DEBUG, "grSstIdle" );
 }
 

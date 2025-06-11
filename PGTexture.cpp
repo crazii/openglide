@@ -10,28 +10,31 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "PGTexture.h"
-#include "Glextensions.h"
+#include "GLExtensions.h"
 #include "FormatConversion.h"
 #include "OGLTables.h"
 
 #define OGL_LOAD_CREATE_TEXTURE( compnum, compformat, comptype, texdata )   \
     {                                                                       \
+        ENSURE_GLCONTEXT();                                                 \
         glTexImage2D( GL_TEXTURE_2D, texVals.lod, compnum,                  \
                     texVals.width, texVals.height,                          \
                     0, compformat, comptype, texdata );                     \
-        if ( InternalConfig.BuildMipMaps )                                  \
-        {                                                                   \
+        if ( GLExt._GL_SGIS_generate_mipmap )                               \
+            glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, 1 );   \
+        else if(CFG_GetInt("GenMipMaps"))                                   \
             gluBuild2DMipmaps( GL_TEXTURE_2D, compnum,                      \
                                texVals.width, texVals.height,               \
                                compformat, comptype, texdata );             \
-        }                                                                   \
     }
 
 
 void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
 {
+    ENSURE_GLCONTEXT();
+
     FxU8    buf[ 128 * 128 ];
     FxU32   mmwidth;
     FxU32   mmheight;
@@ -80,7 +83,6 @@ PGTexture::PGTexture( int mem_size )
     m_memory = new FxU8[ mem_size ];
     m_ncc_select = GR_NCCTABLE_NCC0;
 
-#ifdef OGL_DEBUG
     Num_565_Tex = 0;
     Num_1555_Tex = 0;
     Num_4444_Tex = 0;
@@ -95,7 +97,6 @@ PGTexture::PGTexture( int mem_size )
     Num_YIQ_Tex = 0;
     Num_AYIQ_Tex = 0;
     Num_Other_Tex = 0;
-#endif
 }
 
 PGTexture::~PGTexture( void )
@@ -106,6 +107,8 @@ PGTexture::~PGTexture( void )
 
 void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
+    ENSURE_GLCONTEXT();
+    
     FxU32 mip_size = MipMapMemRequired( info->smallLod, 
                                         info->aspectRatio, 
                                         info->format );
@@ -134,7 +137,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode );
 
-        if ( InternalConfig.EnableMipMaps && !InternalConfig.BuildMipMaps )
+        if ( GLExt._GL_SGIS_generate_mipmap )
             glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
 
         OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA, GL_UNSIGNED_BYTE, info->data );
@@ -151,30 +154,31 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         m_db->WipeRange( startAddress, mip_offset, 0 );
     }
 
-#ifdef OGL_DEBUG
-    if ( info->smallLod == info->largeLod )
+    if(LOG_ENABLED(DEBUG, 'D'))
     {
-        switch ( info->format )
+        if ( info->smallLod == info->largeLod )
         {
-        case GR_TEXFMT_RGB_332:             Num_332_Tex++;                  break;
-        case GR_TEXFMT_YIQ_422:             Num_YIQ_Tex++;                  break;
-        case GR_TEXFMT_ALPHA_8:             Num_Alpha_Tex++;                break;
-        case GR_TEXFMT_INTENSITY_8:         Num_Intensity_Tex++;            break;
-        case GR_TEXFMT_ALPHA_INTENSITY_44:  Num_AlphaIntensity44_Tex++;     break;
-        case GR_TEXFMT_P_8:                 Num_565_Tex++;                  break;
-        case GR_TEXFMT_ARGB_8332:           Num_8332_Tex++;                 break;
-        case GR_TEXFMT_AYIQ_8422:           Num_AYIQ_Tex++;                 break;
-        case GR_TEXFMT_RGB_565:             Num_565_Tex++;                  break;
-        case GR_TEXFMT_ARGB_1555:           Num_1555_Tex++;                 break;
-        case GR_TEXFMT_ARGB_4444:           Num_4444_Tex++;                 break;
-        case GR_TEXFMT_ALPHA_INTENSITY_88:  Num_AlphaIntensity88_Tex++;     break;
-        case GR_TEXFMT_AP_88:               Num_AlphaPalette_Tex++;         break;
-        case GR_TEXFMT_RSVD0:
-        case GR_TEXFMT_RSVD1:
-        case GR_TEXFMT_RSVD2:               Num_Other_Tex++;                break;
+            switch ( info->format )
+            {
+            case GR_TEXFMT_RGB_332:             Num_332_Tex++;                  break;
+            case GR_TEXFMT_YIQ_422:             Num_YIQ_Tex++;                  break;
+            case GR_TEXFMT_ALPHA_8:             Num_Alpha_Tex++;                break;
+            case GR_TEXFMT_INTENSITY_8:         Num_Intensity_Tex++;            break;
+            case GR_TEXFMT_ALPHA_INTENSITY_44:  Num_AlphaIntensity44_Tex++;     break;
+            case GR_TEXFMT_P_8:                 Num_565_Tex++;                  break;
+            case GR_TEXFMT_ARGB_8332:           Num_8332_Tex++;                 break;
+            case GR_TEXFMT_AYIQ_8422:           Num_AYIQ_Tex++;                 break;
+            case GR_TEXFMT_RGB_565:             Num_565_Tex++;                  break;
+            case GR_TEXFMT_ARGB_1555:           Num_1555_Tex++;                 break;
+            case GR_TEXFMT_ARGB_4444:           Num_4444_Tex++;                 break;
+            case GR_TEXFMT_ALPHA_INTENSITY_88:  Num_AlphaIntensity88_Tex++;     break;
+            case GR_TEXFMT_AP_88:               Num_AlphaPalette_Tex++;         break;
+            case GR_TEXFMT_RSVD0:
+            case GR_TEXFMT_RSVD1:
+            case GR_TEXFMT_RSVD2:               Num_Other_Tex++;                break;
+            }
         }
     }
-#endif
 }
 
 void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end )
@@ -273,10 +277,12 @@ bool PGTexture::MakeReady( void )
         return false;
     }
 
+    ENSURE_GLCONTEXT();
+
     test_hash        = 0;
     wipe_hash        = 0;
     palette_changed  = false;
-    use_mipmap_ext   = ( InternalConfig.EnableMipMaps && !InternalConfig.BuildMipMaps );
+    use_mipmap_ext   = ( GLExt._GL_SGIS_generate_mipmap || CFG_GetInt("GenMipMaps") );
     use_mipmap_ext2  = use_mipmap_ext;
     use_two_textures = false;
     pal_change_ptr   = NULL;
@@ -291,7 +297,7 @@ bool PGTexture::MakeReady( void )
     {
     case GR_TEXFMT_P_8:
         ApplyKeyToPalette( );
-        if ( InternalConfig.EXT_paletted_texture )
+        if ( GLExt._GL_EXT_paletted_texture )
         {
             //
             // OpenGL's mipmap generation doesn't seem
@@ -310,7 +316,7 @@ bool PGTexture::MakeReady( void )
 
     case GR_TEXFMT_AP_88:
         ApplyKeyToPalette( );
-        if ( InternalConfig.EXT_paletted_texture && InternalConfig.ARB_multitexture )
+        if ( GLExt._GL_EXT_paletted_texture && GLExt._GL_ARB_multitexture )
         {
             use_mipmap_ext   = false;
             pal_change_ptr   = &palette_changed;
@@ -396,13 +402,13 @@ bool PGTexture::MakeReady( void )
                 Convert565Kto8888( (FxU16*)data, m_chromakey_value_565, m_tex_temp, texVals.nPixels );
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
             }
-            else if ( InternalConfig.OGLVersion > OGL_VER_1_1 )
+            else if ( GLExt.OGLVersion > OGL_VER_1_1 )
             {
                 OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, data );
             }
             else
             {
-                if ( InternalConfig.Wrap565to5551 )
+                if ( CFG_GetInt("Wrap565to5551") )
                 {
                     Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
                     OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
@@ -416,7 +422,7 @@ bool PGTexture::MakeReady( void )
             break;
             
         case GR_TEXFMT_ARGB_4444:
-            if ( InternalConfig.OGLVersion > OGL_VER_1_1 )
+            if ( GLExt.OGLVersion > OGL_VER_1_1 )
             {
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4_REV, data );
             }
@@ -428,7 +434,7 @@ bool PGTexture::MakeReady( void )
             break;
             
         case GR_TEXFMT_ARGB_1555:
-            if ( InternalConfig.OGLVersion > OGL_VER_1_1 )
+            if ( GLExt.OGLVersion > OGL_VER_1_1 )
             {
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_1_5_5_5_REV, data );
             }
@@ -440,14 +446,14 @@ bool PGTexture::MakeReady( void )
             break;
             
         case GR_TEXFMT_P_8:
-            if ( InternalConfig.EXT_paletted_texture )
+            if ( GLExt._GL_EXT_paletted_texture )
             {
                 p_glColorTableEXT( GL_TEXTURE_2D, GL_RGBA, 256, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_palette );
                 
                 glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
                               texVals.width, texVals.height, 0, 
                               GL_COLOR_INDEX, GL_UNSIGNED_BYTE, data );
-                if ( InternalConfig.EnableMipMaps )
+                if ( GLExt._GL_SGIS_generate_mipmap )
                 {
                     genPaletteMipmaps( texVals.width, texVals.height, data );
                 }
@@ -471,7 +477,7 @@ bool PGTexture::MakeReady( void )
                 glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
                               texVals.width, texVals.height, 0, 
                               GL_COLOR_INDEX, GL_UNSIGNED_BYTE, m_tex_temp );
-                if ( InternalConfig.EnableMipMaps )
+                if ( GLExt._GL_SGIS_generate_mipmap )
                 {
                     genPaletteMipmaps( texVals.width, texVals.height, (FxU8 *)m_tex_temp );
                 }
@@ -508,7 +514,7 @@ bool PGTexture::MakeReady( void )
 #else
             ConvertAI44toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
             glTexImage2D( GL_TEXTURE_2D, texVals.lod, 2, texVals.width, texVals.height, 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-            if ( InternalConfig.BuildMipMaps )
+            if ( !GLExt._GL_SGIS_generate_mipmap && CFG_GetInt("GenMipMaps") )
             {
                 gluBuild2DMipmaps( GL_TEXTURE_2D, 2, texVals.width, texVals.height, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
             }
@@ -537,7 +543,7 @@ bool PGTexture::MakeReady( void )
         case GR_TEXFMT_RSVD0:
         case GR_TEXFMT_RSVD1:
         case GR_TEXFMT_RSVD2:
-            Error( "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
+            LOGE(UTEX, "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
             memset( m_tex_temp, 255, texVals.nPixels * 2 );
             OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, m_tex_temp );
             break;
@@ -653,6 +659,7 @@ void PGTexture::ApplyKeyToPalette( void )
 {
     FxU32   hash;
     int     i;
+    FxBool IgnorePaletteChange = CFG_GetInt("IgnorePaletteChange");
     
     if ( m_palette_dirty )
     {
@@ -670,7 +677,7 @@ void PGTexture::ApplyKeyToPalette( void )
             }
             
             hash = ( ( hash << 5 ) | ( hash >> 27 ) );
-            hash += ( InternalConfig.IgnorePaletteChange
+            hash += ( IgnorePaletteChange
                       ? ( m_palette[ i ] & 0xff000000  )
                       : m_palette[ i ]);
         }

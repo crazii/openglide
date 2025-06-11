@@ -47,7 +47,7 @@ public:
     PGTexture( int mem_size );
     virtual ~PGTexture();
 
-#ifdef OGL_DEBUG
+    //Debug
     int Num_565_Tex;
     int Num_1555_Tex;
     int Num_4444_Tex;
@@ -62,7 +62,6 @@ public:
     int Num_YIQ_Tex;
     int Num_AYIQ_Tex;
     int Num_Other_Tex;
-#endif
 
 private:
     void ApplyKeyToPalette( void );

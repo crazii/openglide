@@ -13,10 +13,10 @@
 #include <math.h>
 #include <string.h>
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
 #include "OGLTables.h"
-
+#include "GLExtensions.h"
 
 //*************************************************
 //* download a fog table
@@ -25,11 +25,9 @@
 FX_ENTRY void FX_CALL
 grFogTable( const GrFog_t *ft )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grFogTable( --- )\n" );
-#endif
+    LOGD(DONE, "grFogTable( --- )\n" );
 
-    if ( InternalConfig.FogEnable )
+    if ( GLExt._GL_EXT_fog_coord )
     {
         memcpy( Glide.FogTable, (GrFog_t *)ft, GR_FOG_TABLE_SIZE * sizeof( FxU8 ) );
         Glide.FogTable[ GR_FOG_TABLE_SIZE ] = 255;
@@ -50,9 +48,7 @@ grFogTable( const GrFog_t *ft )
 FX_ENTRY void FX_CALL
 grFogColorValue( GrColor_t fogcolor )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grFogColorValue( %x )\n", fogcolor );
-#endif
+    LOGD(PARTDONE, "grFogColorValue( %x )\n", fogcolor );
 
     RenderDrawTriangles( );
 
@@ -69,9 +65,7 @@ grFogColorValue( GrColor_t fogcolor )
 FX_ENTRY void FX_CALL
 grFogMode( GrFogMode_t mode )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grFogMode( %d )\n", mode );
-#endif
+    LOGD(PARTDONE, "grFogMode( %d )\n", mode );
 
     static GrFogMode_t  modeSource, 
                         modeAdd;
@@ -85,7 +79,7 @@ grFogMode( GrFogMode_t mode )
     if ( modeSource )
     {
         OpenGL.Fog = true;
-        if ( InternalConfig.EXT_fog_coord )
+        if ( GLExt._GL_EXT_fog_coord )
         {
             glEnable( GL_FOG );
         }
@@ -116,9 +110,7 @@ grFogMode( GrFogMode_t mode )
 FX_ENTRY void FX_CALL
 guFogGenerateExp( GrFog_t *fogtable, float density )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "guFogGenerateExp( ---, %-4.2f )\n", density );
-#endif
+    LOGD(PARTDONE, "guFogGenerateExp( ---, %-4.2f )\n", density );
     
     float f;
     float scale;
@@ -149,9 +141,7 @@ guFogGenerateExp( GrFog_t *fogtable, float density )
 FX_ENTRY void FX_CALL
 guFogGenerateExp2( GrFog_t *fogtable, float density )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "guFogGenerateExp2( ---, %-4.2f )\n", density );
-#endif
+    LOGD(PARTDONE, "guFogGenerateExp2( ---, %-4.2f )\n", density );
 
     float Temp;
 
@@ -168,9 +158,7 @@ FX_ENTRY void FX_CALL
 guFogGenerateLinear( GrFog_t *fogtable,
                      float nearZ, float farZ )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "guFogGenerateLinear( ---, %-4.2f, %-4.2f )\n", nearZ, farZ );
-#endif
+    LOGD(PARTDONE, "guFogGenerateLinear( ---, %-4.2f, %-4.2f )\n", nearZ, farZ );
 
     int Start, 
         End, 
@@ -209,17 +197,13 @@ guFogGenerateLinear( GrFog_t *fogtable,
 FX_ENTRY float FX_CALL
 guFogTableIndexToW( int i )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guFogTableIndexToW( %d )\n", i );
-#endif
-#ifdef OGL_DEBUG
+    LOGD(DONE, "guFogTableIndexToW( %d )\n", i );
+
     if ( ( i < 0 ) ||
          ( i >= GR_FOG_TABLE_SIZE ) )
     {
-        Error( "Error on guFogTableIndexToW( %d )\n", i );
+        LOGD(CRITICAL, "Error on guFogTableIndexToW( %d )\n", i );
     }
-#endif
-
     return tableIndexToW[ i ];
 }
 

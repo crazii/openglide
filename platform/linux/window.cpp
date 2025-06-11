@@ -22,7 +22,7 @@
 #include <GL/glx.h>
 #include <X11/extensions/xf86vmode.h>
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 #include "platform/openglext.h"
 #include "platform/window.h"
@@ -133,7 +133,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         vidmode_ext = XF86VidModeQueryVersion (dpy, &major, &minor) != 0;
     }
         
-    if (vidmode_ext && UserConfig.InitFullScreen)
+    if (vidmode_ext && CFG_GetInt("FullScreen"))
         mode_changed = SetScreenMode( width, height );
 
     try
@@ -215,7 +215,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             aux_buffer = (GLfloat*) malloc (sizeof(*aux_buffer) * width * height * 3/*RGB*/);
     }
 
-    UserConfig.PrecisionFix = false;
+    CFG_SetInt("PrecisionFix", 0);
     return true;
 }
 

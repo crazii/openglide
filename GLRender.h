@@ -80,7 +80,8 @@ struct RenderStruct
 	TFogStruct		*TFog;
 	long NumberOfTriangles;
 
-#ifdef OGL_DEBUG
+
+	//debug
 	float MinX, MinY, MinZ, MinW;
 	float MaxX, MaxY, MaxZ, MaxW;
 	float MinS, MinT, MaxS, MaxT;
@@ -88,7 +89,6 @@ struct RenderStruct
 	float MaxR, MaxG, MaxB, MaxA;
 	float MaxF, MinF;
 	long FrameTriangles, MaxTriangles, MaxSequencedTriangles;
-#endif
 };
 
 typedef float (*ALPHAFACTORFUNCPROC)( float LocalAlpha, float OtherAlpha );

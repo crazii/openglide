@@ -1,14 +1,51 @@
 AUTOMAKE_OPTIONS = foreign
 
-#bin_PROGRAMS = test 
-#test_SOURCES = test12.c tlib.c linutil.c
-#test_LDADD = ./libglide2x.la
-#test_LDADD = -L/usr/lib -lglide2x -lm
-
 SUBDIRS=platform
 EXTRA_DIST=splash.dat banner.dat
 
 lib_LTLIBRARIES = libglide2x.la
+
+#libglide2x$(EXEEXT): library.o
+#	$(CXX) $(CXXFLAGS) -o $@ $<
+
+#############################################################################################
+# this a hack for libtool, it re-arranges LDFLAGS so we don't use it 
+if BUILD_WIN32DLL
+
+libglide2x.la: glide2x.dll
+	cp $< $@
+
+glide2x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
+	grguSstGlide.o \
+	grguFog.o \
+	grguTex.o \
+	grguLfb.o \
+	GLRender.o \
+	OGLFogTables.o \
+	OGLTextureTables.o \
+	OGLColorAlphaTables.o \
+	TexDB.o \
+	PGUTexture.o \
+	Glide.o \
+	GLExtensions.o \
+	PGTexture.o \
+	FormatConversion.o \
+	grguBuffer.o \
+	grguColorAlpha.o \
+	GLutil.o \
+	gsplash.o \
+	log.o \
+	cfg.o \
+	./platform/windows/.libs/libwindows.a
+
+	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lwinpthread -dynamic -Wl,--enable-auto-image-base -def Glide2x.def
+
+CLEANFILES = glide2x.dll
+
+.o.cpp:
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+endif
+#############################################################################################
 
 libglide2xincludedir = $(includedir)/openglide
 libglide2xinclude_HEADERS = \
@@ -43,8 +80,8 @@ GLutil.cpp \
 gsplash.cpp \
 \
 FormatConversion.h \
-Glextensions.h \
-GlOgl.h \
+GLExtensions.h \
+OpenGlide.h \
 GLRender.h \
 OGLTables.h \
 PGTexture.h \

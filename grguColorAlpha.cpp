@@ -12,9 +12,9 @@
 
 #include <math.h>
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
-#include "Glextensions.h"
+#include "GLExtensions.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
 
@@ -27,9 +27,7 @@
 FX_ENTRY void FX_CALL
 grDitherMode( GrDitherMode_t mode )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grDitherMode( %d )\n", mode );
-#endif
+    LOGD(DONE, "grDitherMode( %d )\n", mode );
 
     RenderDrawTriangles( );
 
@@ -45,9 +43,7 @@ grDitherMode( GrDitherMode_t mode )
         glDisable( GL_DITHER );
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grDitherMode" );
-#endif
+    LOGD(OPENGL_DEBUG, "grDitherMode" );
 }
 
 //*************************************************
@@ -56,9 +52,7 @@ grDitherMode( GrDitherMode_t mode )
 FX_ENTRY void FX_CALL
 grConstantColorValue( GrColor_t value )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grConstantColorValue( 0x%X )\n", value );
-#endif
+    LOGD(DONE, "grConstantColorValue( 0x%X )\n", value );
 
     Glide.State.ConstantColorValue = value;
     ConvertColorF( value, 
@@ -75,9 +69,7 @@ grConstantColorValue( GrColor_t value )
 FX_ENTRY void FX_CALL
 grConstantColorValue4( float a, float r, float g, float b )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grConstantColorValue4( %f, %f, %f, %f )\n", a, r, g, b );
-#endif
+    LOGD(DONE, "grConstantColorValue4( %f, %f, %f, %f )\n", a, r, g, b );
 
     Glide.State.ConstantColorValue = ConvertConstantColor( r, g, b, a );
     OpenGL.ConstantColor[ 0 ] = r * D1OVER255;
@@ -92,10 +84,8 @@ grConstantColorValue4( float a, float r, float g, float b )
 FX_ENTRY void FX_CALL
 grColorMask( FxBool rgb, FxBool a )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grColorMask( %s, %s )\n", 
+    LOGD(DONE, "grColorMask( %s, %s )\n", 
         rgb ? "TRUE" : "FALSE", a  ? "TRUE" : "FALSE" );
-#endif
 
     RenderDrawTriangles( );
 
@@ -105,9 +95,7 @@ grColorMask( FxBool rgb, FxBool a )
 
     glColorMask( rgb, rgb, rgb, a );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grColorMask" );
-#endif
+    LOGD(OPENGL_DEBUG, "grColorMask" );
 }
 
 FX_ENTRY void FX_CALL
@@ -115,10 +103,8 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
                 GrCombineLocal_t local, GrCombineOther_t other,
                 FxBool invert )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "grColorCombine( %d, %d, %d, %d, %s )\n",
+    LOGD(PARTDONE|COMBINE, "grColorCombine( %d, %d, %d, %d, %s )\n",
         function, factor, local, other, invert ? "TRUE" : "FALSE" );
-#endif
 
     RenderDrawTriangles( );
 
@@ -188,9 +174,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
 FX_ENTRY void FX_CALL
 guColorCombineFunction( GrColorCombineFnc_t fnc )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "guColorCombineFunction( %d )\n", fnc );
-#endif
+    LOGD(PARTDONE|COMBINE, "guColorCombineFunction( %d )\n", fnc );
 
     switch ( fnc )
     {
@@ -281,9 +265,7 @@ guColorCombineFunction( GrColorCombineFnc_t fnc )
 FX_ENTRY void FX_CALL
 grAlphaTestReferenceValue( GrAlpha_t value )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grAlphaTestReferenceValue( %d )\n", value );
-#endif
+    LOGD(DONE, "grAlphaTestReferenceValue( %d )\n", value );
 
     RenderDrawTriangles( );
 
@@ -292,9 +274,8 @@ grAlphaTestReferenceValue( GrAlpha_t value )
 
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grAlphaTestReferenceValue" );
-#endif
+    LOGD(COLORS, "Alpha Test Val %d %f\n", Glide.State.AlphaReferenceValue, OpenGL.AlphaReferenceValue);
+    LOGD(OPENGL_DEBUG, "grAlphaTestReferenceValue" );
 }
 
 //*************************************************
@@ -303,9 +284,7 @@ grAlphaTestReferenceValue( GrAlpha_t value )
 FX_ENTRY void FX_CALL
 grAlphaTestFunction( GrCmpFnc_t function )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grAlphaTestFunction( %d )\n", function );
-#endif
+    LOGD(DONE, "grAlphaTestFunction( %d )\n", function );
 
     RenderDrawTriangles( );
 
@@ -315,12 +294,16 @@ grAlphaTestFunction( GrCmpFnc_t function )
     // To port it to anything else than OpenGL we NEED to change this code
     OpenGL.AlphaTestFunction = GL_NEVER + function;
 
+    if(function == GR_CMP_ALWAYS)
+        glDisable(GL_ALPHA_TEST);
+    else
+    {
     glEnable( GL_ALPHA_TEST );
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+    }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grAlphaTestFunction" );
-#endif
+    LOGD(COLORS, "Alpha Test %d\n", function);
+    LOGD(OPENGL_DEBUG, "grAlphaTestFunction" );
 }
 
 //*************************************************
@@ -328,10 +311,8 @@ FX_ENTRY void FX_CALL
 grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
                       GrAlphaBlendFnc_t alpha_sf, GrAlphaBlendFnc_t alpha_df )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grAlphaBlendFunction( %d, %d, %d, %d )\n",
+    LOGD(PARTDONE, "grAlphaBlendFunction( %d, %d, %d, %d )\n",
         rgb_sf, rgb_df, alpha_sf, alpha_df );
-#endif
 
     RenderDrawTriangles( );
 
@@ -352,12 +333,13 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     case GR_BLEND_ONE_MINUS_DST_ALPHA:  OpenGL.SrcBlend = GL_ONE_MINUS_DST_ALPHA;   break;
     case GR_BLEND_ALPHA_SATURATE:       OpenGL.SrcBlend = GL_SRC_ALPHA_SATURATE;    break;
 
-#ifdef OGL_DEBUG
     default:
-        Error( "grAlphaBlendFunction: Unknown RGB source blend factor.\n" );
+        if(LOG_ENABLED(OPENGL_DEBUG,'D'))
+        {
+            LOGD(OPENGL_DEBUG, "grAlphaBlendFunction: Unknow RGB source blend factor.\n" );
         OpenGL.SrcBlend = GL_ONE;
+        }
         break;
-#endif
     }
 
     switch ( rgb_df )
@@ -372,12 +354,13 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     case GR_BLEND_ONE_MINUS_DST_ALPHA:  OpenGL.DstBlend = GL_ONE_MINUS_DST_ALPHA;   break;
     case GR_BLEND_PREFOG_COLOR:         OpenGL.DstBlend = GL_ONE;                   break;
 
-#ifdef OGL_DEBUG
     default:
-        Error( "grAlphaBlendFunction: Unknown RGB destination blend factor.\n" );
+        if(LOG_ENABLED(OPENGL_DEBUG,'D'))
+        {
+            LOGD(OPENGL_DEBUG,  "grAlphaBlendFunction: Unknow RGB destination blend factor.\n" );
         OpenGL.DstBlend = GL_ZERO;
+        }
         break;
-#endif
     }
 
     switch ( alpha_sf )
@@ -406,23 +389,21 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     case GR_BLEND_PREFOG_COLOR:         OpenGL.DstAlphaBlend = GL_ONE;                  break;
     }
 
-//    if ( ! InternalConfig.BlendFuncSeparateEXTEnable )
-//    {
+    if ( ! p_glBlendFuncSeparateEXT )
+    {
         glBlendFunc( OpenGL.SrcBlend, OpenGL.DstBlend );
-//    }
-//    else
-//    {
-//        p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
-//                                  OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
-//    }
+    }
+    else
+    {
+        p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
+                                  OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
+    }
 
     OpenGL.Blend = !(( rgb_sf == GR_BLEND_ONE ) && ( rgb_df == GR_BLEND_ZERO ));
 
     OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grAlphaBlendFunction" );
-#endif
+    LOGD(OPENGL_DEBUG,  "grAlphaBlendFunction" );
 }
 
 //*************************************************
@@ -431,10 +412,8 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
                 GrCombineLocal_t local, GrCombineOther_t other,
                 FxBool invert )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "grAlphaCombine( %d, %d, %d, %d, %s )\n",
+    LOGD(PARTDONE|COMBINE, "grAlphaCombine( %d, %d, %d, %d, %s )\n",
         function, factor, local, other, invert ? "TRUE" : "FALSE" );
-#endif
 
     RenderDrawTriangles( );
 
@@ -464,18 +443,14 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
 FX_ENTRY void FX_CALL
 grAlphaControlsITRGBLighting( FxBool enable )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg("grAlphaControlsTGBALighting( %s )\n", enable ? "TRUE" : "FALSE" );
-#endif
+    LOGD(NOTDONE, "grAlphaControlsTGBALighting( %s )\n", enable ? "TRUE" : "FALSE" );
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 guAlphaSource( GrAlphaSource_t dwMode )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "guAlphaSource( %d )\n", dwMode );
-#endif
+    LOGD(PARTDONE|COMBINE, "guAlphaSource( %d )\n", dwMode );
 
     switch ( dwMode )
     {
@@ -507,9 +482,7 @@ guAlphaSource( GrAlphaSource_t dwMode )
 FX_ENTRY void FX_CALL
 grChromakeyValue( GrColor_t value )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grChromakeyValue( 0x%X )\n", value );
-#endif
+    LOGD(PARTDONE, "grChromakeyValue( 0x%X )\n", value );
 
     RenderDrawTriangles( );
 
@@ -533,9 +506,7 @@ grChromakeyValue( GrColor_t value )
 FX_ENTRY void FX_CALL
 grChromakeyMode( GrChromakeyMode_t mode )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
-#endif
+    LOGD(PARTDONE, "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
 
     RenderDrawTriangles( );
 
@@ -557,17 +528,13 @@ grChromakeyMode( GrChromakeyMode_t mode )
 FX_ENTRY void FX_CALL
 grGammaCorrectionValue( float value )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grGammaCorrectionValue( %f )\n", value );
-#endif
+    LOGD(PARTDONE, "grGammaCorrectionValue( %f )\n", value );
     RenderDrawTriangles();
 
     OpenGL.Gamma = value;
 
     SetGamma(value);
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grGammaCorrectionValue" );
-#endif
+    LOGD(OPENGL_DEBUG, "grGammaCorrectionValue" );
 }
 

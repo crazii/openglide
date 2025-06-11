@@ -19,8 +19,9 @@
 #include <math.h>
 
 #include "SDL.h"
+#include "SDL_opengl.h"
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 #include "platform/window.h"
 
@@ -36,7 +37,7 @@ static bool wasInit      = false;
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
-    bool FullScreen = UserConfig.InitFullScreen;
+    bool FullScreen = CFG_GetInt("FullScreen");
     wasInit = SDL_WasInit(SDL_INIT_VIDEO)!=0;
     if(!wasInit)
     {
@@ -55,7 +56,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
         if (SDL_Init(SDL_INIT_VIDEO))
         {
-            GlideMsg("Can't init SDL %s",SDL_GetError());
+            LOGE(INIT, "Can't init SDL %s",SDL_GetError());
             err = true;
         }
 
@@ -100,13 +101,13 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     if((SDL_SetVideoMode(width, height, 32, FullScreen ? SDL_OPENGL|SDL_FULLSCREEN : SDL_OPENGL)) == 0)
     {
-        GlideMsg("Video mode set failed: %s\n", SDL_GetError());
+        LOGE(INIT, "Video mode set failed: %s\n", SDL_GetError());
         return false;
     }
 
     SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &height);
     if ( height > 16 ) {
-        UserConfig.PrecisionFix = false;
+        CFG_SetInt("PrecisionFix", 0);
     }
 
     if(SDL_GetGammaRamp(old_ramp.red, old_ramp.green, old_ramp.blue) != -1)

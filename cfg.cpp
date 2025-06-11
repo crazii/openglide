@@ -1,4 +1,6 @@
 #include "OpenGlide.h"
+#undef min
+#undef max
 #include <string>
 #include <set>
 
@@ -14,10 +16,10 @@ enum opt_type
 struct cfg_opt
 {
     string name;
-    string desc;
-    string sval;
-    int ival;
-    int type;
+    mutable string desc;
+    mutable string sval;
+    mutable int ival;
+    mutable int type;
     bool operator<(const cfg_opt& rhs) const
     {
         return name < rhs.name;
@@ -50,7 +52,7 @@ static int to_int(const char* s)
 
 bool CFG_Init(const char* fn, const char* infoheader)
 {
-    //DO NOT use log function here, it's not ready
+    //DO NOT use log function here, it's not ready. log needs read log configs so configs init before log.
 
     char buff[1024];
 
@@ -85,6 +87,8 @@ bool CFG_Init(const char* fn, const char* infoheader)
         cfg_opt opt;
         if(buff[0] == ';')
         {
+            int len = strlen(buff+1);
+            if(buff[len] == '\n') buff[len]='\0';
             opt.desc = buff+1;
             fgets(buff, sizeof(buff), file);
         }
@@ -113,7 +117,7 @@ bool CFG_AddInt(const char* name, const char* desc, int def)
     cfg_opt opt;
     opt.name = name;
     pair<ConfigIter,bool> ret = configs.insert(opt);
-    cfg_opt& entry = *ret.first;
+    const cfg_opt& entry = *ret.first;
 
     if(ret.second)
     {
@@ -135,7 +139,7 @@ bool CFG_AddString(const char*name, const char* desc, const char* def)
     cfg_opt opt;
     opt.name = name;
     pair<ConfigIter,bool> ret = configs.insert(opt);
-    cfg_opt& entry = *ret.first;
+    const cfg_opt& entry = *ret.first;
     
     if(ret.second)
     {
@@ -157,7 +161,7 @@ int CFG_GetInt(const char* name, int def)
     cfg_opt opt;
     opt.name = name;
     pair<ConfigIter,bool> ret = configs.insert(opt);
-    cfg_opt& entry = *ret.first;
+    const cfg_opt& entry = *ret.first;
     if(ret.second)
     {
         entry.sval = from_int(def);
@@ -174,7 +178,7 @@ const char* CFG_GetString(const char* name, const char* def)
     cfg_opt opt;
     opt.name = name;
     pair<ConfigIter,bool> ret = configs.insert(opt);
-    cfg_opt& entry = *ret.first;
+    const cfg_opt& entry = *ret.first;
     if(ret.second)
     {
         entry.sval = def;

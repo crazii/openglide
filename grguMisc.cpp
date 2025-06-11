@@ -10,7 +10,7 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
 
 
@@ -21,9 +21,9 @@
 FX_ENTRY void FX_CALL
 grErrorSetCallback( void (*function)(const char *string, FxBool fatal) )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grErrorSetCallback( --- )\n" );
-#endif
+
+    LOGD(DONE, "grErrorSetCallback( --- )\n" );
+
 
     ExternErrorFunction = function;
 }
@@ -34,9 +34,9 @@ grErrorSetCallback( void (*function)(const char *string, FxBool fatal) )
 FX_ENTRY void FX_CALL
 grCullMode( GrCullMode_t mode )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grCullMode( %d )\n", mode );
-#endif
+
+    LOGD(DONE, "grCullMode( %d )\n", mode );
+
 
     RenderDrawTriangles( );
 
@@ -74,9 +74,7 @@ grCullMode( GrCullMode_t mode )
         break;
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grCullMode" );
-#endif
+    LOGD(OPENGL_DEBUG, "grCullMode" );
 }
 
 //*************************************************
@@ -85,9 +83,9 @@ grCullMode( GrCullMode_t mode )
 FX_ENTRY void FX_CALL 
 grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
-#endif
+
+    LOGD(PARTDONE, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
+
 
     RenderDrawTriangles( );
 
@@ -151,9 +149,9 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 FX_ENTRY void FX_CALL 
 grDisableAllEffects( void )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grDisableAllEffects( )\n" );
-#endif
+
+    LOGD(PARTDONE, "grDisableAllEffects( )\n" );
+
 
     grAlphaBlendFunction( GR_BLEND_ONE, GR_BLEND_ZERO, GR_BLEND_ONE, GR_BLEND_ZERO );
     grAlphaTestFunction( GR_CMP_ALWAYS );
@@ -166,27 +164,27 @@ grDisableAllEffects( void )
 FX_ENTRY void FX_CALL
 grResetTriStats( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grResetTriStats( )\n" );
-#endif
+
+    LOGD(NOTDONE, "grResetTriStats( )\n" );
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grTriStats( FxU32 *trisProcessed, FxU32 *trisDrawn )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grTriStats( )\n" );
-#endif
+
+    LOGD(NOTDONE, "grTriStats( )\n" );
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grHints( GrHint_t hintType, FxU32 hintMask )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grHints( %d, %d )\n", hintType, hintMask );
-#endif
+
+    LOGD(PARTDONE, "grHints( %d, %d )\n", hintType, hintMask );
+
 
     switch( hintType )
     {
@@ -195,18 +193,6 @@ grHints( GrHint_t hintType, FxU32 hintMask )
         break;
     }
 }
-
-//*************************************************
-/*
-FX_ENTRY void FX_CALL
-grSplash( float x, float y, float width, float height, FxU32 frame )
-{
-#ifdef OGL_NOTDONE
-    GlideMsg( "grSplash( %-4.2f, %-4.2f, %-4.2f, %-4.2f, %lu )\n",
-        x, y, width, height, frame );
-#endif
-}
-*/
 
 //*************************************************
 FX_ENTRY void FX_CALL 
@@ -227,30 +213,30 @@ ConvertAndDownloadRle( GrChipID_t        tmu,
                        FxU32             dest_height,
                        FxU16             *tlut )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "ConvertAndDownloadRle( %d, %lu, %d, %d, %d, %d, %d, ---, %l, %lu, %lu, %lu, %lu, %lu, %lu, --- )\n",
+
+    LOGD(NOTDONE, "ConvertAndDownloadRle( %d, %lu, %d, %d, %d, %d, %d, ---, %l, %lu, %lu, %lu, %lu, %lu, %lu, --- )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, bm_h, u0, v0, width, height,
         dest_width, dest_height );
-#endif
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL 
 grCheckForRoom( FxI32 n )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grCheckForRoom( %l )\n", n );
-#endif
+
+    LOGD(NOTDONE, "grCheckForRoom( %l )\n", n );
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grParameterData( FxU32 param, FxU32 components, FxU32 type, FxI32 offset )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grParameterData( %lu, %lu, %lu, %l )\n",
+
+    LOGD(NOTDONE, "grParameterData( %lu, %lu, %lu, %l )\n",
         param, components, type, offset );
-#endif
+
 }
 
 //*************************************************
@@ -260,9 +246,9 @@ guEncodeRLE16( void *dst,
                FxU32 width, 
                FxU32 height )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "guEncodeRLE16( ---, ---, %lu, %lu ) = 1\n", width, height ); 
-#endif
+
+    LOGD(NOTDONE, "guEncodeRLE16( ---, ---, %lu, %lu ) = 1\n", width, height ); 
+
 
     return 1; 
 }
@@ -271,9 +257,9 @@ guEncodeRLE16( void *dst,
 FX_ENTRY FxU32 FX_CALL
 guEndianSwapWords( FxU32 value )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guEndianSwapWords( %lu )\n", value );
-#endif
+
+    LOGD(DONE, "guEndianSwapWords( %lu )\n", value );
+
 
     return ( value << 16 ) | ( value >> 16 );
 }
@@ -282,9 +268,9 @@ guEndianSwapWords( FxU32 value )
 FX_ENTRY FxU16 FX_CALL
 guEndianSwapBytes( FxU16 value )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guEndianSwapBytes( %u )\n", value );
-#endif
+
+    LOGD(DONE, "guEndianSwapBytes( %u )\n", value );
+
 
     return ( value << 8 ) | ( value >> 8 );
 }
@@ -292,24 +278,24 @@ guEndianSwapBytes( FxU16 value )
 FX_ENTRY void FX_CALL
 guMovieStart( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "guMovieStart( ) - Not Supported\n" );
-#endif
+
+    LOGD(NOTDONE, "guMovieStart( ) - Not Supported\n" );
+
 }
 
 FX_ENTRY void FX_CALL
 guMovieStop( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "guMovieStop( ) - Not Supported\n" );
-#endif
+
+    LOGD(NOTDONE, "guMovieStop( ) - Not Supported\n" );
+
 }
 
 FX_ENTRY void FX_CALL
 guMovieSetName( const char *name )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "guMovieSetName( ) - Not Supported\n" );
-#endif
+
+    LOGD(NOTDONE, "guMovieSetName( ) - Not Supported\n" );
+
 }
 

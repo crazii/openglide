@@ -41,4 +41,18 @@ void ResetScreenMode();
 
 void SwapBuffers();
 
+
+//get context bound to current thread
+void* GetContext();
+void* CreateContext();
+void DeleteContext();
+FxBool MakeCurrent();
+
+//this is a rather lazy way to handle client threading, but few glide apps use threading anyways
+#define ENSURE_GLCONTEXT() { \
+    if(!GetContext()) \
+        CreateContext(); \
+    MakeCurrent(); \
+}\
+
 #endif

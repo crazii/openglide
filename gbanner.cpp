@@ -52,7 +52,7 @@
 #include <sdk2_3dfx.h>
 #include <sdk2_glidesys.h>
 #include <glide.h>
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 // OpenGLide specific
 

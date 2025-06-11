@@ -1,5 +1,4 @@
 AUTOMAKE_OPTIONS = foreign
-AM_CPPFLAGS = -I$(top_srcdir)
 
 noinst_LTLIBRARIES = libwindows.la
 
@@ -14,4 +13,4 @@ platform/clock.h \
 platform/error.h \
 platform/openglext.h \
 platform/window.h \
-platform/windows/platform.h
+platform/platform.h

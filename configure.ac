@@ -27,14 +27,31 @@ AC_PROG_LIBTOOL
 dnl Checks for header files.
 AC_HEADER_STDC
 
+dnl Checks for data type sizes
+AC_CHECK_SIZEOF(unsigned char)
+AC_CHECK_SIZEOF(unsigned short)
+AC_CHECK_SIZEOF(unsigned int)
+AC_CHECK_SIZEOF(unsigned long)
+AC_CHECK_SIZEOF(unsigned long long)
+AC_CHECK_SIZEOF(int *)
+
+AC_SUBST(SIZEOF_UNSIGNED_CHAR,$ac_cv_sizeof_unsigned_char)
+AC_SUBST(SIZEOF_UNSIGNED_SHORT,$ac_cv_sizeof_unsigned_short)
+AC_SUBST(SIZEOF_UNSIGNED_INT,$ac_cv_sizeof_unsigned_int)
+AC_SUBST(SIZEOF_UNSIGNED_LONG,$ac_cv_sizeof_unsigned_long)
+AC_SUBST(SIZEOF_UNSIGNED_LONG_LONG,$ac_cv_sizeof_unsigned_long_long)
+AC_SUBST(SIZEOF_INT_P,$ac_cv_sizeof_int_p)
+
 dnl Check for the X11 library
 AC_PATH_XTRA
 
+AM_CONDITIONAL([BUILD_WIN32DLL], [test x"${host}" == xi686-w64-mingw32])
+
 AH_TEMPLATE(C_USE_SDL,[Define to use SDL library])
-AC_ARG_ENABLE(sdl,AC_HELP_STRING([--disable-sdl],[Disable SDL support]),,enable_sdl=yes)
+AC_ARG_ENABLE(sdl,AC_HELP_STRING([--disable-sdl],[Disable SDL support]),,disable_sdl=yes)
 
 dnl Check for SDL
-if test x$enable_sdl != xno ; then
+if test x$disable_sdl = xno ; then
     SDL_VERSION=1.2.0
     AM_PATH_SDL($SDL_VERSION,
             have_sdl_lib=yes,
@@ -46,7 +63,7 @@ if test x$have_sdl_lib = xyes ; then
     AC_DEFINE(C_USE_SDL)
     # Don't need SDLmain since we're a library
     LIBS="$LIBS ${SDL_LIBS/-lSDLmain/}"
-    CPPFLAGS="$CPPFLAGS $SDL_CFLAGS -I/usr/include"
+    CPPFLAGS="$CPPFLAGS $SDL_CFLAGS"
 fi
 
 dnl The target cpu checks
@@ -72,9 +89,9 @@ dnl OS flag define test
 osflag=""
 case "$host" in
     *cygwin* | *mingw32*) 
-        CXXFLAGS="$CXXFLAGS -DWIN32 -I\$(top_srcdir)/platform/windows"
+        CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++ -mwin32 -DWIN32 -I\$(top_srcdir)/platform/windows"
         LIBS="$LIBS -luser32 -lgdi32 -lopengl32 -lglu32"
-        DLLFLAGS="-avoid-version -Wc,-def -Wc,$srcdir/Glide2x.def"
+        #DLLFLAGS="-avoid-version -Wc,-def -Wc,Glide2x.def"
         ;;
     *darwin*)
         osflag="__linux__"
@@ -109,6 +126,7 @@ esac
 
 AC_OUTPUT(
 Makefile \
+sdk2_unix.h \
 platform/Makefile \
 platform/linux/Makefile \
 platform/sdl/Makefile \

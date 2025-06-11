@@ -10,9 +10,9 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
-#include "Glextensions.h"
+#include "GLExtensions.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
 
@@ -25,9 +25,9 @@
 FX_ENTRY FxU32 FX_CALL
 grTexMinAddress( GrChipID_t tmu )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexMinAddress( %d ) = 0\n", tmu );
-#endif
+
+    LOGD(DONE, "grTexMinAddress( %d ) = 0\n", tmu );
+
 
     return (FxU32) 0;
 }
@@ -38,9 +38,9 @@ grTexMinAddress( GrChipID_t tmu )
 FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexMaxAddress( %d ) = %lu\n", tmu, Glide.TexMemoryMaxPosition );
-#endif
+
+    LOGD(DONE, "grTexMaxAddress( %d ) = %lu\n", tmu, Glide.TexMemoryMaxPosition );
+
 
     return (FxU32)( Glide.TexMemoryMaxPosition );
 }
@@ -54,9 +54,9 @@ grTexSource( GrChipID_t tmu,
              FxU32      evenOdd,
              GrTexInfo  *info )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexSource( %d, %d, %d, --- )\n", tmu, startAddress, evenOdd );
-#endif
+
+    LOGD(DONE, "grTexSource( %d, %d, %d, --- )\n", tmu, startAddress, evenOdd );
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -77,9 +77,9 @@ grTexSource( GrChipID_t tmu,
 FX_ENTRY FxU32 FX_CALL
 grTexTextureMemRequired( FxU32 dwEvenOdd, GrTexInfo *texInfo )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
-#endif
+
+    LOGD(DONE, "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
+
 
     return Textures->TextureMemRequired( dwEvenOdd, texInfo );
 }
@@ -93,10 +93,10 @@ grTexDownloadMipMap( GrChipID_t tmu,
                      FxU32      evenOdd,
                      GrTexInfo  *info )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexDownloadMipMap( %d, %u, %u, --- )\n", tmu, 
+
+    LOGD(PARTDONE, "grTexDownloadMipMap( %d, %u, %u, --- )\n", tmu, 
         startAddress, evenOdd );
-#endif
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -120,10 +120,10 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
                           FxU32             evenOdd,
                           void              *data )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexDownloadMipMapLevel( %d, %lu, %d, %d, %d, %d, %d, %lu )\n",
+
+    LOGD(PARTDONE, "grTexDownloadMipMapLevel( %d, %lu, %d, %d, %d, %d, %d, %lu )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
-#endif
+
 
     if ( ( tmu != GR_TMU0 ) || ( thisLod != largeLod ) )
 //    if ( tmu != GR_TMU0 )
@@ -155,10 +155,10 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
                                  int               start,
                                  int               end )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexDownloadMipMapLevelPartial( %d, %lu, %d, %d, %d, %d, %d, ---, %d, %d )\n",
+
+    LOGD(PARTDONE, "grTexDownloadMipMapLevelPartial( %d, %lu, %d, %d, %d, %d, %d, ---, %d, %d )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, start, end );
-#endif
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -183,10 +183,10 @@ grTexClampMode( GrChipID_t tmu,
                 GrTextureClampMode_t s_clampmode,
                 GrTextureClampMode_t t_clampmode )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexClampMode( %d, %d, %d )\n",
+
+    LOGD(DONE, "grTexClampMode( %d, %d, %d )\n",
         tmu, s_clampmode, t_clampmode );
-#endif
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -209,9 +209,7 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode = GL_REPEAT;  break;
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grTexClampMode" );
-#endif
+    LOGD(OPENGL_DEBUG, "grTexClampMode" );
 }
 
 //*************************************************
@@ -222,10 +220,10 @@ grTexFilterMode( GrChipID_t tmu,
                  GrTextureFilterMode_t minfilter_mode,
                  GrTextureFilterMode_t magfilter_mode )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexFilterMode( %d, %d, %d )\n",
+
+    LOGD(PARTDONE, "grTexFilterMode( %d, %d, %d )\n",
         tmu, minfilter_mode, magfilter_mode );
-#endif
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -241,7 +239,7 @@ grTexFilterMode( GrChipID_t tmu,
     {
     case GR_TEXTUREFILTER_POINT_SAMPLED:
         if ( ( Glide.State.MipMapMode != GR_MIPMAP_DISABLE ) && 
-             ( InternalConfig.EnableMipMaps ) )
+             ( GLExt._GL_SGIS_generate_mipmap ) )
         {
             if ( Glide.State.LodBlend )
             {
@@ -259,7 +257,7 @@ grTexFilterMode( GrChipID_t tmu,
         break;
 
     case GR_TEXTUREFILTER_BILINEAR:
-        if ( InternalConfig.EnableMipMaps )
+        if ( GLExt._GL_SGIS_generate_mipmap )
         {
             if ( Glide.State.LodBlend )
             {
@@ -282,9 +280,7 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode = GL_LINEAR;       break;
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grTexFilterMode" );
-#endif
+    LOGD(OPENGL_DEBUG, "grTexFilterMode" );
 }
 
 //*************************************************
@@ -295,10 +291,10 @@ grTexMipMapMode( GrChipID_t     tmu,
                  GrMipMapMode_t mode,
                  FxBool         lodBlend )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexMipMapMode( %d, %d, %d )\n",
+
+    LOGD(PARTDONE, "grTexMipMapMode( %d, %d, %d )\n",
         tmu, mode, lodBlend );
-#endif
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -312,9 +308,7 @@ grTexMipMapMode( GrChipID_t     tmu,
                 Glide.State.MinFilterMode,
                 Glide.State.MagFilterMode );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grTexMipMapMode" );
-#endif
+    LOGD(OPENGL_DEBUG, "grTexMipMapMode" );
 }
 
 //*************************************************
@@ -324,10 +318,10 @@ FX_ENTRY FxU32 FX_CALL
 grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
                       GrAspectRatio_t aspect, GrTextureFormat_t fmt )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexCalcMemRequired( %d, %d, %d, %d )\n",
+
+    LOGD(DONE, "grTexCalcMemRequired( %d, %d, %d, %d )\n",
         lodmin, lodmax, aspect, fmt );
-#endif
+
 
     static GrTexInfo texInfo;
     texInfo.aspectRatio = aspect;
@@ -348,10 +342,10 @@ grTexDownloadTablePartial( GrChipID_t   tmu,
                            int          start,
                            int          end )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexDownloadTablePartial( %d, %d, ---, %d, %d )\n",
+
+    LOGD(PARTDONE, "grTexDownloadTablePartial( %d, %d, ---, %d, %d )\n",
         tmu, type, start, end );
-#endif
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -371,9 +365,9 @@ grTexDownloadTable( GrChipID_t   tmu,
                     GrTexTable_t type, 
                     void         *data )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grTexDownloadTable( %d, %d, --- )\n", tmu, type );
-#endif
+
+    LOGD(PARTDONE, "grTexDownloadTable( %d, %d, --- )\n", tmu, type );
+
 
     if ( tmu != GR_TMU0 )
     {
@@ -389,12 +383,12 @@ grTexDownloadTable( GrChipID_t   tmu,
 FX_ENTRY void FX_CALL
 grTexLodBiasValue( GrChipID_t tmu, float bias )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grTexLodBiasValue( %d, %d )\n",
-        tmu, bias );
-#endif
 
-    if ( InternalConfig.EXT_texture_lod_bias )
+    LOGD(NOTDONE, "grTexLodBiasValue( %d, %d )\n",
+        tmu, bias );
+
+
+    if ( GLExt._GL_EXT_texture_lod_bias )
     {
         glTexEnvf( GL_TEXTURE_FILTER_CONTROL_EXT, GL_TEXTURE_LOD_BIAS_EXT, bias );
     }
@@ -410,11 +404,11 @@ grTexCombine( GrChipID_t tmu,
               FxBool rgb_invert,
               FxBool alpha_invert )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "grTexCombine( %d, %d, %d, %d, %d, %d, %d )\n",
+
+    LOGD(PARTDONE|COMBINE, "grTexCombine( %d, %d, %d, %d, %d, %d, %d )\n",
         tmu, rgb_function, rgb_factor, alpha_function, alpha_factor, 
         rgb_invert, alpha_invert );
-#endif
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -440,192 +434,15 @@ grTexCombine( GrChipID_t tmu,
     {
         OpenGL.Texture = false;
     }
-/*
-    switch ( rgb_function )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-        OpenGL.Texture = false;
-//      GlideMsg( "GR_COMBINE_FUNCTION_ZERO," );
-        break;
-    case GR_COMBINE_FUNCTION_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    }
-
-    switch ( rgb_factor )
-    {
-    case GR_COMBINE_FACTOR_ZERO:
-//      GlideMsg( "GR_COMBINE_FACTOR_ZERO," );
-        break;
-    case GR_COMBINE_FACTOR_LOCAL:
-//      GlideMsg( "GR_COMBINE_FACTOR_LOCAL," );
-        break;
-    case GR_COMBINE_FACTOR_OTHER_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_OTHER_ALPHA," );
-        break;
-    case GR_COMBINE_FACTOR_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_LOCAL_ALPHA," );
-        break;
-    case GR_COMBINE_FACTOR_DETAIL_FACTOR:
-//      GlideMsg( "GR_COMBINE_FACTOR_DETAIL_FACTOR," );
-        break;
-    case GR_COMBINE_FACTOR_LOD_FRACTION:
-//      GlideMsg( "GR_COMBINE_FACTOR_LOD_FRACTION," );
-        break;
-    case GR_COMBINE_FACTOR_ONE:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE," );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_LOCAL," );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA," );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA," );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_DETAIL_FACTOR:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_DETAIL_FACTOR," );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_LOD_FRACTION:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_LOD_FRACTION," );
-        break;
-    }
-
-    switch ( alpha_function )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-//      OpenGL.Texture = false;
-//      GlideMsg( "GR_COMBINE_FUNCTION_ZERO," );
-        break;
-    case GR_COMBINE_FUNCTION_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL," );
-        OpenGL.Texture = true;
-        break;
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA," );
-        OpenGL.Texture = true;
-        break;
-    }
-
-    switch ( alpha_factor )
-    {
-    case GR_COMBINE_FACTOR_ZERO:
-//      GlideMsg( "GR_COMBINE_FACTOR_ZERO\n" );
-        break;
-    case GR_COMBINE_FACTOR_LOCAL:
-//      GlideMsg( "GR_COMBINE_FACTOR_LOCAL\n" );
-        break;
-    case GR_COMBINE_FACTOR_OTHER_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_OTHER_ALPHA\n" );
-        break;
-    case GR_COMBINE_FACTOR_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_LOCAL_ALPHA\n" );
-        break;
-    case GR_COMBINE_FACTOR_DETAIL_FACTOR:
-//      GlideMsg( "GR_COMBINE_FACTOR_DETAIL_FACTOR\n" );
-        break;
-    case GR_COMBINE_FACTOR_LOD_FRACTION:
-//      GlideMsg( "GR_COMBINE_FACTOR_LOD_FRACTION\n" );
-        break;
-    case GR_COMBINE_FACTOR_ONE:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE\n" );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_LOCAL\n" );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA\n" );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA\n" );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_DETAIL_FACTOR:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_DETAIL_FACTOR\n" );
-        break;
-    case GR_COMBINE_FACTOR_ONE_MINUS_LOD_FRACTION:
-//      GlideMsg( "GR_COMBINE_FACTOR_ONE_MINUS_LOD_FRACTION\n" );
-        break;
-    }
-    */
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grTexNCCTable( GrChipID_t tmu, GrNCCTable_t NCCTable )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grTexNCCTable( %d, %u )\n", tmu, NCCTable );
-#endif
+
+    LOGD(DONE, "grTexNCCTable( %d, %u )\n", tmu, NCCTable );
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -643,10 +460,10 @@ grTexDetailControl( GrChipID_t tmu,
                     FxU8 detail_scale,
                     float detail_max )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grTexDetailControl( %d, %d, %d, %-4.2f )\n",
+
+    LOGD(NOTDONE, "grTexDetailControl( %d, %d, %d, %-4.2f )\n",
         tmu, lod_bias, detail_scale, detail_max );
-#endif
+
 }
 
 //*************************************************
@@ -654,9 +471,9 @@ FX_ENTRY void FX_CALL
 grTexMultibase( GrChipID_t tmu,
                 FxBool     enable )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grTexMultibase( %d, %d )\n", tmu, enable );
-#endif
+
+    LOGD(NOTDONE, "grTexMultibase( %d, %d )\n", tmu, enable );
+
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
 //    {
@@ -672,19 +489,19 @@ grTexMultibaseAddress( GrChipID_t       tmu,
                        FxU32            evenOdd,
                        GrTexInfo        *info )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "grTexMultibaseAddress( %d, %d, %lu, %lu, --- )\n",
+
+    LOGD(NOTDONE, "grTexMultibaseAddress( %d, %d, %lu, %lu, --- )\n",
         tmu, range, startAddress, evenOdd );
-#endif
+
 }
 
 //*************************************************
 FX_ENTRY void FX_CALL
 grTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "grTexCombineFunction( %d, %d )\n", tmu, func );
-#endif
+
+    LOGD(PARTDONE|COMBINE, "grTexCombineFunction( %d, %d )\n", tmu, func );
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -719,7 +536,7 @@ grTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
             GR_COMBINE_FUNCTION_SCALE_OTHER, GR_COMBINE_FACTOR_LOCAL, FXFALSE, FXFALSE );
         break;
 
-    case GR_TEXTURECOMBINE_SUBTRACT:        // Cother – Clocal subtractive texture
+    case GR_TEXTURECOMBINE_SUBTRACT:        // Cother ï¿½ Clocal subtractive texture
         grTexCombine( tmu, GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL, GR_COMBINE_FACTOR_ONE,
             GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL, GR_COMBINE_FACTOR_ONE, FXFALSE, FXFALSE );
         break;
@@ -743,9 +560,9 @@ grTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 FX_ENTRY FxU32 FX_CALL 
 guTexMemQueryAvail( GrChipID_t tmu )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "guTexMemQueryAvail( %d ) = %u\n", tmu, UTextures.MemQueryAvail( tmu ) );
-#endif
+
+    LOGD(PARTDONE, "guTexMemQueryAvail( %d ) = %u\n", tmu, UTextures.MemQueryAvail( tmu ) );
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -760,9 +577,9 @@ guTexMemQueryAvail( GrChipID_t tmu )
 FX_ENTRY void FX_CALL
 guTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "guTexCombineFunction( %d, %d )\n", tmu, func );
-#endif
+
+    LOGD(PARTDONE|COMBINE, "guTexCombineFunction( %d, %d )\n", tmu, func );
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -797,7 +614,7 @@ guTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
             GR_COMBINE_FUNCTION_SCALE_OTHER, GR_COMBINE_FACTOR_LOCAL, FXFALSE, FXFALSE );
         break;
 
-    case GR_TEXTURECOMBINE_SUBTRACT:        // Cother – Clocal subtractive texture
+    case GR_TEXTURECOMBINE_SUBTRACT:        // Cother ï¿½ Clocal subtractive texture
         grTexCombine( tmu, GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL, GR_COMBINE_FACTOR_ONE,
             GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL, GR_COMBINE_FACTOR_ONE, FXFALSE, FXFALSE );
         break;
@@ -819,9 +636,9 @@ guTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 FX_ENTRY GrMipMapId_t FX_CALL 
 guTexGetCurrentMipMap( GrChipID_t tmu )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexGetCurrentMipMap( %d ) = %d\n", tmu, UTextures.GetCurrentMipMap( tmu ) );
-#endif
+
+    LOGD(DONE, "guTexGetCurrentMipMap( %d ) = %d\n", tmu, UTextures.GetCurrentMipMap( tmu ) );
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -845,11 +662,11 @@ guTexChangeAttributes( GrMipMapId_t mmid,
                        GrTextureFilterMode_t minFilterMode,
                        GrTextureFilterMode_t magFilterMode )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexChangeAttributes( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
+
+    LOGD(DONE, "guTexChangeAttributes( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
         mmid, width, height, fmt, mm_mode, smallest_lod, largest_lod, aspect,
         s_clamp_mode, t_clamp_mode, minFilterMode, magFilterMode );
-#endif
+
 
     return UTextures.ChangeAttributes( mmid, width, height, fmt, mm_mode,
         smallest_lod, largest_lod, aspect, s_clamp_mode, t_clamp_mode, 
@@ -860,9 +677,9 @@ guTexChangeAttributes( GrMipMapId_t mmid,
 FX_ENTRY GrMipMapInfo * FX_CALL 
 guTexGetMipMapInfo( GrMipMapId_t mmid )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexGetMipMapInfo( ) = 0x%p\n" );
-#endif
+
+    LOGD(DONE, "guTexGetMipMapInfo( ) = 0x%p\n" );
+
 
     return UTextures.GetMipMapInfo( mmid );
 }
@@ -871,9 +688,9 @@ guTexGetMipMapInfo( GrMipMapId_t mmid )
 FX_ENTRY void FX_CALL 
 guTexMemReset( void )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "guTexMemReset( )\n" );
-#endif
+
+    LOGD(PARTDONE, "guTexMemReset( )\n" );
+
 
     UTextures.MemReset( );
     Textures->Clear( );
@@ -883,9 +700,9 @@ guTexMemReset( void )
 FX_ENTRY void FX_CALL 
 guTexDownloadMipMapLevel( GrMipMapId_t mmid, GrLOD_t lod, const void **src )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexDownloadMipMapLevel( %d, %d, 0x%p )\n", mmid, lod, src );
-#endif
+
+    LOGD(DONE, "guTexDownloadMipMapLevel( %d, %d, 0x%p )\n", mmid, lod, src );
+
 
     UTextures.DownloadMipMapLevel( mmid, lod, src );
 }
@@ -894,9 +711,9 @@ guTexDownloadMipMapLevel( GrMipMapId_t mmid, GrLOD_t lod, const void **src )
 FX_ENTRY void FX_CALL 
 guTexDownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNccTable *table )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexDownloadMipMap( %d, 0x%p, 0x%p )\n", mmid, src, table );
-#endif
+
+    LOGD(DONE, "guTexDownloadMipMap( %d, 0x%p, 0x%p )\n", mmid, src, table );
+
 
     UTextures.DownloadMipMap( mmid, src, table );
 }
@@ -917,11 +734,11 @@ guTexAllocateMemory( GrChipID_t tmu,
                      float lod_bias,
                      FxBool trilinear )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexAllocateMemory( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
+
+    LOGD(DONE, "guTexAllocateMemory( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
         tmu, odd_even_mask, width, height, fmt, mm_mode, smallest_lod, largest_lod, aspect,
         s_clamp_mode, t_clamp_mode, minfilter_mode, magfilter_mode, lod_bias, trilinear );
-#endif
+
 
 	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
 //    if ( tmu != GR_TMU0 )
@@ -938,9 +755,9 @@ guTexAllocateMemory( GrChipID_t tmu,
 FX_ENTRY void FX_CALL 
 guTexSource( GrMipMapId_t id )
 {
-#ifdef OGL_DONE
-    GlideMsg( "guTexSource( %d )\n", id );
-#endif
+
+    LOGD(DONE, "guTexSource( %d )\n", id );
+
 
     RenderDrawTriangles( );
 
@@ -951,9 +768,9 @@ guTexSource( GrMipMapId_t id )
 FX_ENTRY FxU16 * FX_CALL
 guTexCreateColorMipMap( void )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg( "guTexCreateColorMipMap( ) = NULL\n" );
-#endif
+
+    LOGD(NOTDONE, "guTexCreateColorMipMap( ) = NULL\n" );
+
 
     return NULL;
 }

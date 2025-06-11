@@ -10,7 +10,7 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "TexDB.h"
 
 //////////////////////////////////////////////////////////////////////
@@ -70,16 +70,12 @@ GrTexInfo * TexDB::Find( FxU32 startAddress, GrTexInfo *info, FxU32 hash,
                 *pal_change = true;
             }
 
-#ifdef OGL_UTEX
-            GlideMsg( "Found tex %d\n", r->texNum );
-#endif
+            LOGD(UTEX,  "Found tex %d\n", r->texNum );
             return &r->info;
         }
     }
 
-#ifdef OGL_UTEX
-    GlideMsg( "Tex not found\n" );
-#endif
+    LOGD(UTEX,  "Tex not found\n" );
 
     return NULL;
 }
@@ -125,9 +121,9 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, FxU32 hash)
                  ( ( hash == 0 ) || ( r->hash == hash ) ) )
             {
                 *p = r->next;
-#ifdef OGL_UTEX
-                GlideMsg( "Wipe tex %d\n", r->texNum );
-#endif
+
+                LOGD(UTEX,  "Wipe tex %d\n", r->texNum );
+
                 delete r;
             }
             else
@@ -153,9 +149,7 @@ void TexDB::Add( FxU32 startAddress, FxU32 endAddress, GrTexInfo *info, FxU32 ha
     r->next = m_first[ sect ];
     m_first[ sect ] = r;
 
-#ifdef OGL_UTEX
-    GlideMsg( "Add tex %d\n", r->texNum );
-#endif
+    LOGD(UTEX, "Add tex %d\n", r->texNum );
 
     *pTexNum = r->texNum;
 
@@ -189,6 +183,8 @@ void TexDB::Clear( void )
 
 TexDB::Record::Record( bool two_tex )
 {
+    ENSURE_GLCONTEXT();
+
    glGenTextures( 1, &texNum );
 
    if ( two_tex )
@@ -203,6 +199,8 @@ TexDB::Record::Record( bool two_tex )
 
 TexDB::Record::~Record( void )
 {
+    ENSURE_GLCONTEXT();
+
    glDeleteTextures( 1, &texNum );
 
    if ( tex2Num != 0 )

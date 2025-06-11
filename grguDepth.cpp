@@ -10,7 +10,7 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
 
 //*************************************************
@@ -19,9 +19,7 @@
 FX_ENTRY void FX_CALL
 grDepthBufferMode( GrDepthBufferMode_t mode )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grDepthBufferMode( %d )\n", mode );
-#endif
+    LOGD(DONE, "grDepthBufferMode( %d )\n", mode );
 
     RenderDrawTriangles( );
 
@@ -81,20 +79,16 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 
     glMatrixMode( GL_MODELVIEW );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grDepthBufferMode" );
-#endif
+    LOGD(OPENGL_DEBUG, "grDepthBufferMode" );
 }
 
 //*************************************************
-//* Enables or Disables Depth Buffer Writing
+//* Enables or Disables Depth Buffer Writting
 //*************************************************
 FX_ENTRY void FX_CALL
 grDepthMask( FxBool enable )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grDepthMask( %d )\n", enable );
-#endif
+    LOGD(DONE, "grDepthMask( %d )\n", enable );
 
     RenderDrawTriangles( );
 
@@ -102,9 +96,7 @@ grDepthMask( FxBool enable )
 
     glDepthMask( OpenGL.DepthBufferWritting );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grDepthMask" );
-#endif
+    LOGD(OPENGL_DEBUG,  "grDepthMask" );
 }
 
 //*************************************************
@@ -113,9 +105,7 @@ grDepthMask( FxBool enable )
 FX_ENTRY void FX_CALL
 grDepthBufferFunction( GrCmpFnc_t func )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grDepthBufferFunction( %d )\n", func );
-#endif
+    LOGD(DONE, "grDepthBufferFunction( %d )\n", func );
 
     RenderDrawTriangles( );
 
@@ -127,9 +117,7 @@ grDepthBufferFunction( GrCmpFnc_t func )
 
     glDepthFunc( OpenGL.DepthFunction );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grDepthBufferFunction" );
-#endif
+    LOGD(OPENGL_DEBUG, "grDepthBufferFunction" );
 }
 
 //*************************************************
@@ -138,9 +126,7 @@ grDepthBufferFunction( GrCmpFnc_t func )
 FX_ENTRY void FX_CALL
 grDepthBiasLevel( FxI16 level )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "grDepthBiasLevel( %d )\n", level );
-#endif
+    LOGD(PARTDONE, "grDepthBiasLevel( %d )\n", level );
 
     RenderDrawTriangles( );
 
@@ -159,8 +145,6 @@ grDepthBiasLevel( FxI16 level )
         glDisable( GL_POLYGON_OFFSET_FILL );
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grDepthBiasLevel" );
-#endif
+    LOGD(OPENGL_DEBUG, "grDepthBiasLevel" );
 }
 

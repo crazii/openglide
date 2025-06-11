@@ -10,8 +10,8 @@
 //*               Linux version by Simon White
 //**************************************************************
 
-#include "GlOgl.h"
-#include "Glextensions.h"
+#include "OpenGlide.h"
+#include "GLExtensions.h"
 #include "GLRender.h"
 #include "FormatConversion.h"
 
@@ -27,9 +27,7 @@ grLfbLock( GrLock_t dwType,
            FxBool bPixelPipeline, 
            GrLfbInfo_t *lfbInfo )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg( "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
-#endif
+    LOGD(CRITICAL, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
 
     RenderDrawTriangles( );
 
@@ -143,9 +141,7 @@ grLfbLock( GrLock_t dwType,
 FX_ENTRY FxBool FX_CALL
 grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 { 
-#ifdef OGL_CRITICAL
-    GlideMsg("grLfbUnlock( %d, %d )\n", dwType, dwBuffer ); 
-#endif
+    LOGD(CRITICAL, "grLfbUnlock( %d, %d )\n", dwType, dwBuffer ); 
 
     if ( dwType & 1 )
     {
@@ -191,6 +187,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         {
             maxx++; maxy++;
             FxU32 ysize = maxy - miny;
+
+            ENSURE_GLCONTEXT();
 
             // Draw a textured quad
             glPushAttrib( GL_COLOR_BUFFER_BIT|GL_TEXTURE_BIT|GL_DEPTH_BUFFER_BIT );
@@ -266,10 +264,8 @@ grLfbReadRegion( GrBuffer_t src_buffer,
                  FxU32 src_width, FxU32 src_height,
                  FxU32 dst_stride, void *dst_data )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg("grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
+    LOGD(NOTDONE, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
         src_buffer, src_x, src_y, src_width, src_height, dst_stride );
-#endif
 
     // Copied from the linux sst1 driver src
     FxBool rv = FXTRUE;
@@ -355,10 +351,8 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
                   FxU32 src_width, FxU32 src_height,
                   FxI32 src_stride, void *src_data )
 {
-#ifdef OGL_NOTDONE
-    GlideMsg("grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, --- )\n",
+    LOGD(NOTDONE, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, --- )\n",
         dst_buffer, dst_x, dst_y, src_format, src_width, src_height, src_stride );
-#endif
 
     // Copied from the linux sst1 driver src
     FxBool           rv = FXTRUE;
@@ -501,33 +495,25 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
 FX_ENTRY void FX_CALL 
 grLfbConstantAlpha( GrAlpha_t alpha )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grLfbConstantAlpha( %lu )\n", alpha );
-#endif
+    LOGD(CRITICAL, "grLfbConstantAlpha( %lu )\n", alpha );
 }
 
 FX_ENTRY void FX_CALL 
 grLfbConstantDepth( FxU16 depth )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grLfbConstantDepth( %u )\n", depth );
-#endif
+    LOGD(CRITICAL, "grLfbConstantDepth( %u )\n", depth );
 }
 
 FX_ENTRY void FX_CALL 
 grLfbWriteColorSwizzle( FxBool swizzleBytes, FxBool swapWords )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grLfbWriteColorSwizzle( %d, %d )\n",
+    LOGD(CRITICAL,"grLfbWriteColorSwizzle( %d, %d )\n",
         swizzleBytes, swapWords );
-#endif
 }
 
 FX_ENTRY void FX_CALL
 grLfbWriteColorFormat( GrColorFormat_t colorFormat )
 {
-#ifdef OGL_CRITICAL
-    GlideMsg("grLfbWriteColorFormat( %u )\n", colorFormat );
-#endif
+    LOGD(CRITICAL, "grLfbWriteColorFormat( %u )\n", colorFormat );
 }
 

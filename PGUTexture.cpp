@@ -11,7 +11,7 @@
 //**************************************************************
 
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
 
@@ -57,16 +57,12 @@ GrMipMapId_t PGUTexture::AllocateMemory( GrChipID_t tmu, FxU8 odd_even_mask,
 
     size = ((size + 7) & ~7);
 
-#ifdef OGL_UTEX
-    GlideMsg( "Allocate id = %d size = %d\n", m_free_id, size );
-#endif
+    LOGD(UTEX, "Allocate id = %d size = %d\n", m_free_id, size );
 
     if ( ( m_free_id >= MAX_MM ) || 
          ( ( m_free_mem + size ) >= Textures->GetMemorySize( ) ) )
     {
-#ifdef OGL_UTEX
-        GlideMsg("Allocation failed\n");
-#endif
+        LOGD(UTEX,"Allocation failed\n");
         return GR_NULL_MIPMAP_HANDLE;
     }
 
@@ -95,9 +91,7 @@ GrMipMapId_t PGUTexture::AllocateMemory( GrChipID_t tmu, FxU8 odd_even_mask,
 
 void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNccTable *table )
 {
-#ifdef OGL_UTEX
-    GlideMsg("Download id = %d ", mmid);
-#endif
+    LOGD(UTEX, "Download id = %d ", mmid);
 
     if ( ( mmid >=0 ) && ( mmid < MAX_MM ) && ( mm_info[ mmid ].valid ) )
     {
@@ -108,7 +102,7 @@ void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNcc
         info.largeLod    = mm_info[ mmid ].lod_max;
         info.smallLod    = mm_info[ mmid ].lod_min;
         info.data        = (void *)src;
-#ifdef OGL_UTEX
+        if(LOGC_ENABLED(UTEX) && LOGP_ENABLED('D'))
         {
             FxU32 size = 0;
 
@@ -117,29 +111,25 @@ void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNcc
                 size += PGTexture::MipMapMemRequired( lod, info.aspectRatio, info.format );
             }
 
-            GlideMsg( "size = %d\n", size );
+            LOGD(UTEX,  "size = %d\n", size );
         }
-#endif
 
         grTexDownloadMipMap( 0, mm_start[ mmid ], mm_info[ mmid ].odd_even_mask, &info );
     }
-#ifdef OGL_UTEX
     else
     {
-        GlideMsg( "failed\n" );
+        LOGD(UTEX,  "failed\n" );
     }
-#endif
 }
 
 void PGUTexture::DownloadMipMapLevel( GrMipMapId_t mmid, GrLOD_t lod, const void **src )
 {
+    LOGD(NOTDONE, "not implemented.");
 }
 
 void PGUTexture::MemReset( void )
 {
-#ifdef OGL_UTEX
-    GlideMsg("Reset\n");
-#endif
+    LOGD(UTEX, "Reset\n");
 
     for ( int i = 0; i < MAX_MM; i++ )
     {
@@ -170,12 +160,10 @@ void PGUTexture::Source( GrMipMapId_t id )
 
         m_current_id = id;
     }
-#ifdef OGL_UTEX
     else
     {
-        GlideMsg( "TexSourcefailed\n" );
+        LOGD(UTEX, "TexSourcefailed\n" );
     }
-#endif
 }
 
 GrMipMapInfo *PGUTexture::GetMipMapInfo( GrMipMapId_t mmid )
@@ -192,6 +180,7 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
                                      GrTextureFilterMode_t minFilterMode, 
                                      GrTextureFilterMode_t magFilterMode )
 {
+    LOGE(NOTDONE, "not implemented.");
     return FXFALSE;
 }
 

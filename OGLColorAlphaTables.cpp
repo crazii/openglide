@@ -1,5 +1,5 @@
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
 #include "OGLTables.h"
 

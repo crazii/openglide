@@ -12,6 +12,41 @@
 #ifndef __PLATFORM_H__
 #define __PLATFORM_H__
 
+
+#ifdef _MSC_VER
+#pragma warning(disable:4244) //double to float
+#define snprintf _snprintf //note: always use size-1 for legacy vc6 compatibility
+#define ThreadLocal __declspec(thread)
+#define RDTSC(v)    __asm _emit 0x0f                \
+                    __asm _emit 0x31                \
+                    __asm mov dword ptr v, eax      \
+                    __asm mov dword ptr v+4, edx
+
+#pragma warning(disable:4035)
+static inline int BSF(int v)
+{
+    __asm bsf eax, v
+}
+#pragma warning(default:4035)
+#endif//_MSC_VER
+
+
+#ifdef __GNUC__
+#include "config.h"
+#define ThreadLocal __thread
+#define RDTSC(v)    asm volatile ("rdtsc;" : "=A" (v) )
+
+#if SIZEOF_INT_P == 4
+#define BSF __builtin_ctzl
+#else
+#define BSF __builtin_ctzll
+#endif
+
+#endif//__GNUC__
+
+
+
+
 #ifdef WIN32
 #include <windows.h>
 #include <io.h>
@@ -21,19 +56,18 @@
 #define max(a, b) ((a) > (b) ? (a) : (b))
 
 #define FASTCALL __fastcall
-#define OG_memcpy MMXCopyMemory
 
 #define VARARGDECL(t) t _cdecl
 typedef int (__stdcall *ExtFn)();
 
+#ifdef _MSC_VER
 typedef __int64  FxI64;
 typedef unsigned __int64 FxU64;
 typedef int FxI;
 typedef unsigned int FxU;
-
+#endif
 
 #else //WIN32
-
 
 #include <string.h>
 #define __STDC_LIMIT_MACROS
@@ -47,15 +81,14 @@ typedef unsigned int FxU;
 #define max(x,y) ((x) < (y) ? (y) : (x))
 
 #if HAVE_MMX
+#include "config.h"
 # if SIZEOF_INT_P == 4
 #  define FASTCALL __attribute__((__fastcall__))
 # else
 #  define FASTCALL
 # endif
-#define OG_memcpy MMXCopyMemory
 #else
 #define FASTCALL
-#define OG_memcpy memcpy
 #endif
 
 #define VARARGDECL(t) extern "C" t
@@ -65,24 +98,9 @@ typedef void (*ExtFn)();
 
 
 
-#ifdef _MSC_VER
-#pragma warning(disable:4244) //double to float
-#define snprintf _snprintf //note: always use size-1 for legacy vc6 compatibility
-#define ThreadLocal __declspec(thread) 
-
-#define RDTSC(v)    __asm _emit 0x0f                \
-                    __asm _emit 0x31                \
-                    __asm mov dword ptr v, eax      \
-                    __asm mov dword ptr v+4, edx
-#endif
-
-#ifdef __GNUC__
-#define ThreadLocal __thread
-#define RDTSC(v)    asm volatile ("rdtsc;" : "=A" (v) )
-#endif
-
+#ifndef ARRAYSIZE
 #define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
-
+#endif
 
 
 #endif //__PLATFORM_H__

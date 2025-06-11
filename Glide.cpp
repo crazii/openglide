@@ -12,24 +12,13 @@
 
 #include <stdio.h>
 
-#include "GlOgl.h"
-#include "Glextensions.h"
+#include "OpenGlide.h"
+#include "GLExtensions.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
 
+#include "platform/clock.h"
 #include "platform/error.h"
-
-///////////////////////////////////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////////
-/////////////////////////////// Version ///////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////////
-///////////////////////////////////////////////////////////////////////////////////////
-
-
-const char * OpenGLideVersion = "0.09rc9";
-
 
 ///////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////
@@ -46,14 +35,12 @@ OpenGLStruct    OpenGL;
 PGTexture       *Textures;
 PGUTexture       UTextures;
 
-#ifdef OGL_DEBUG
     // Profiling variables
     FxI64           InitialTick;
     FxI64           FinalTick;
     FxU32           Frame;
     double          Fps;
     double          FpsAux;
-#endif
 
 double          ClockFreq;
 
@@ -65,48 +52,90 @@ unsigned long NumberOfErrors;
 
 // Support DLL functions
 
-void InitMainVariables( void )
+bool InitMainVariables( void )
 {
+    char buff[1024];
+    snprintf(buff, sizeof(buff)-1,
+        ";Configuration File for %s Version %s\n"
+        "[Options]", 
+        LIBNAME, LIBVERSION);
+
+    CFG_Init(CFGFILE, buff);
+
+    if(!LOG_Init(LOGFILE))
+        return false;
+
+    LOGM(INIT, "***** %s %s *****\n", LIBNAME, LIBVERSION );
+    LOGM(INIT,"Configuration file is %s\n", CFG_GetFullPath());
+    ClockFreq = ClockFrequency( );
+    LOGM(INIT, "Clock Frequency: %-4.2f Mhz\n", ClockFreq / 1000000.0f );
+    LOGM(INIT, LOG_SEPARATE );
+
     OpenGL.WinOpen = false;
     OpenGL.GlideInit = false;
     NumberOfErrors = 0;
-    GetOptions( );
+
+    CFG_AddInt("FullScreen", "", 1);
+    CFG_AddInt("PrecisionFix", "", 1);
+    CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'. To disable mipmaps, set GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0", 1);
+    CFG_AddInt("IgnorePaletteChange", "", 0);
+    CFG_AddInt("Wrap565to5551", "", 0);
+    snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);
+    CFG_AddInt("MemTexSize", buff, 16 /*OGL_MAX_TEXTURE_BUFFER*/);
+    snprintf(buff, sizeof(buff)-1, "Framebuffer memory size in MB, range [%d-%d]", OGL_MIN_FRAME_BUFFER, OGL_MAX_FRAME_BUFFER);
+    CFG_AddInt("MemFBSize", buff, 8 /*OGL_MAX_FRAME_BUFFER*/);
+    CFG_AddInt("SkipSplash", "skip 3DFX logo on startup", 0);
+
+    //verify existed config
+    int texmem = CFG_GetInt("MemTexSize", OGL_MAX_TEXTURE_BUFFER);
+    int fbmem = CFG_GetInt("MemFBSize", OGL_MAX_FRAME_BUFFER);
+    
+    if ( ( texmem < OGL_MIN_TEXTURE_BUFFER ) || 
+         ( texmem > OGL_MAX_TEXTURE_BUFFER ) )
+    {
+        CFG_SetInt("MemTexSize", OGL_MAX_TEXTURE_BUFFER);
+    }
+
+    if ( ( fbmem < OGL_MIN_FRAME_BUFFER ) || ( fbmem > OGL_MAX_FRAME_BUFFER ) )
+    {
+        CFG_SetInt("MemFBSize", OGL_MAX_FRAME_BUFFER);
+    }
+	return true;
 }
 
 bool InitWindow( FxU hWnd )
 {
     if ( !InitialiseOpenGLWindow( hWnd, 0, 0,  OpenGL.WindowWidth, OpenGL.WindowHeight ) ) {
-        Error( "Failed to Initialise OpenGL Window!\n" );
+        LOGE(INIT, "Failed to Initialise OpenGL Window!\n" );
         return false;
     }
 
     if ( !strcmp( (char*)glGetString( GL_RENDERER ), "GDI Generic" ) )
         ReportWarning("You are running in a Non-Accelerated OpenGL!!!\nThings can become really slow");
 
-    ValidateUserConfig( );
+    GLEXT_Init();
 
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( " Setting in Use: \n" );
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( "Init Full Screen = %s\n", InternalConfig.InitFullScreen ? "true" : "false" );
-    GlideMsg( "Fog = %s\n", InternalConfig.FogEnable ? "true" : "false" );
-    GlideMsg( "Precision Fix = %s\n", InternalConfig.PrecisionFix ? "true" : "false" );
-    GlideMsg( "Wrap 565 to 5551 = %s\n", InternalConfig.Wrap565to5551 ? "true" : "false" );
-    GlideMsg( "Texture Memory Size = %d Mb\n", InternalConfig.TextureMemorySize );
-    GlideMsg( "Frame Buffer Memory Size = %d Mb\n", InternalConfig.FrameBufferMemorySize );
-    GlideMsg( "MMX is %s\n", InternalConfig.MMXEnable ? "present" : "not present" );
-    GlideMsg( OGL_LOG_SEPARATE );
+    LOGM(INIT, LOG_SEPARATE );
+    LOGM(INIT, " Setting in Use: \n" );
+    LOGM(INIT, LOG_SEPARATE );
+    int i = 0, n = CFG_GetCount();
+    for(; i < n; ++i)
+    {
+        const char *name, *val;
+        if(CFG_GetEntry(i, &name, &val))
+            LOGM(INIT,"%s=%s\n", name, val);
+    }
+    LOGM(INIT, "MMX is %s\n", GLExt.MMXEnable ? "present" : "not present" );
+    LOGM(INIT, LOG_SEPARATE );
 
-#ifdef OGL_DEBUG
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( "GlideState size = %d\n", sizeof( GlideState ) );
-    GlideMsg( "GrState size = %d\n", sizeof( GrState ) );
-    GlideMsg( OGL_LOG_SEPARATE );
-#endif
+    LOGD(DEBUG, LOG_SEPARATE );
+    LOGD(DEBUG, "GlideState size = %d\n", sizeof( GlideState ) );
+    LOGD(DEBUG, "GrState size = %d\n", sizeof( GrState ) );
+    LOGD(DEBUG, LOG_SEPARATE );
 
-    GlideMsg( OGL_LOG_SEPARATE );
-    GlideMsg( "** Glide Calls **\n" );
-    GlideMsg( OGL_LOG_SEPARATE );
+    LOGM(INIT, LOG_SEPARATE );
+    LOGM(INIT, "** Glide Calls **\n" );
+    LOGM(INIT, LOG_SEPARATE );
 
     return true;
 }

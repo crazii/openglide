@@ -12,23 +12,22 @@
 #ifndef WIN32
 
 #include <stdlib.h>
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 class InitLibrary
 {
 public:
     InitLibrary( )
     {
-        if ( !ClearAndGenerateLogFile( ) )
+        if (!InitMainVariables())
         {
             exit( 0 );
         }
-        InitMainVariables( );            
     }
     ~InitLibrary( )
     {
         grGlideShutdown( );
-        CloseLogFile( );
+        LOG_Close();
     }
 };
 

@@ -9,10 +9,9 @@
 //*      Modified by Paul for Glidos (http://www.glidos.net)
 //*               Linux version by Simon White
 //**************************************************************
-
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
-#include "Glextensions.h"
+#include "GLExtensions.h"
 #include "PGTexture.h"
 
 //**************************************************************
@@ -74,7 +73,8 @@ void RenderInitialize( void )
     OGLRender.TVertex   = new TVertexStruct[ MAXTRIANGLES + 1 ];
     OGLRender.TFog      = new TFogStruct[ MAXTRIANGLES + 1 ];
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     OGLRender.FrameTriangles = 0;
     OGLRender.MaxTriangles = 0;
     OGLRender.MaxSequencedTriangles = 0;
@@ -85,7 +85,7 @@ void RenderInitialize( void )
 
     OGLRender.MinR = OGLRender.MinG = OGLRender.MinB = OGLRender.MinA = 99999999.0f;
     OGLRender.MaxR = OGLRender.MaxG = OGLRender.MaxB = OGLRender.MaxA = -99999999.0f;
-#endif
+    }
 }
 
 // Shutdowns the render and frees memory
@@ -100,32 +100,34 @@ void RenderFree( void )
 
 void RenderUpdateArrays( void )
 {
+    ENSURE_GLCONTEXT();
+
     glVertexPointer( 3, GL_FLOAT, 4 * sizeof( GLfloat ), &OGLRender.TVertex[0] );
     glColorPointer( 4, GL_FLOAT, 0, &OGLRender.TColor[0] );
-    if ( InternalConfig.ARB_multitexture )
+    if ( GLExt._GL_ARB_multitexture )
     {
         p_glClientActiveTexture( GL_TEXTURE0_ARB );
     }
     glTexCoordPointer( 4, GL_FLOAT, 0, &OGLRender.TTexture[0] );
-    if ( InternalConfig.ARB_multitexture )
+    if ( GLExt._GL_ARB_multitexture )
     {
         p_glClientActiveTexture( GL_TEXTURE1_ARB );
         glTexCoordPointer( 4, GL_FLOAT, 0, &OGLRender.TTexture[0] );
     }
     p_glSecondaryColorPointerEXT( 3, GL_FLOAT, 4 * sizeof( GLfloat ), &OGLRender.TColor2[0] );
-    if ( InternalConfig.EXT_fog_coord )
+    if ( GLExt._GL_EXT_fog_coord )
     {
-        p_glFogCoordPointerEXT( GL_FLOAT, 0, &OGLRender.TFog[0] );
+        p_glFogCoordPointerEXT( 1, GL_FLOAT, &OGLRender.TFog[0] );
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "Render::UpdateArrays" );
-#endif
+    LOGD(OPENGL_DEBUG, "Render::UpdateArrays" );
 }
 
 // Draw the current saved triangles
 void RenderDrawTriangles( void )
 {
+    ENSURE_GLCONTEXT();
+
     bool use_two_tex = false;
 
     if ( ! OGLRender.NumberOfTriangles )
@@ -207,7 +209,7 @@ void RenderDrawTriangles( void )
     }
     else
     {
-        if ( InternalConfig.EXT_vertex_array )
+        if ( GLExt._GL_EXT_vertex_array )
         {
             glDrawArrays( GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3 );
         }
@@ -250,7 +252,7 @@ void RenderDrawTriangles( void )
         }
     }
   
-    if ( ! InternalConfig.EXT_secondary_color )
+    if ( ! GLExt._GL_EXT_secondary_color )
     {
         glBlendFunc( GL_ONE, GL_ONE );
         glEnable( GL_BLEND );
@@ -267,7 +269,7 @@ void RenderDrawTriangles( void )
 
         glEnable( GL_POLYGON_OFFSET_FILL );
 
-        if ( 0 && InternalConfig.EXT_vertex_array ) // ????
+        if ( 0 && GLExt._GL_EXT_vertex_array ) // ????
         {
             glColorPointer( 4, GL_FLOAT, 0, &OGLRender.TColor2 );
             glDrawArrays( GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3 );
@@ -314,14 +316,14 @@ void RenderDrawTriangles( void )
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
     }
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     if ( OGLRender.NumberOfTriangles > OGLRender.MaxSequencedTriangles )
     {
         OGLRender.MaxSequencedTriangles = OGLRender.NumberOfTriangles;
     }
-
-    GLErro( "Render::DrawTriangles" );
-#endif
+    }
+    LOGD(DEBUG, "Render::DrawTriangles" );
 
     OGLRender.NumberOfTriangles = 0;
 }
@@ -567,7 +569,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
             pV->az = pV->bz = pV->cz = 1.0f;
         }
         else 
-        if ( InternalConfig.PrecisionFix )
+        if ( CFG_GetInt("PrecisionFix") )
         {   // Fix precision to 16 integer bits.
             FxU16 w;
             w      = (FxU16)((a->oow / D1OVER65535) + 0.5f);
@@ -624,7 +626,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         pTS->coow = ctmuoow * maxoow;
     }
 
-    if( InternalConfig.FogEnable )
+    if( GLExt._GL_EXT_fog_coord )
     {
         pF = &OGLRender.TFog[ OGLRender.NumberOfTriangles ];
         if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
@@ -647,14 +649,16 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 //            pF->cf = 1.0f - pF->cf;
 //        }
         
-    #ifdef OGL_DEBUG
+        if(LOG_ENABLED(DEBUG, 'D'))
+        {
        DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
        DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
        DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
-    #endif
+        }
     }
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
     DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
     DEBUG_MIN_MAX( pC->cr, OGLRender.MaxR, OGLRender.MinR );
@@ -692,7 +696,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     DEBUG_MIN_MAX( pTS->ct, OGLRender.MaxT, OGLRender.MinT );
 
     OGLRender.FrameTriangles++;
-#endif
+    }
     
     OGLRender.NumberOfTriangles++;
 
@@ -701,9 +705,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         RenderDrawTriangles( );
     }
 
-#ifdef OPENGL_DEBUG
-    GLErro( "Render::AddTriangle" );
-#endif
+    LOGD(OPENGL_DEBUG, "Render::AddTriangle" );
 }
 
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
@@ -1054,7 +1056,7 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
             pV->az = pV->bz = 1.0f;
         }
         else 
-        if ( InternalConfig.PrecisionFix )
+        if ( CFG_GetInt("PrecisionFix") )
         {   // Fix precision to 16 integer bits.
             FxU16 w;
             w      = (FxU16)((a->oow / D1OVER65535) + 0.5f);
@@ -1099,18 +1101,20 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         pTS->boow = btmuoow;
     }
 
-    if ( InternalConfig.FogEnable )
+    if ( GLExt._GL_EXT_fog_coord )
     {
         pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
         pF->bf = (float)OpenGL.FogTable[ (FxU16)(1.0f / b->oow) ] * D1OVER255;
 
-    #ifdef OGL_DEBUG
+        if(LOG_ENABLED(DEBUG, 'D'))
+        {
         DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
         DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
-    #endif
+        }
     }
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
     DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
     
@@ -1137,7 +1141,9 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 
     DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
     DEBUG_MIN_MAX( pTS->bt, OGLRender.MaxT, OGLRender.MinT );
-#endif
+    }
+
+    ENSURE_GLCONTEXT();
 
     if ( OpenGL.Texture )
     {
@@ -1186,9 +1192,7 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         glVertex3fv( &pV->bx );
     glEnd();
 
-#ifdef OPENGL_DEBUG
-    GLErro( "Render::AddLine" );
-#endif
+    LOGD(OPENGL_DEBUG, "Render::AddLine" );
 }
 
 void RenderAddPoint( const GrVertex *a, bool unsnap )
@@ -1452,7 +1456,7 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
             pV->az = 1.0f;
         }
         else 
-        if ( InternalConfig.PrecisionFix )
+        if ( CFG_GetInt("PrecisionFix") )
         {   // Fix precision to 16 integer bits.
             FxU16 w = (FxU16)((a->oow / D1OVER65535) + 0.5f);
             pV->az  = (float)w * D1OVER65535;
@@ -1486,16 +1490,16 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         pTS->aoow = a->oow;
     }
 
-    if( InternalConfig.FogEnable )
+    if( GLExt._GL_EXT_fog_coord )
     {
         pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
 
-    #ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
         DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
-    #endif
     }
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
     
     DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
@@ -1513,7 +1517,9 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
 
     DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
-#endif
+    }
+
+    ENSURE_GLCONTEXT();
 
     if ( OpenGL.Texture )
     {
@@ -1556,9 +1562,7 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         glVertex3fv( &pV->ax );
     glEnd();
 
-#ifdef OPENGL_DEBUG
-    GLErro( "Render::AddPoint" );
-#endif
+    LOGD(OPENGL_DEBUG, "Render::AddPoint" );
 }
 
 // Color Factor functions

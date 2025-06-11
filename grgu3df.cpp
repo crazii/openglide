@@ -13,7 +13,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 // extern variables and functions
 FxU32 GetTexSize( const int Lod, const int aspectRatio, const int format );
@@ -25,22 +25,18 @@ int Read3dfHeader( const char *filename, Gu3dfInfo *data );
 FX_ENTRY FxBool FX_CALL
 gu3dfGetInfo( const char *filename, Gu3dfInfo *info )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "gu3dfGetInfo( %s, --- )\n", filename );
-#endif
+    LOGM(PARTDONE, "gu3dfGetInfo( %s, --- )\n", filename );
 
     if ( Read3dfHeader( filename, info ) )
     {
-#ifdef OGL_DEBUG
-        GlideMsg( "==========================================\n" );
-        GlideMsg( "3df file Header: %s\n", filename );
-        GlideMsg( "Texture Format = %d\n", info->header.format );
-        GlideMsg( "Aspect = %d\n", info->header.aspect_ratio );
-        GlideMsg( "LargeLod = %d\nSmall Lod = %d\n", info->header.large_lod, info->header.small_lod );
-        GlideMsg( "Width = %d		Height = %d\n", info->header.width, info->header.height );
-        GlideMsg( "MemRequired = %d\n", info->mem_required );
-        GlideMsg( "==========================================\n" );
-#endif
+        LOGM(DEBUG, "==========================================\n" );
+        LOGM(DEBUG, "3df file Header: %s\n", filename );
+        LOGM(DEBUG, "Texture Format = %d\n", info->header.format );
+        LOGM(DEBUG, "Aspect = %d\n", info->header.aspect_ratio );
+        LOGM(DEBUG, "LargeLod = %d\nSmall Lod = %d\n", info->header.large_lod, info->header.small_lod );
+        LOGM(DEBUG, "Width = %d		Height = %d\n", info->header.width, info->header.height );
+        LOGM(DEBUG, "MemRequired = %d\n", info->mem_required );
+        LOGM(DEBUG, "==========================================\n" );
         return FXTRUE;
     }
     else
@@ -80,17 +76,13 @@ static FxU32 ReadDataShort( FILE *fp )
 FX_ENTRY FxBool FX_CALL
 gu3dfLoad( const char *filename, Gu3dfInfo *data )
 {
-#ifdef OGL_PARTDONE
-    GlideMsg( "gu3dfLoad( %s, --- )\n", filename );
-#endif
+    LOGM(PARTDONE, "gu3dfLoad( %s, --- )\n", filename );
 
     FILE    * file3df;
     int     jump = Read3dfHeader( filename, data );
 
-#ifdef OGL_DEBUG
-    GlideMsg( "Start of Data (Offset) = %d\n", jump );
-    GlideMsg( "Total Bytes to be Read = %d\n", data->mem_required );
-#endif
+    LOGM(DEBUG, "Start of Data (Offset) = %d\n", jump );
+    LOGM(DEBUG, "Total Bytes to be Read = %d\n", data->mem_required );
 
     file3df = fopen( filename, "rb" );
 
@@ -103,9 +95,7 @@ gu3dfLoad( const char *filename, Gu3dfInfo *data )
         {
             data->table.palette.data[i] = ReadDataLong( file3df );
         }
-#ifdef OGL_DEBUG
-        GlideMsg( "Reading Palette\n" );
-#endif
+        LOGM(DEBUG, "Reading Palette\n" );
     }
 
     if ( ( data->header.format == GR_TEXFMT_YIQ_422 ) ||

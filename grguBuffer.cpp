@@ -12,7 +12,7 @@
 
 #include <stdio.h>
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 #include "GLRender.h"
 
 #include "platform/window.h"
@@ -27,9 +27,7 @@ void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A
 FX_ENTRY void FX_CALL
 grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "grBufferClear( %d, %d, %d )\n", color, alpha, depth );
-#endif
+    LOGD(PARTDONE|COMBINE, "grBufferClear( %d, %d, %d )\n", color, alpha, depth );
 
     static GrColor_t    old_color = 0;
     static float        BR = 0.0f, 
@@ -70,9 +68,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 		glDisable( GL_SCISSOR_TEST );
 	}
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grBufferClear" );
-#endif
+    LOGD(OPENGL_DEBUG, "grBufferClear" );
 }
 
 //*************************************************
@@ -81,36 +77,32 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 FX_ENTRY void FX_CALL
 grBufferSwap( int swap_interval )
 {
-#if defined( OGL_PARTDONE ) || defined( OGL_COMBINE )
-    GlideMsg( "grBufferSwap( %d )\n", swap_interval );
-#endif
+    LOGD(PARTDONE|COMBINE, "grBufferSwap( %d )\n", swap_interval );
 
     RenderDrawTriangles( );
     glFlush( );
 
-#ifdef OGL_DEBUG
-    static float    Temp = 1.0f;
-
+    static float Temp = 1.0f;
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     if ( OGLRender.FrameTriangles > OGLRender.MaxTriangles )
     {
         OGLRender.MaxTriangles = OGLRender.FrameTriangles;
     }
     OGLRender.FrameTriangles = 0;
-#endif
+    }
 
     SwapBuffers( );
 
-#ifdef OGL_DEBUG
+    if(LOG_ENABLED(DEBUG, 'D'))
+    {
     RDTSC( FinalTick );
-    Temp = (float)(FinalTick - InitialTick);
+        Temp = (float)(FinalTick - InitialTick);
     FpsAux += Temp;
     Frame++;
-    RDTSC( InitialTick );
-#endif
-
-#ifdef OPENGL_DEBUG
-    GLErro( "grBufferSwap" );
-#endif
+        RDTSC( InitialTick );
+    }
+    LOGD(OPENGL_DEBUG, "grBufferSwap" );
 }
 
 //*************************************************
@@ -120,9 +112,7 @@ grBufferSwap( int swap_interval )
 FX_ENTRY int FX_CALL
 grBufferNumPending( void )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grBufferNumPending( ) = 0\n" );
-#endif
+    LOGD(DONE, "grBufferNumPending( ) = 0\n" );
 
     return 0; 
 }
@@ -133,9 +123,7 @@ grBufferNumPending( void )
 FX_ENTRY void FX_CALL
 grRenderBuffer( GrBuffer_t dwBuffer )
 {
-#ifdef OGL_DONE
-    GlideMsg( "grRenderBuffer( %d )\n", dwBuffer );
-#endif
+    LOGD(DONE, "grRenderBuffer( %d )\n", dwBuffer );
 
     RenderDrawTriangles( );
 
@@ -146,7 +134,5 @@ grRenderBuffer( GrBuffer_t dwBuffer )
 
     glDrawBuffer( OpenGL.RenderBuffer );
 
-#ifdef OPENGL_DEBUG
-    GLErro( "grRenderBuffer" );
-#endif
+    LOGD(OPENGL_DEBUG, "grRenderBuffer" );
 }

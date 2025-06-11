@@ -13,51 +13,19 @@
 #ifndef __GLOGL_H__
 #define __GLOGL_H__
 
-//#define OGL_ALL
-//#define OGL_PARTDONE
-//#define OGL_NOTDONE
-//#define OGL_DEBUG
-//#define OGL_CRITICAL
-//#define OPENGL_DEBUG
-//#define OGL_PROFILING
-//#define OGL_UTEX
-//#define OGL_COMBINE
+#include <assert.h>
 
-#ifdef OGL_ALL
- #define OGL_DONE
- #define OGL_PARTDONE
- #define OGL_NOTDONE
- #define OGL_DEBUG
- #define OGL_CRITICAL
- #define OPENGL_DEBUG
- #define OGL_PROFILING
- #define OGL_UTEX
- #define OGL_COMBINE
-#endif
-
-#include "platform.h"
+#include "platform/platform.h"
 #include "platform/window.h"
 
-#include <stdio.h>
-
 #include "sdk2_glide.h"
+#include "log.h"
+#include "cfg.h"
 
-#ifdef _MSC_VER
-#define RDTSC(v)    __asm _emit 0x0f                \
-                    __asm _emit 0x31                \
-                    __asm mov dword ptr v, eax      \
-                    __asm mov dword ptr v+4, edx
-#endif
-
-#ifdef __GNUC__
-#define RDTSC(v)    asm volatile ("rdtsc;" : "=A" (v) )
-#endif
-
-#define ERRORFILE               "OpenGLid.err"
-#define GLIDEFILE               "OpenGLid.log"
-#define INIFILE                 "OpenGLid.ini"
-
-#define OGL_LOG_SEPARATE        "--------------------------------------------------------\n"
+#define LIBNAME                 "OpenGlide"
+#define LIBVERSION              "0.09"
+#define LOGFILE                 LIBNAME ".log"
+#define CFGFILE                 LIBNAME ".ini"
 
 #define OGL_MIN_FRAME_BUFFER    2
 #define OGL_MAX_FRAME_BUFFER    16
@@ -66,15 +34,17 @@
 
 #define OGL_VER_1_1             101
 
+#define OPENGLBUFFERMEMORY      OpenGL.WindowWidth * OpenGL.WindowHeight
+
 #define OPENGLFOGTABLESIZE      64 * 1024
 
-#define D1OVER255               0.003921568627451f      // 1 / 255
-#define D1OVER65536             0.0000152587890625f     // 1 / 65536
-#define D1OVER65535             0.000015259021896696421759365224689097f     // 1 / 65535
-#define D1OVER256               0.00390625f             // 1 / 256
-#define D2OVER256               0.0078125f              // 2 / 256
-#define D4OVER256               0.015625f               // 4 / 256
-#define D8OVER256               0.03125f                // 8 / 256
+#define D1OVER255               0.003921568627451      // 1 / 255
+#define D1OVER65536             0.0000152587890625     // 1 / 65536
+#define D1OVER65535             0.000015259021896696421759365224689097     // 1 / 65535
+#define D1OVER256               0.00390625             // 1 / 256
+#define D2OVER256               0.0078125              // 2 / 256
+#define D4OVER256               0.015625               // 4 / 256
+#define D8OVER256               0.03125                // 8 / 256
 
 #define WBUFFERNEAR             -1.0f
 #define WBUFFERFAR               0.0f
@@ -251,74 +221,27 @@ struct OpenGLStruct
     FxU32                   *tmpBuf;
 };
 
-struct ConfigStruct
-{
-    int     OGLVersion;
-    int     Priority;
-    int     TextureMemorySize;
-    int     FrameBufferMemorySize;
-
-    float   Resolution;
-
-    bool    FogEnable;
-    bool    InitFullScreen;
-    bool    PrecisionFix;
-    bool    EnableMipMaps;
-    bool    BuildMipMaps;
-    bool    IgnorePaletteChange;
-    bool    Wrap565to5551;
-    bool    TextureEnv;
-    bool    MMXEnable;
-    bool    CreateWindow;
-
-    bool    EXT_secondary_color;
-    bool    ARB_multitexture;
-    bool    EXT_fog_coord;
-    bool    EXT_texture_env_add;
-    bool    EXT_texture_env_combine;
-    bool    EXT_texture_lod_bias;
-    bool    SGIS_generate_mipmap;
-    bool    EXT_paletted_texture;
-    bool    EXT_vertex_array;
-    bool    EXT_blend_func_separate;
-
-    bool    NoSplash;
-    bool    ShamelessPlug;
-};
-
 // Extern variables
-extern const char *         OpenGLideVersion;
-extern double               ClockFreq;
 extern GlideStruct          Glide;                  // Glide Internal
 extern OpenGLStruct         OpenGL;                 // OpenGL equivalents
-extern ConfigStruct         UserConfig;
-extern ConfigStruct         InternalConfig;
+extern double               ClockFreq;
 extern GLIDEERRORFUNCTION   ExternErrorFunction;
 
-#ifdef OGL_DEBUG
     // Profiling variables
     extern FxI64            InitialTick;
     extern FxI64            FinalTick;
     extern FxU32            Frame;
     extern double           Fps;
     extern double           FpsAux;
-#endif
 
-// General Prototypes
-VARARGDECL(void) GlideMsg( const char *szString, ... );
-VARARGDECL(void) Error( const char *szString, ... );
-void GLErro( const char *Funcao );
+// Genral Prototypes
 void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
 void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A );
 void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A );
 GrColor_t ConvertConstantColor( float R, float G, float B, float A );
-bool GenerateErrorFile( void );
-bool ClearAndGenerateLogFile( void );
-void CloseLogFile( void );
 bool InitWindow( FxU hWnd );
 void InitOpenGL( void );
-void GetOptions( void );
-void InitMainVariables( void );
+bool InitMainVariables( void );
 
 int DetectMMX();
 

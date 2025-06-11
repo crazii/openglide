@@ -74,7 +74,7 @@
 #include <sdk2_3dfx.h>
 #include <sdk2_glide.h>
 #include <math.h>
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 /*-----------------------------
   Constants
@@ -731,10 +731,8 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
   GrFog_t fogTable[GR_FOG_TABLE_SIZE];
   int fadeInFrames, fadeOutFrames;
  
-#ifdef OGL_DONE
-    GlideMsg( "grSplash( %-4.2f, %-4.2f, %-4.2f, %-4.2f, %lu )\n",
+    LOGD(DONE, "grSplash( %-4.2f, %-4.2f, %-4.2f, %-4.2f, %lu )\n",
         x, y, w, h, _frame );
-#endif
 
   /* Check Screen Dimensions and Check Avail of Depth Buffer */
   if ( (x > Glide.WindowWidth) || 
@@ -743,12 +741,12 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
       ((y+h) > Glide.WindowHeight) ) 
     return;
   if ( Glide.WindowWidth == 640 ) {
-    if ( UserConfig.FrameBufferMemorySize == 1 ) {
+    if ( CFG_GetInt("MemFBSize") == 1 ) {
       return;
     }
   } else if ( Glide.WindowWidth == 800 ) {
-    if ( ( UserConfig.FrameBufferMemorySize == 1 ) ||
-        ( UserConfig.FrameBufferMemorySize == 2 ) ) {
+    if ( ( CFG_GetInt("MemFBSize") == 1 ) ||
+        ( CFG_GetInt("MemFBSize") == 2 ) ) {
       return;
     }
   }

@@ -2,7 +2,7 @@
 #ifndef __TEXTURE_CONVERSION_H__
 #define __TEXTURE_CONVERSION_H__
 
-#include "GlOgl.h"
+#include "OpenGlide.h"
 
 void Convert565to8888( FxU16 *Buffer1, FxU32 *Buffer2, FxU32 Pixels );
 void Convert565Kto8888( FxU16 *Buffer1, FxU16 key, FxU32 *Buffer2, FxU32 Pixels );
