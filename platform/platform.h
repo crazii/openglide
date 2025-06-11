@@ -1,0 +1,88 @@
+//**************************************************************
+//*            OpenGLide - Glide to OpenGL Wrapper
+//*             http://openglide.sourceforge.net
+//*
+//*           Windows specific includes and macros
+//*
+//*         OpenGLide is OpenSource under LGPL license
+//*              Originaly made by Fabio Barros
+//*      Modified by Paul for Glidos (http://www.glidos.net)
+//*               Linux version by Simon White
+//**************************************************************
+#ifndef __PLATFORM_H__
+#define __PLATFORM_H__
+
+#ifdef WIN32
+#include <windows.h>
+#include <io.h>
+
+//NOMINMAX should be defined in mingw or vc6 cmdline options
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#define max(a, b) ((a) > (b) ? (a) : (b))
+
+#define FASTCALL __fastcall
+#define OG_memcpy MMXCopyMemory
+
+#define VARARGDECL(t) t _cdecl
+typedef int (__stdcall *ExtFn)();
+
+typedef __int64  FxI64;
+typedef unsigned __int64 FxU64;
+typedef int FxI;
+typedef unsigned int FxU;
+
+
+#else //WIN32
+
+
+#include <string.h>
+#define __STDC_LIMIT_MACROS
+#include <stdint.h> // Ansi C99 header
+#include <stdlib.h>
+#include <unistd.h>
+#define _strtime(s) {time_t t = time(0); strftime(s, 99, "%H:%M:%S", localtime (&t));}
+#define _strdate(s) {time_t t = time(0); strftime(s, 99, "%d %b %Y", localtime (&t));}
+#define ZeroMemory(d,l) memset(d,0,l)
+#define CopyMemory(d,s,l) memcpy(d,s,l)
+#define max(x,y) ((x) < (y) ? (y) : (x))
+
+#if HAVE_MMX
+# if SIZEOF_INT_P == 4
+#  define FASTCALL __attribute__((__fastcall__))
+# else
+#  define FASTCALL
+# endif
+#define OG_memcpy MMXCopyMemory
+#else
+#define FASTCALL
+#define OG_memcpy memcpy
+#endif
+
+#define VARARGDECL(t) extern "C" t
+typedef void (*ExtFn)();
+
+#endif //WIN32
+
+
+
+#ifdef _MSC_VER
+#pragma warning(disable:4244) //double to float
+#define snprintf _snprintf //note: always use size-1 for legacy vc6 compatibility
+#define ThreadLocal __declspec(thread) 
+
+#define RDTSC(v)    __asm _emit 0x0f                \
+                    __asm _emit 0x31                \
+                    __asm mov dword ptr v, eax      \
+                    __asm mov dword ptr v+4, edx
+#endif
+
+#ifdef __GNUC__
+#define ThreadLocal __thread
+#define RDTSC(v)    asm volatile ("rdtsc;" : "=A" (v) )
+#endif
+
+#define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
+
+
+
+#endif //__PLATFORM_H__
