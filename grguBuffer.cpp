@@ -83,18 +83,18 @@ grBufferSwap( int swap_interval )
     glFlush( );
 
     static float Temp = 1.0f;
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    if ( OGLRender.FrameTriangles > OGLRender.MaxTriangles )
-    {
-        OGLRender.MaxTriangles = OGLRender.FrameTriangles;
-    }
-    OGLRender.FrameTriangles = 0;
+        if ( OGLRender.FrameTriangles > OGLRender.MaxTriangles )
+        {
+            OGLRender.MaxTriangles = OGLRender.FrameTriangles;
+        }
+        OGLRender.FrameTriangles = 0;
     }
 
     SwapBuffers( );
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
     RDTSC( FinalTick );
         Temp = (float)(FinalTick - InitialTick);

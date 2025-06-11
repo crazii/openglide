@@ -19,7 +19,7 @@ class InitLibrary
 public:
     InitLibrary( )
     {
-        if (!InitMainVariables())
+        if (!InitGlideLib())
         {
             exit( 0 );
         }

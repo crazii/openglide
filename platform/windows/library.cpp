@@ -21,10 +21,6 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, DWORD dwReason, LPVOID lpvreserved )
         break;
 
     case DLL_PROCESS_ATTACH:
-        if (!InitMainVariables())
-        {
-            return FALSE;
-        }
         break;
 
     case DLL_THREAD_DETACH:

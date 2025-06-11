@@ -33,6 +33,8 @@
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height);
 void FinaliseOpenGLWindow( void);
 
+void GetDesktopResolution(FxU32& w, FxU32& h);
+
 void SetGamma(float value);
 void RestoreGamma();
 

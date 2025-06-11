@@ -24,10 +24,10 @@
 #include "platform/window.h"
 
 ThreadLocal HGLRC hTLRC;
+static HGLRC hCurrentRC;
 static unsigned context_count;
 
 static HDC   hDC;
-static HGLRC hRC;
 static HWND  hWND;
 
 static struct
@@ -39,6 +39,7 @@ static struct
 
 static BOOL ramp_stored  = false;
 static BOOL mode_changed = false;
+static BOOL full_screen = false;
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
@@ -47,6 +48,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     unsigned int            BitsPerPixel;
     HWND                    hwnd = (HWND) wnd;
 
+    bool fullscrenn = (hwnd == NULL);
     if( hwnd == NULL )
     {
         hwnd = GetActiveWindow();
@@ -60,33 +62,57 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     mode_changed = false;
 
-    if ( CFG_GetInt("FullScreen") )
+    full_screen = CFG_GetInt("mode.FullScreen");
+    if (full_screen)
     {
-        mode_changed = SetScreenMode( width, height );
-        SetWindowLong( hwnd, 
+        if(full_screen == 2) //desktop
+        {
+            ResetScreenMode();
+            SetWindowLong(hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-        MoveWindow( hwnd, 0, 0, width, height, false );
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+        }
+        else
+        {
+            mode_changed = SetScreenMode( width, height );
+            SetWindowLong( hwnd, 
+                       GWL_STYLE, 
+                       WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
+            SetWindowPos(hwnd, NULL, 0, 0, width, height, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+        }
     }
     else
     {
-       RECT rect;
-       rect.left = 0;
-       rect.right = width;
-       rect.top = 0;
-       rect.bottom = height;
+        ResetScreenMode();
 
-       AdjustWindowRectEx( &rect, 
-                           GetWindowLong( hwnd, GWL_STYLE ),
-                           GetMenu( hwnd ) != NULL,
-                           GetWindowLong( hwnd, GWL_EXSTYLE ) );
-       MoveWindow( hwnd, 
-                   x, y, 
-                   x + ( rect.right - rect.left ),
-                   y + ( rect.bottom - rect.top ),
-                   true );
+        RECT rect;
+        rect.left = 0;
+        rect.right = width;
+        rect.top = 0;
+        rect.bottom = height;
+
+        SetWindowLong(hwnd, GWL_STYLE, (GetWindowLong(hwnd, GWL_STYLE) | WS_BORDER | WS_CAPTION)&(~WS_THICKFRAME));
+        AdjustWindowRectEx( &rect, 
+                            GetWindowLong(hwnd, GWL_STYLE ),
+                            GetMenu(hwnd) != NULL,
+                            GetWindowLong(hwnd, GWL_EXSTYLE ) );
+        int w = (rect.right - rect.left);
+        int h = (rect.bottom - rect.top);
+        x = (OpenGL.DesktopWidth - w)/2;
+        y = (OpenGL.DesktopHeight - h)/2;
+        LOGD(INIT, "init window moed pos: %d %d %d %d\n", x, y, w, h);
+        SetWindowPos(hwnd, NULL, x, y, w, h, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+        //process message to make window changes immediately
+        int safecount = 100; //msg queue never empty in WINE?
+        MSG msg;
+        while(PeekMessage(&msg, NULL, 0, 0, PM_REMOVE) && (--safecount > 0))
+        {
+            //LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); 0xF?
+            TranslateMessage(&msg); 
+            DispatchMessage(&msg);
+        }
     }
-
     hWND = hwnd;
 
     hDC = GetDC( hwnd );
@@ -138,7 +164,6 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     ReleaseDC( NULL, pDC );
 
     ENSURE_GLCONTEXT();
-    hRC = (HGLRC)GetContext();
     return true;
 }
 
@@ -160,6 +185,18 @@ void FinaliseOpenGLWindow( void)
     if( mode_changed )
     {
         ResetScreenMode( );
+    }
+}
+
+void GetDesktopResolution(FxU32& w, FxU32& h)
+{
+    DEVMODE fsmode;
+    fsmode.dmSize = sizeof( DEVMODE );
+    w = h = 0;
+    if(EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &fsmode))
+    {
+        w = fsmode.dmPelsWidth;
+        h = fsmode.dmPelsHeight;
     }
 }
 
@@ -188,6 +225,7 @@ void SetGamma(float value)
 
 void RestoreGamma()
 {
+
 }
 
 bool SetScreenMode(int &xsize, int &ysize)
@@ -281,6 +319,42 @@ FxBool MakeCurrent()
         return 0;
     }
 
+    //client may resize window after init, check it
+    if(!full_screen && !IsIconic(hWND))
+    {
+        static unsigned int tick = 0;
+        static unsigned int lasttick = 0;
+        tick = GetTickCount();
+        if(tick - lasttick >= 1000) //no need to check every time, don't care about overflow
+        {
+            RECT rect;
+            GetClientRect(hWND, &rect);
+            if(rect.right-rect.left != OpenGL.WindowWidth || rect.bottom-rect.top != OpenGL.WindowHeight)
+            {
+                SetWindowLong(hWND, GWL_STYLE, (GetWindowLong(hWND, GWL_STYLE) | WS_BORDER | WS_CAPTION)&(~WS_THICKFRAME));
+                rect.left = 0;
+                rect.right = OpenGL.WindowWidth;
+                rect.top = 0;
+                rect.bottom = OpenGL.WindowHeight;
+                AdjustWindowRectEx( &rect, 
+                                    GetWindowLong(hWND, GWL_STYLE ),
+                                    GetMenu(hWND) != NULL,
+                                    GetWindowLong(hWND, GWL_EXSTYLE ) );
+
+                int w = rect.right - rect.left;
+                int h = rect.bottom - rect.top;
+                int x = (OpenGL.DesktopWidth - w)/2;
+                int y = (OpenGL.DesktopHeight - h)/2;
+                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_SHOWWINDOW);
+                LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
+            }
+        }
+        lasttick = tick;
+    }
+
+    if(hCurrentRC == hTLRC)
+        return true;
+
     SetLastError(NO_ERROR);
     FxBool result = wglMakeCurrent( hDC, hTLRC);
     if( !result )
@@ -294,7 +368,9 @@ FxBool MakeCurrent()
         exit (1);
         #endif
     }
+    hCurrentRC = hTLRC;
     return result;
 }
+
 
 #endif // !C_USE_SDL && WIN32

@@ -133,7 +133,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         vidmode_ext = XF86VidModeQueryVersion (dpy, &major, &minor) != 0;
     }
         
-    if (vidmode_ext && CFG_GetInt("FullScreen"))
+    if (vidmode_ext && CFG_GetInt("mode.FullScreen"))
         mode_changed = SetScreenMode( width, height );
 
     try

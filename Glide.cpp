@@ -35,12 +35,12 @@ OpenGLStruct    OpenGL;
 PGTexture       *Textures;
 PGUTexture       UTextures;
 
-    // Profiling variables
-    FxI64           InitialTick;
-    FxI64           FinalTick;
-    FxU32           Frame;
-    double          Fps;
-    double          FpsAux;
+// Profiling variables
+FxI64           InitialTick;
+FxI64           FinalTick;
+FxU32           Frame;
+double          Fps;
+double          FpsAux;
 
 double          ClockFreq;
 
@@ -50,9 +50,7 @@ GLIDEERRORFUNCTION ExternErrorFunction;
 // Number of Errors
 unsigned long NumberOfErrors;
 
-// Support DLL functions
-
-bool InitMainVariables( void )
+void InitLib( void )
 {
     char buff[1024];
     snprintf(buff, sizeof(buff)-1,
@@ -63,7 +61,7 @@ bool InitMainVariables( void )
     CFG_Init(CFGFILE, buff);
 
     if(!LOG_Init(LOGFILE))
-        return false;
+        exit(1);
 
     LOGM(INIT, "***** %s %s *****\n", LIBNAME, LIBVERSION );
     LOGM(INIT,"Configuration file is %s\n", CFG_GetFullPath());
@@ -75,7 +73,12 @@ bool InitMainVariables( void )
     OpenGL.GlideInit = false;
     NumberOfErrors = 0;
 
-    CFG_AddInt("FullScreen", "", 1);
+    //NOTE: the cfg use std::set to sort the config entry alphabetically,
+    //we need either: save a copy of names in cfg in adding order, or add a prefix to group them together.
+    CFG_AddInt("mode.FullScreen", "0: windowed, 1: full screen, 2: desktop", 0);
+    CFG_AddInt("mode.Resolution", "0: original, 1: desktop", 1);
+    //"best fit" and "don't keep aspect" needs 'render to texture' to perform non-integer scale, by texture sampling.
+	CFG_AddInt("mode.Scale", "scale method when Resolution=1. 0: don't keep aspect, just use desktop resolution (not implemented), 1: best fit, fit either width or height (not implemented), 2: integer scale", 2);
     CFG_AddInt("PrecisionFix", "", 1);
     CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'. To disable mipmaps, set GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0", 1);
     CFG_AddInt("IgnorePaletteChange", "", 0);
@@ -100,7 +103,6 @@ bool InitMainVariables( void )
     {
         CFG_SetInt("MemFBSize", OGL_MAX_FRAME_BUFFER);
     }
-	return true;
 }
 
 bool InitWindow( FxU hWnd )
@@ -128,10 +130,10 @@ bool InitWindow( FxU hWnd )
     LOGM(INIT, "MMX is %s\n", GLExt.MMXEnable ? "present" : "not present" );
     LOGM(INIT, LOG_SEPARATE );
 
-    LOGD(DEBUG, LOG_SEPARATE );
-    LOGD(DEBUG, "GlideState size = %d\n", sizeof( GlideState ) );
-    LOGD(DEBUG, "GrState size = %d\n", sizeof( GrState ) );
-    LOGD(DEBUG, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, "GlideState size = %d\n", sizeof( GlideState ) );
+    LOGD(GLIDE_DEBUG, "GrState size = %d\n", sizeof( GrState ) );
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
 
     LOGM(INIT, LOG_SEPARATE );
     LOGM(INIT, "** Glide Calls **\n" );

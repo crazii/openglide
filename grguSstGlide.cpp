@@ -82,6 +82,7 @@ grGlideGetVersion( char version[80] )
 FX_ENTRY void FX_CALL
 grGlideInit( void )
 {
+    InitLib();
 
     LOGD(DONE, "grGlideInit( )\n" );
 
@@ -99,11 +100,11 @@ grGlideInit( void )
 
     ExternErrorFunction = NULL;
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    RDTSC( FinalTick );
-    RDTSC( InitialTick );
-    Fps = FpsAux = Frame = 0;
+        RDTSC( FinalTick );
+        RDTSC( InitialTick );
+        Fps = FpsAux = Frame = 0;
     }
 
     OpenGL.GlideInit = true;
@@ -134,7 +135,7 @@ grGlideShutdown( void )
 
     OpenGL.GlideInit = false;
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         RDTSC( FinalTick );
 
     LOGD(INIT, LOG_SEPARATE);
@@ -252,20 +253,53 @@ grSstWinOpen(   FxU hwnd,
     LOGD(DONE, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
+    GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight);
     if (!InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight))
     {
-        LOGD(DEBUG, "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
+        LOGD(GLIDE_DEBUG, "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
         return FXFALSE;
     }
 
     if (!InterpretScreenRefresh(ref, OpenGL.Refresh))
     {
-        LOGD(DEBUG, "grSstWinOpen: Refresh Incorrect\n" );
+        LOGD(GLIDE_DEBUG, "grSstWinOpen: Refresh Incorrect\n" );
         return FXFALSE;
     }
 
+    int cfg_fullscreen = CFG_GetInt("mode.FullScreen");
+    int resolution = CFG_GetInt("mode.Resolution");
+    //TODO: numbers are not readable in code, change to string?
+    if(cfg_fullscreen == 2 || cfg_fullscreen == 0) //also scale for windowed mode
+    {
+		//always use int scale, otherwise there could be precision problems,
+        //other 2 options of "mode.Scale" should be based on int scale.
+        FxU32 scale = 2;
+        if(resolution != 0)
+            while(Glide.WindowWidth*scale <= OpenGL.DesktopWidth && Glide.WindowHeight*scale <= OpenGL.DesktopHeight) ++scale;
+        OpenGL.ResScale = --scale;
+
+        if(!cfg_fullscreen)
+        {
+            OpenGL.WindowWidth = Glide.WindowWidth*scale;
+            OpenGL.WindowHeight = Glide.WindowHeight*scale;
+        }
+        else
+        {
+            OpenGL.WindowWidth = OpenGL.DesktopWidth;
+            OpenGL.WindowHeight = OpenGL.DesktopHeight;
+            OpenGL.ClipOffsetX = (OpenGL.DesktopWidth-Glide.WindowWidth*scale)/2;
+            OpenGL.ClipOffsetY = (OpenGL.DesktopHeight-Glide.WindowHeight*scale)/2;
+        }
+        
+        LOG("res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
+            OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY);
+    }
+    else
+    {
+        OpenGL.ResScale = 1;
         OpenGL.WindowWidth = Glide.WindowWidth;
         OpenGL.WindowHeight = Glide.WindowHeight;
+    }
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
@@ -394,7 +428,6 @@ grSstWinOpen(   FxU hwnd,
         // is called, the value must be reset in the user config
         SkipSplash = 1;
     }
-
     return FXTRUE;
 }
 
@@ -558,7 +591,7 @@ grSstOrigin( GrOriginLocation_t  origin )
     grCullMode( Glide.State.CullMode );
 
 
-    LOGD(DEBUG, "grSstOrigin" );
+    LOGD(GLIDE_DEBUG, "grSstOrigin" );
 
 }
 

@@ -37,7 +37,7 @@ static bool wasInit      = false;
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
-    bool FullScreen = CFG_GetInt("FullScreen");
+    bool FullScreen = CFG_GetInt("mode.FullScreen");
     wasInit = SDL_WasInit(SDL_INIT_VIDEO)!=0;
     if(!wasInit)
     {

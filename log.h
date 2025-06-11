@@ -18,14 +18,15 @@ enum LogChannel //the enum should be put in the namespace, but for vc6 compaitib
     FOG = 1<<7,
     DONE = 1<<8,
     PARTDONE = 1<<9,
-    NOTDONE = 1<<19,
-    DEBUG = 1<<11,
+    NOTDONE = 1<<10,
+    GLIDE_DEBUG = 1<<11,
     CRITICAL = 1<<12,
     OPENGL_DEBUG = 1<<13,
     PROFILING = 1<<14,
     UTEX = 1<<15,
     COMBINE = 1<<16,
-    LOG_COUNT = 17,
+    MISC = 1<<17,
+    LOG_COUNT = 18,
 };
 
 namespace Log

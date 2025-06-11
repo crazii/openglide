@@ -29,14 +29,14 @@ gu3dfGetInfo( const char *filename, Gu3dfInfo *info )
 
     if ( Read3dfHeader( filename, info ) )
     {
-        LOGM(DEBUG, "==========================================\n" );
-        LOGM(DEBUG, "3df file Header: %s\n", filename );
-        LOGM(DEBUG, "Texture Format = %d\n", info->header.format );
-        LOGM(DEBUG, "Aspect = %d\n", info->header.aspect_ratio );
-        LOGM(DEBUG, "LargeLod = %d\nSmall Lod = %d\n", info->header.large_lod, info->header.small_lod );
-        LOGM(DEBUG, "Width = %d		Height = %d\n", info->header.width, info->header.height );
-        LOGM(DEBUG, "MemRequired = %d\n", info->mem_required );
-        LOGM(DEBUG, "==========================================\n" );
+        LOGM(GLIDE_DEBUG, "==========================================\n" );
+        LOGM(GLIDE_DEBUG, "3df file Header: %s\n", filename );
+        LOGM(GLIDE_DEBUG, "Texture Format = %d\n", info->header.format );
+        LOGM(GLIDE_DEBUG, "Aspect = %d\n", info->header.aspect_ratio );
+        LOGM(GLIDE_DEBUG, "LargeLod = %d\nSmall Lod = %d\n", info->header.large_lod, info->header.small_lod );
+        LOGM(GLIDE_DEBUG, "Width = %d		Height = %d\n", info->header.width, info->header.height );
+        LOGM(GLIDE_DEBUG, "MemRequired = %d\n", info->mem_required );
+        LOGM(GLIDE_DEBUG, "==========================================\n" );
         return FXTRUE;
     }
     else
@@ -81,8 +81,8 @@ gu3dfLoad( const char *filename, Gu3dfInfo *data )
     FILE    * file3df;
     int     jump = Read3dfHeader( filename, data );
 
-    LOGM(DEBUG, "Start of Data (Offset) = %d\n", jump );
-    LOGM(DEBUG, "Total Bytes to be Read = %d\n", data->mem_required );
+    LOGM(GLIDE_DEBUG, "Start of Data (Offset) = %d\n", jump );
+    LOGM(GLIDE_DEBUG, "Total Bytes to be Read = %d\n", data->mem_required );
 
     file3df = fopen( filename, "rb" );
 
@@ -95,7 +95,7 @@ gu3dfLoad( const char *filename, Gu3dfInfo *data )
         {
             data->table.palette.data[i] = ReadDataLong( file3df );
         }
-        LOGM(DEBUG, "Reading Palette\n" );
+        LOGM(GLIDE_DEBUG, "Reading Palette\n" );
     }
 
     if ( ( data->header.format == GR_TEXFMT_YIQ_422 ) ||

@@ -175,6 +175,8 @@ struct OpenGLStruct
 {
     bool                    GlideInit;
     bool                    WinOpen;
+    FxU32                   DesktopWidth;
+    FxU32                   DesktopHeight;
     GLsizei                 WindowWidth;
     GLsizei                 WindowHeight;
     FxU32                   WindowTotalPixels;
@@ -198,6 +200,9 @@ struct OpenGLStruct
     FxU32                   ClipMaxX;
     FxU32                   ClipMinY;
     FxU32                   ClipMaxY;
+    FxU32                   ClipOffsetX; //move to center
+    FxU32                   ClipOffsetY;
+    FxU32                   ResScale;    //always use int scale
     GLuint                  Refresh;
     GLboolean               ColorMask;
     GLfloat                 ConstantColor[ 4 ];
@@ -227,12 +232,12 @@ extern OpenGLStruct         OpenGL;                 // OpenGL equivalents
 extern double               ClockFreq;
 extern GLIDEERRORFUNCTION   ExternErrorFunction;
 
-    // Profiling variables
-    extern FxI64            InitialTick;
-    extern FxI64            FinalTick;
-    extern FxU32            Frame;
-    extern double           Fps;
-    extern double           FpsAux;
+// Profiling variables
+extern FxI64            InitialTick;
+extern FxI64            FinalTick;
+extern FxU32            Frame;
+extern double           Fps;
+extern double           FpsAux;
 
 // Genral Prototypes
 void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
@@ -241,7 +246,7 @@ void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A
 GrColor_t ConvertConstantColor( float R, float G, float B, float A );
 bool InitWindow( FxU hWnd );
 void InitOpenGL( void );
-bool InitMainVariables( void );
+void InitLib( void );   //library setup: logs/configs
 
 int DetectMMX();
 

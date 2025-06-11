@@ -95,10 +95,12 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     Glide.State.ClipMaxY = maxy;
     // calculate the corresponding OpenGL coords
     // (the multiplication has to come first because the values are integers)
-    OpenGL.ClipMinX = OpenGL.WindowWidth * minx / Glide.WindowWidth;
-    OpenGL.ClipMaxX = OpenGL.WindowWidth * maxx / Glide.WindowWidth;
-    OpenGL.ClipMinY = OpenGL.WindowHeight * miny / Glide.WindowHeight;
-    OpenGL.ClipMaxY = OpenGL.WindowHeight * maxy / Glide.WindowHeight;
+    FxU32 scale = OpenGL.ResScale, x = OpenGL.ClipOffsetX, y = OpenGL.ClipOffsetY;
+    OpenGL.ClipMinX = x + scale * minx;
+    OpenGL.ClipMaxX = x + scale * maxx;
+    OpenGL.ClipMinY = y + scale * miny;
+    OpenGL.ClipMaxY = y + scale * maxy;
+    LOGD(MISC, "grClipWindow( %d, %d, %d, %d )\n", OpenGL.ClipMinX, OpenGL.ClipMinY, OpenGL.ClipMaxX, OpenGL.ClipMaxY );
 
     if ( ( Glide.State.ClipMinX != 0 ) || 
          ( Glide.State.ClipMinY != 0 ) ||
@@ -117,8 +119,8 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
+        glOrtho( Glide.State.ClipMinX*scale, Glide.State.ClipMaxX*scale,
+                 Glide.State.ClipMinY*scale, Glide.State.ClipMaxY*scale,
                  OpenGL.ZNear, OpenGL.ZFar );
         glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
@@ -130,8 +132,8 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     }
     else
     {
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                 Glide.State.ClipMaxY, Glide.State.ClipMinY,
+        glOrtho( Glide.State.ClipMinX*scale, Glide.State.ClipMaxX*scale,
+                 Glide.State.ClipMaxY*scale, Glide.State.ClipMinY*scale,
                  OpenGL.ZNear, OpenGL.ZFar );
         glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,

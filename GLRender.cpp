@@ -73,7 +73,7 @@ void RenderInitialize( void )
     OGLRender.TVertex   = new TVertexStruct[ MAXTRIANGLES + 1 ];
     OGLRender.TFog      = new TFogStruct[ MAXTRIANGLES + 1 ];
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
     OGLRender.FrameTriangles = 0;
     OGLRender.MaxTriangles = 0;
@@ -316,14 +316,14 @@ void RenderDrawTriangles( void )
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
     }
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
     if ( OGLRender.NumberOfTriangles > OGLRender.MaxSequencedTriangles )
     {
         OGLRender.MaxSequencedTriangles = OGLRender.NumberOfTriangles;
     }
     }
-    LOGD(DEBUG, "Render::DrawTriangles" );
+    LOGD(GLIDE_DEBUG, "Render::DrawTriangles" );
 
     OGLRender.NumberOfTriangles = 0;
 }
@@ -649,7 +649,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 //            pF->cf = 1.0f - pF->cf;
 //        }
         
-        if(LOG_ENABLED(DEBUG, 'D'))
+        if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
        DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
        DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
@@ -657,7 +657,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         }
     }
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
     DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
     DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
@@ -1106,14 +1106,14 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
         pF->bf = (float)OpenGL.FogTable[ (FxU16)(1.0f / b->oow) ] * D1OVER255;
 
-        if(LOG_ENABLED(DEBUG, 'D'))
+        if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
         DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
         DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
         }
     }
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
     DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
     DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
@@ -1494,11 +1494,11 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     {
         pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
     }
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
     DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
     

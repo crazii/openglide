@@ -154,7 +154,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         m_db->WipeRange( startAddress, mip_offset, 0 );
     }
 
-    if(LOG_ENABLED(DEBUG, 'D'))
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         if ( info->smallLod == info->largeLod )
         {

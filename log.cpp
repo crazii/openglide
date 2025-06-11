@@ -4,6 +4,7 @@
 
 #include "log.h"
 #include "cfg.h"
+#include "platform/error.h"
 
 #define DEF_LOG_PREFIX "WEM" //DWEM
 static const int DEF_LOG_CHANNEL[] = {DEFAULT, INIT};
@@ -26,7 +27,8 @@ static const char* channel_names[] =
     "gldbg",
     "prof",
     "utex",
-    "cmb"
+    "cmb",
+    "misc"
 };
 
 int Log::channel_mask;
@@ -58,7 +60,7 @@ bool LOG_Init(const char* logfile)
     if (!file)
     {
         snprintf(buff, sizeof(buff)-1, "failed to open log file: %s", logfile);
-        MessageBoxA(NULL, buff, "error", MB_OK);
+        ReportWarning(buff);
         return false;
     }
     fclose(file);
