@@ -67,6 +67,8 @@ typedef int FxI;
 typedef unsigned int FxU;
 #endif
 
+#define Sleep_millisec(x) Sleep(x)
+
 #else //WIN32
 
 #include <string.h>
@@ -93,6 +95,8 @@ typedef unsigned int FxU;
 
 #define VARARGDECL(t) extern "C" t
 typedef void (*ExtFn)();
+
+#define Sleep_millisec(x) usleep((x)*1000)
 
 #endif //WIN32
 

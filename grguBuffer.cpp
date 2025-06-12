@@ -14,6 +14,7 @@
 
 #include "OpenGlide.h"
 #include "GLRender.h"
+#include "GLExtensions.h"
 
 #include "platform/window.h"
 
@@ -83,7 +84,14 @@ grBufferSwap( int swap_interval )
         OGLRender.FrameTriangles = 0;
     }
 
-    SwapBuffers( );
+    if(p_wglSwapIntervalEXT && GLExt._WGL_EXT_swap_control)
+        p_wglSwapIntervalEXT(swap_interval);
+
+    SwapBuffers();
+
+    // if(p_wglSwapIntervalEXT) //no need to restore
+    //     p_wglSwapIntervalEXT(GLExt._WGL_EXT_swap_control?1:0);        
+
     //clear regions outside glide window
     int viewports[4] = {0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight};
     glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports

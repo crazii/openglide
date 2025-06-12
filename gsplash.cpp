@@ -883,6 +883,8 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
       pass = 1;
       grAlphaBlendFunction( GR_BLEND_ONE, GR_BLEND_ZERO,
                            GR_BLEND_ONE, GR_BLEND_ZERO );
+
+      Sleep_millisec(16); //swap interval works but still too fast.
       grBufferSwap( 2 );
     }
   } else {                      /* Render One Frame */

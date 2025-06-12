@@ -341,9 +341,14 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
-    //if(GLExt._WGL_EXT_swap_control) //always load it.
+    //if(GLExt._WGL_EXT_swap_control) //always load it, because
+    //1: it could be used internally. 2: WGL_EXT_swap_control should be "GLX_EXT_swap_control" on linux
     {
+        #ifdef WIN32
         p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("wglSwapIntervalEXT");
+        #else
+        p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("glXSwapIntervalEXT");
+        #endif
     }
 
     LOGM(OPENGL_DEBUG, "GLExtensions\n" );
