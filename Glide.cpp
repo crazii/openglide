@@ -75,11 +75,15 @@ void InitLib( void )
 
     //NOTE: the cfg use std::set to sort the config entry alphabetically,
     //we need either: save a copy of names in cfg in adding order, or add a prefix to group them together.
-    CFG_AddInt("mode.FullScreen", "0: windowed, 1: full screen, 2: desktop", 0);
-    CFG_AddInt("mode.Resolution", "0: original, 1: desktop", 1);
-	CFG_AddInt("mode.Scale", "scale method when Resolution=1. 0: don't keep aspect, just use desktop resolution, 1: best fit, fit either width or height, 2: integer scale", 2);
+    CFG_AddInt("mode.FullScreen", "0: windowed, 1: app controlled full screen, 2: force desktop.", 0);
+    CFG_AddInt("mode.Resolution", "0: original, 1: desktop.", 1);
+	CFG_AddInt("mode.Scale",  "scale method when Resolution=1.\n"
+        "0: don't keep aspect, just use desktop resolution, will be stretched for wide screen.\n"
+        "1: fit either desktop width or height, but not pixel perfect for wide screen, maybe 1 pixel bias.\n"
+        "2: integer scale, no precision loss", 1);
     CFG_AddInt("PrecisionFix", "", 1);
-    CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'. To disable mipmaps, set GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0", 1);
+    CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
+        "To disable mipmaps, set GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
     CFG_AddInt("IgnorePaletteChange", "", 0);
     CFG_AddInt("Wrap565to5551", "", 0);
     snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);

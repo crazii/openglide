@@ -46,7 +46,8 @@ char logfilename[256];
 bool LOG_Init(const char* logfile)
 {
     //override log file
-    CFG_AddString("_LogFile", "Logfile overrides. not actually needed, but can be set to a RAMdisk to improve debugging.", "");
+    CFG_AddString("_LogFile", "Logfile overrides. not actually needed, but can be set to a RAMdisk to improve debugging.\n"
+        "if running in WINE, the RAMdisk needs to be mounted as a wine drive.", "");
     const char* overrides = CFG_GetString("_LogFile");
     if(*overrides)
         logfile = overrides;
@@ -82,7 +83,8 @@ bool LOG_Init(const char* logfile)
     {
         p += snprintf(p, sizeof(buff)-1-(p-buff), " %s,", channel_names[BSF(DEF_LOG_CHANNEL[i])]);
     }
-    CFG_AddString("_LogChannel", "log switches for channels. each item should be in the form of \" N,\". the log options are for debug purpose, don't touch them unless you know what you are doing.", buff);
+    CFG_AddString("_LogChannel", "log switches for channels. each item should be in the form of \" N,\".\n"
+        "The log options are for debug purpose, don't touch them unless you know what you are doing.", buff);
 
     const char* logprefix = CFG_GetString("_LogPrefix");
     const char* channels = CFG_GetString("_LogChannel");

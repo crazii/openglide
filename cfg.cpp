@@ -83,26 +83,34 @@ bool CFG_Init(const char* fn, const char* infoheader)
     {
         memset(buff, 0, sizeof(buff));
         fgets(buff, sizeof(buff), file);
+        char* line = buff;
+        while(*line == ' ' || *line == '\t') ++line;
 
         cfg_opt opt;
-        if(buff[0] == ';')
+        if(line[0] == ';')
         {
-            int len = strlen(buff+1);
-            if(buff[len] == '\n') buff[len]='\0';
-            opt.desc = buff+1;
-            fgets(buff, sizeof(buff), file);
+            opt.desc.reserve(1024);
+            opt.desc = line+1;
+            do {
+                fgets(buff, sizeof(buff), file);
+                line = buff;
+                while(*line == ' ' || *line == '\t') ++line;
+                if(line[0] == ';')
+                    opt.desc += line+1;
+            } while(line[0] == ';');
+            if(opt.desc[opt.desc.size()-1] == '\n') opt.desc.resize(opt.desc.size()-1);
         }
-        else if(buff[0] == '[')
+        else if(line[0] == '[')
             continue;
-        char* delim = strchr(buff, '=');
-        if(!delim || delim == buff)
+        char* delim = strchr(line, '=');
+        if(!delim || delim == line)
             continue;
 
         *delim = '\0';
         int len = strlen(delim+1);
         if(delim[len] == '\n') delim[len]='\0';//full line
 
-        opt.name = buff;
+        opt.name = line;
         opt.type = ot_undef;
         opt.sval = delim+1;
         opt.ival = to_int(delim+1);
@@ -250,7 +258,16 @@ bool CFG_Close()
 
     for(ConfigIter i = configs.begin(); i != configs.end(); ++i)
     {
-        fprintf(file, ";%s\n", i->desc.c_str());
+        string& desc = i->desc;
+        int crlf, start = 0;
+        while ((crlf=desc.find_first_of('\n', start)) != string::npos)
+        {
+            desc[crlf] = '\0';
+            fprintf(file, ";%s\n", &desc[start]);
+            desc[crlf] = '\n';
+            start = crlf+1;
+        }
+        fprintf(file, ";%s\n", &desc[start]);
         fprintf(file, "%s=%s\n\n", i->name.c_str(), i->sval.c_str());
     }
     fclose(file);
