@@ -449,6 +449,7 @@ grSstWinOpen(   FxU hwnd,
         // is called, the value must be reset in the user config
         SkipSplash = 1;
     }
+    grDisableAllEffects();
     return FXTRUE;
 }
 

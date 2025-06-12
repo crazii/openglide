@@ -207,6 +207,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glDepthMask( GL_FALSE );
             glDisable( GL_DEPTH_TEST );
 
+            GLuint old;
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
             glBindTexture( GL_TEXTURE_2D, Glide.LFBTexture );
             glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
                 GL_UNSIGNED_BYTE, OpenGL.tmpBuf + ( miny * Glide.WindowWidth ) );
@@ -238,10 +240,17 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             {
                 glFlush( );
             }
+            glBindTexture( GL_TEXTURE_2D, old );
         }
 
         Glide.DstBuffer.Lock = false;
+        //resstore client states
         glEnable( GL_SCISSOR_TEST );
+        if(OpenGL.Blend)
+            glEnable(GL_BLEND);
+        if(!OpenGL_AlphaTest_Enable)
+            glDisable( GL_ALPHA_TEST );
+        glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
         return FXTRUE;
     }
     else

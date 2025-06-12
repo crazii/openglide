@@ -76,25 +76,23 @@ grFogMode( GrFogMode_t mode )
     modeSource = mode & ( GR_FOG_WITH_TABLE | GR_FOG_WITH_ITERATED_ALPHA );
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
-    OpenGL.Fog = modeSource;
+    OpenGL.Fog = !!modeSource;
     if (OpenGL.Fog && GLExt._GL_EXT_fog_coord)
-    {
         glEnable( GL_FOG );
-        switch ( modeAdd )
-        {
-        case GR_FOG_MULT2:
-        case GR_FOG_ADD2:
-            glFogfv( GL_FOG_COLOR, &ZeroColor[ 0 ] );
-            break;
-
-        default:
-            glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[ 0 ] );
-            break;
-        }
-    }
     else
         glDisable( GL_FOG );
     
+    switch ( modeAdd )
+    {
+    case GR_FOG_MULT2:
+    case GR_FOG_ADD2:
+        glFogfv( GL_FOG_COLOR, &ZeroColor[ 0 ] );
+        break;
+
+    default:
+        glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[ 0 ] );
+        break;
+    }        
     Glide.State.FogMode = modeSource;
 //    Glide.State.FogMode = mode;
 }

@@ -294,12 +294,12 @@ grAlphaTestFunction( GrCmpFnc_t function )
     // To port it to anything else than OpenGL we NEED to change this code
     OpenGL.AlphaTestFunction = GL_NEVER + function;
 
-    if(function == GR_CMP_ALWAYS || !OpenGL.AlphaTexture)
-        glDisable(GL_ALPHA_TEST);
-    else
-        glEnable( GL_ALPHA_TEST );
-
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+
+    if(OpenGL_AlphaTest_Enable)
+        glEnable( GL_ALPHA_TEST );
+    else
+        glDisable(GL_ALPHA_TEST);
 
     LOGD(OPENGL_DEBUG, "grAlphaTestFunction" );
 }
@@ -401,6 +401,11 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
 
     OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 
+    if ( OpenGL.Blend )
+        glEnable( GL_BLEND );
+    else
+        glDisable( GL_BLEND );
+
     LOGD(OPENGL_DEBUG,  "grAlphaBlendFunction" );
 }
 
@@ -425,17 +430,12 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.AOther = alphaCombineTable[ factor ][ function ].other;
     AlphaFactorFunc = alphaCombineTable[ factor ][ function ].func;
 
-    if ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) )
-    {
-        OpenGL.AlphaTexture = true;
-        if(OpenGL.AlphaTestFunction != GR_CMP_ALWAYS)
+    OpenGL.AlphaTexture = ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) );
+
+    if(OpenGL_AlphaTest_Enable)
             glEnable(GL_ALPHA_TEST);
-    }
     else
-    {
-        OpenGL.AlphaTexture = false;
         glDisable(GL_ALPHA_TEST);
-    }
 
     OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }

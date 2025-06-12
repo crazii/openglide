@@ -239,6 +239,8 @@ extern FxU32            Frame;
 extern double           Fps;
 extern double           FpsAux;
 
+#define OpenGL_AlphaTest_Enable (OpenGL.AlphaTexture && OpenGL.AlphaTestFunction != GR_CMP_ALWAYS)
+
 // Genral Prototypes
 void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
 void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A );

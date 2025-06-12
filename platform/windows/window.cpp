@@ -318,7 +318,14 @@ void* CreateContext()
         exit (1);
     }
 
-    ++context_count;
+    if(++context_count > 1)
+    {
+        MakeCurrent();
+        //new context has saperated rendersates, needs reset states
+        GrState s;
+        grGlideGetState(&s);
+        grGlideSetState(&s);
+    }
     LOGD(INIT, "context created for tid: %x, total contexts: %u\n", GetCurrentThreadId(), context_count);
     return (void*)hTLRC;
 }

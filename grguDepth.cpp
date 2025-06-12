@@ -54,7 +54,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     }
 
     glEnable( GL_DEPTH_TEST );
-
+    
     glMatrixMode( GL_PROJECTION );
     glLoadIdentity( );
 
@@ -78,7 +78,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     }
 
     glMatrixMode( GL_MODELVIEW );
-
+    
     LOGD(OPENGL_DEBUG, "grDepthBufferMode" );
 }
 

@@ -106,7 +106,7 @@ case "$host" in
         ;;
     *linux*)
         osflag="__linux__"
-        CXXFLAGS="$CXXFLAGS -D__unix__ -D$osflag -I\$(top_srcdir)/platform/linux $X_CFLAGS"
+        CXXFLAGS="$CXXFLAGS -DLOG_DISABLE_D=1 -D__unix__ -D$osflag -I\$(top_srcdir)/platform/linux $X_CFLAGS"
         LIBS="$LIBS -lGL -lGLU"
         if test x$have_sdl_lib != xyes ; then
             X_EXTRA_LIBS="$X_EXTRA_LIBS -lXxf86vm"

@@ -4,7 +4,9 @@
 #include "platform/platform.h"
 
 #define LOG_SEPARATE        "--------------------------------------------------------\n"
+#ifndef LOG_DISABLE_D
 #define LOG_DISABLE_D       0
+#endif
 
 enum LogChannel //the enum should be put in the namespace, but for vc6 compaitiblity reason, it's not.
 {

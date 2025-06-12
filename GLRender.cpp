@@ -152,7 +152,7 @@ void RenderDrawTriangles( void )
     if ( OpenGL.Texture )
     {
         glEnable( GL_TEXTURE_2D );
-        glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
+
 
         use_two_tex = Textures->MakeReady( );
 
@@ -168,7 +168,6 @@ void RenderDrawTriangles( void )
     else
     {
         glDisable( GL_TEXTURE_2D );
-        glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
     }
 
     if ( OpenGL.Blend )
@@ -179,7 +178,7 @@ void RenderDrawTriangles( void )
     if( !OpenGL.Blend && Glide.State.ChromaKeyMode )
     {
         glAlphaFunc( GL_GEQUAL, 0.5 );
-        if ( !(Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE && OpenGL.AlphaTestFunction != GR_CMP_ALWAYS))
+        if(!OpenGL_AlphaTest_Enable)
             glEnable( GL_ALPHA_TEST );
         
         glBegin( GL_TRIANGLES );
@@ -206,8 +205,9 @@ void RenderDrawTriangles( void )
         glEnd( );
         
         //resstore client states
-        if ( !(Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE && OpenGL.AlphaTestFunction != GR_CMP_ALWAYS))
+        if(!OpenGL_AlphaTest_Enable)
             glDisable( GL_ALPHA_TEST );
+        glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
     }
     else
     {
@@ -300,6 +300,20 @@ void RenderDrawTriangles( void )
             glEnd( );
         }
 
+        //restore client states
+        if ( !p_glBlendFuncSeparateEXT )
+        {
+            glBlendFunc( OpenGL.SrcBlend, OpenGL.DstBlend );
+        }
+        else
+        {
+            p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
+                                    OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
+        }
+        if ( OpenGL.Blend )
+            glEnable( GL_BLEND );
+        else
+            glDisable( GL_BLEND );
         if ( Glide.State.DepthBiasLevel )
         {
             glPolygonOffset( 1.0f, OpenGL.DepthBiasLevel );
@@ -318,21 +332,6 @@ void RenderDrawTriangles( void )
 
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
     }
-
-    //restore client states
-    if ( !p_glBlendFuncSeparateEXT )
-    {
-        glBlendFunc( OpenGL.SrcBlend, OpenGL.DstBlend );
-    }
-    else
-    {
-        p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
-                                  OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
-    }
-    if ( OpenGL.Blend )
-        glEnable( GL_BLEND );
-    else
-        glDisable( GL_BLEND );
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
@@ -1160,7 +1159,7 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     }
 
     ENSURE_GLCONTEXT();
-
+ 
     if ( OpenGL.Texture )
     {
         glEnable( GL_TEXTURE_2D );
@@ -1170,15 +1169,6 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     else
     {
         glDisable( GL_TEXTURE_2D );
-    }
-
-    if ( OpenGL.Blend )
-    {
-        glEnable( GL_BLEND );
-    }
-    else
-    {
-        glDisable( GL_BLEND );
     }
     
     glBegin( GL_LINES );
@@ -1533,15 +1523,6 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     else
     {
         glDisable( GL_TEXTURE_2D );
-    }
-
-    if ( OpenGL.Blend )
-    {
-        glEnable( GL_BLEND );
-    }
-    else
-    {
-        glDisable( GL_BLEND );
     }
     
     glBegin( GL_POINTS );

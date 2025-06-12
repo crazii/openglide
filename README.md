@@ -6,15 +6,28 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
 1. Maintainance and engineering: improve logging/configs/glextensions.
 2. Glide improvement:
     - Client threading support.
-    - Windowed & Fullscreen mode.
-    - VSync  (WIP).
+    - Windowed & Fullscreen mode with scale methods.
+    - VSync.
     - Compeleting features and bugfixes (WIP).
+        - glDrawArrays bug
+        - Alpha test bug
+        - Missing triangles/polygons bug (WIP)
+        - MTU improvements (planned)
+        - Alpha/Color Combine functions (planned)
+        - Optimizations (WIP)
 
 The code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:
 
 ``
 ./configure --host=i686-w64-mingw32
-``
+``  
 
-The minimal platform of this dll is not tested.
+The minimal platform of this dll is not tested.  
+
+To build the linux library, just use  
+``
+./configure
+``  
+Note that the modification are now focused on win32 (tested in WINE), so the linux build is broken now, but will be fixed.
+
