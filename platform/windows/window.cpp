@@ -40,6 +40,8 @@ static struct
 static BOOL ramp_stored  = false;
 static BOOL mode_changed = false;
 static BOOL full_screen = false;
+static FxU32 workarea_w;
+static FxU32 workarea_h;
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
@@ -85,6 +87,10 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     else
     {
         ResetScreenMode();
+        RECT workarea = {0};
+        SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
+        workarea_w = workarea.right - workarea.left;
+        workarea_h = workarea.bottom - workarea.top;
 
         RECT rect;
         rect.left = 0;
@@ -92,16 +98,17 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         rect.top = 0;
         rect.bottom = height;
 
-        SetWindowLong(hwnd, GWL_STYLE, (GetWindowLong(hwnd, GWL_STYLE) | WS_BORDER | WS_CAPTION)&(~WS_THICKFRAME));
+        SetWindowLong(hwnd, GWL_STYLE,
+            (GetWindowLong(hwnd, GWL_STYLE)|WS_BORDER|WS_CAPTION) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU)));
         AdjustWindowRectEx( &rect, 
                             GetWindowLong(hwnd, GWL_STYLE ),
                             GetMenu(hwnd) != NULL,
                             GetWindowLong(hwnd, GWL_EXSTYLE ) );
         int w = (rect.right - rect.left);
         int h = (rect.bottom - rect.top);
-        x = (OpenGL.DesktopWidth - w)/2;
-        y = (OpenGL.DesktopHeight - h)/2;
-        LOGD(INIT, "init window moed pos: %d %d %d %d\n", x, y, w, h);
+        x = (workarea_w - w)/2;
+        y = (workarea_h - h)/2;
+        LOGD(INIT, "init window mode pos: %d %d %d %d\n", x, y, w, h);
         SetWindowPos(hwnd, NULL, x, y, w, h, SWP_DRAWFRAME|SWP_FRAMECHANGED);
         //process message to make window changes immediately
         int safecount = 100; //msg queue never empty in WINE?
@@ -188,16 +195,40 @@ void FinaliseOpenGLWindow( void)
     }
 }
 
-void GetDesktopResolution(FxU32& w, FxU32& h)
+void GetDesktopResolution(FxU32& w, FxU32& h, FxBool fullscreen)
 {
-    DEVMODE fsmode;
-    fsmode.dmSize = sizeof( DEVMODE );
-    w = h = 0;
-    if(EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &fsmode))
+    if(fullscreen)
     {
-        w = fsmode.dmPelsWidth;
-        h = fsmode.dmPelsHeight;
+        DEVMODE fsmode;
+        fsmode.dmSize = sizeof( DEVMODE );
+        w = h = 0;
+        if(EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &fsmode))
+        {
+            w = fsmode.dmPelsWidth;
+            h = fsmode.dmPelsHeight;
+        }
+        return;
     }
+
+    RECT workarea = {0};
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
+    w = workarea.right - workarea.left;
+    h = workarea.bottom - workarea.top;
+
+    RECT rect;
+    rect.left = 0;
+    rect.right = 800;
+    rect.top = 0;
+    rect.bottom = 600;
+
+    RECT adj = rect;
+    AdjustWindowRectEx( &adj, 
+                        WS_OVERLAPPED|WS_BORDER|WS_CAPTION,
+                        FALSE,
+                        WS_EX_APPWINDOW);
+
+    w -= (adj.right-adj.left)-(rect.right-rect.left); //adj.w - rect.w
+    h -= (adj.bottom-adj.top)-(rect.bottom-rect.top); //adj.h - rect.h
 }
 
 void SetGamma(float value)
@@ -331,7 +362,8 @@ FxBool MakeCurrent()
             GetClientRect(hWND, &rect);
             if(rect.right-rect.left != OpenGL.WindowWidth || rect.bottom-rect.top != OpenGL.WindowHeight)
             {
-                SetWindowLong(hWND, GWL_STYLE, (GetWindowLong(hWND, GWL_STYLE) | WS_BORDER | WS_CAPTION)&(~WS_THICKFRAME));
+                SetWindowLong(hWND, GWL_STYLE, 
+                    (GetWindowLong(hWND, GWL_STYLE)|WS_BORDER|WS_CAPTION) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU)));
                 rect.left = 0;
                 rect.right = OpenGL.WindowWidth;
                 rect.top = 0;
@@ -343,8 +375,8 @@ FxBool MakeCurrent()
 
                 int w = rect.right - rect.left;
                 int h = rect.bottom - rect.top;
-                int x = (OpenGL.DesktopWidth - w)/2;
-                int y = (OpenGL.DesktopHeight - h)/2;
+                int x = (workarea_w - w)/2;
+                int y = (workarea_h - h)/2;
                 SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_SHOWWINDOW);
                 LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
             }

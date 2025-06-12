@@ -77,8 +77,7 @@ void InitLib( void )
     //we need either: save a copy of names in cfg in adding order, or add a prefix to group them together.
     CFG_AddInt("mode.FullScreen", "0: windowed, 1: full screen, 2: desktop", 0);
     CFG_AddInt("mode.Resolution", "0: original, 1: desktop", 1);
-    //"best fit" and "don't keep aspect" needs 'render to texture' to perform non-integer scale, by texture sampling.
-	CFG_AddInt("mode.Scale", "scale method when Resolution=1. 0: don't keep aspect, just use desktop resolution (not implemented), 1: best fit, fit either width or height (not implemented), 2: integer scale", 2);
+	CFG_AddInt("mode.Scale", "scale method when Resolution=1. 0: don't keep aspect, just use desktop resolution, 1: best fit, fit either width or height, 2: integer scale", 2);
     CFG_AddInt("PrecisionFix", "", 1);
     CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'. To disable mipmaps, set GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0", 1);
     CFG_AddInt("IgnorePaletteChange", "", 0);
@@ -156,6 +155,7 @@ void InitOpenGL( void )
     glLoadIdentity( );
     glOrtho( 0, Glide.WindowWidth, 0, Glide.WindowHeight, OpenGL.ZNear, OpenGL.ZFar );
     glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
+    glScissor( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
 
     glMatrixMode( GL_MODELVIEW );
     glLoadIdentity( );
@@ -168,4 +168,6 @@ void InitOpenGL( void )
 
     glPixelStorei( GL_PACK_ALIGNMENT, 2);
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
+    //always enable scissor test because now we have aspect correction with possible blank borders
+    glEnable(GL_SCISSOR_TEST);
 }

@@ -5,7 +5,9 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
 
 1. Maintainance and engineering: improve logging/configs/glextensions.
 2. Glide improvement:
-    - Client threading support
+    - Client threading support.
+    - Windowed & Fullscreen mode.
+    - VSync  (WIP).
     - Compeleting features and bugfixes (WIP).
 
 The code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  

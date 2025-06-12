@@ -85,9 +85,12 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
 
     LOGD(PARTDONE, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
-
-
     RenderDrawTriangles( );
+
+    CLAMP(minx, 0, Glide.WindowWidth);
+    CLAMP(maxx, 0, Glide.WindowWidth);
+    CLAMP(miny, 0, Glide.WindowHeight);
+    CLAMP(maxy, 0, Glide.WindowHeight);
 
     Glide.State.ClipMinX = minx;
     Glide.State.ClipMaxX = maxx;
@@ -95,32 +98,21 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     Glide.State.ClipMaxY = maxy;
     // calculate the corresponding OpenGL coords
     // (the multiplication has to come first because the values are integers)
-    FxU32 scale = OpenGL.ResScale, x = OpenGL.ClipOffsetX, y = OpenGL.ClipOffsetY;
-    OpenGL.ClipMinX = x + scale * minx;
-    OpenGL.ClipMaxX = x + scale * maxx;
-    OpenGL.ClipMinY = y + scale * miny;
-    OpenGL.ClipMaxY = y + scale * maxy;
+    const FxU32& x = OpenGL.ClipOffsetX, &y = OpenGL.ClipOffsetY;
+    const float& scalex = OpenGL.ScaleX, &scaley = OpenGL.ScaleY;
+    OpenGL.ClipMinX = x + scalex * minx;
+    OpenGL.ClipMaxX = x + scalex * maxx;
+    OpenGL.ClipMinY = y + scaley * miny;
+    OpenGL.ClipMaxY = y + scaley * maxy;
     LOGD(MISC, "grClipWindow( %d, %d, %d, %d )\n", OpenGL.ClipMinX, OpenGL.ClipMinY, OpenGL.ClipMaxX, OpenGL.ClipMaxY );
-
-    if ( ( Glide.State.ClipMinX != 0 ) || 
-         ( Glide.State.ClipMinY != 0 ) ||
-         ( Glide.State.ClipMaxX != (FxU32) Glide.WindowWidth ) ||
-         ( Glide.State.ClipMaxY != (FxU32) Glide.WindowHeight ) )
-    {
-        OpenGL.Clipping = true;
-    }
-    else
-    {
-        OpenGL.Clipping = false;
-    }
 
     glMatrixMode( GL_PROJECTION );
     glLoadIdentity();
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        glOrtho( Glide.State.ClipMinX*scale, Glide.State.ClipMaxX*scale,
-                 Glide.State.ClipMinY*scale, Glide.State.ClipMaxY*scale,
+        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
                  OpenGL.ZNear, OpenGL.ZFar );
         glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
@@ -132,8 +124,8 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     }
     else
     {
-        glOrtho( Glide.State.ClipMinX*scale, Glide.State.ClipMaxX*scale,
-                 Glide.State.ClipMaxY*scale, Glide.State.ClipMinY*scale,
+        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                 Glide.State.ClipMaxY, Glide.State.ClipMinY,
                  OpenGL.ZNear, OpenGL.ZFar );
         glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,

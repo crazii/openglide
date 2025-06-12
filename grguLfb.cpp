@@ -198,6 +198,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
             if ( Glide.DstBuffer.PixelPipeline )
                 glEnable( GL_SCISSOR_TEST );
+            else
+                glDisable(GL_SCISSOR_TEST); //TODO: check this later
 
             glAlphaFunc( GL_EQUAL, 0.0f );
             glEnable( GL_ALPHA_TEST );
@@ -239,7 +241,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         }
 
         Glide.DstBuffer.Lock = false;
-
+        glEnable( GL_SCISSOR_TEST );
         return FXTRUE;
     }
     else

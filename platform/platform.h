@@ -102,5 +102,8 @@ typedef void (*ExtFn)();
 #define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
 #endif
 
+#define CLAMP(x, min, max) do {if((x) > (max)) x = max; if(x < (min)) x = min;} while(0)
+#define CLAMP01(x) CLAMP(x, 0 , 1)
+
 
 #endif //__PLATFORM_H__

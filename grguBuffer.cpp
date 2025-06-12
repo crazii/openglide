@@ -56,17 +56,8 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
         glClearDepth( depth * D1OVER65535 );
         Bits |= GL_DEPTH_BUFFER_BIT;
     }
-
-	if ( ! OpenGL.Clipping )
-	{
-	    glClear( Bits );
-	}
-	else
-	{
-		glEnable( GL_SCISSOR_TEST );
-		glClear( Bits );
-		glDisable( GL_SCISSOR_TEST );
-	}
+		
+	glClear( Bits );
 
     LOGD(OPENGL_DEBUG, "grBufferClear" );
 }
@@ -93,14 +84,23 @@ grBufferSwap( int swap_interval )
     }
 
     SwapBuffers( );
+    //clear regions outside glide window
+    int viewports[4] = {0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight};
+    glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
+
+    glViewport(0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    RDTSC( FinalTick );
-        Temp = (float)(FinalTick - InitialTick);
-    FpsAux += Temp;
-    Frame++;
-        RDTSC( InitialTick );
+        RDTSC( FinalTick );
+            Temp = (float)(FinalTick - InitialTick);
+        FpsAux += Temp;
+        Frame++;
+            RDTSC( InitialTick );
     }
     LOGD(OPENGL_DEBUG, "grBufferSwap" );
 }

@@ -202,7 +202,8 @@ struct OpenGLStruct
     FxU32                   ClipMaxY;
     FxU32                   ClipOffsetX; //move to center
     FxU32                   ClipOffsetY;
-    FxU32                   ResScale;    //always use int scale
+    float                   ScaleX;
+    float                   ScaleY;
     GLuint                  Refresh;
     GLboolean               ColorMask;
     GLfloat                 ConstantColor[ 4 ];
@@ -219,7 +220,6 @@ struct OpenGLStruct
     bool                    Blend;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
-    bool                    Clipping;
     int                     MultiTextureTMUs;
     int                     DepthBufferType;
     int                     WaitSignal;

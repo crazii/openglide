@@ -253,7 +253,6 @@ grSstWinOpen(   FxU hwnd,
     LOGD(DONE, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
-    GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight);
     if (!InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight))
     {
         LOGD(GLIDE_DEBUG, "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
@@ -268,37 +267,59 @@ grSstWinOpen(   FxU hwnd,
 
     int cfg_fullscreen = CFG_GetInt("mode.FullScreen");
     int resolution = CFG_GetInt("mode.Resolution");
+    GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
+
+    OpenGL.WindowWidth = Glide.WindowWidth;
+    OpenGL.WindowHeight = Glide.WindowHeight;
+	OpenGL.ScaleX = OpenGL.ScaleY = 1;
+	OpenGL.ClipOffsetX = OpenGL.ClipOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
     if(cfg_fullscreen == 2 || cfg_fullscreen == 0) //also scale for windowed mode
     {
-		//always use int scale, otherwise there could be precision problems,
-        //other 2 options of "mode.Scale" should be based on int scale.
-        FxU32 scale = 2;
-        if(resolution != 0)
-            while(Glide.WindowWidth*scale <= OpenGL.DesktopWidth && Glide.WindowHeight*scale <= OpenGL.DesktopHeight) ++scale;
-        OpenGL.ResScale = --scale;
+        int scalemode = CFG_GetInt("mode.Scale");
+        LOGD(INIT, "scalemode=%d\n", scalemode);
 
-        if(!cfg_fullscreen)
+        if(scalemode == 0) //don't keep aspect ratio, fit whole screen
         {
+            OpenGL.WindowWidth = OpenGL.DesktopWidth;   //taskbar and window borders
+            OpenGL.WindowHeight = OpenGL.DesktopHeight; //will be adjusted in GetDesktopResolution.
+        }
+        else if(scalemode == 1) //fit w or h
+        {
+            FxU32 h = OpenGL.DesktopWidth * (float)Glide.WindowHeight / (float)Glide.WindowWidth;
+            FxU32 w = OpenGL.DesktopHeight * (float)Glide.WindowWidth / (float)Glide.WindowHeight;
+            if(w > OpenGL.DesktopWidth)
+            {
+                OpenGL.WindowWidth = OpenGL.DesktopWidth;
+                OpenGL.WindowHeight = h;
+            }
+            else
+            {
+                OpenGL.WindowWidth = w;
+                OpenGL.WindowHeight = OpenGL.DesktopHeight;
+            }
+        }
+        else //if(scalemode == 2) //integer scale
+        {
+            FxU32 scale = 2;
+            while(Glide.WindowWidth*scale <= OpenGL.DesktopWidth && Glide.WindowHeight*scale <= OpenGL.DesktopHeight) ++scale;
+            OpenGL.ScaleX = OpenGL.ScaleY = --scale;
             OpenGL.WindowWidth = Glide.WindowWidth*scale;
             OpenGL.WindowHeight = Glide.WindowHeight*scale;
         }
-        else
+
+        OpenGL.ScaleX = OpenGL.WindowWidth / (float)Glide.WindowWidth;
+        OpenGL.ScaleY = OpenGL.WindowHeight / (float)Glide.WindowHeight;
+        if(cfg_fullscreen)
         {
+            OpenGL.ClipOffsetX = (OpenGL.DesktopWidth-OpenGL.WindowWidth)/2;
+            OpenGL.ClipOffsetY = (OpenGL.DesktopHeight-OpenGL.WindowHeight)/2;
             OpenGL.WindowWidth = OpenGL.DesktopWidth;
             OpenGL.WindowHeight = OpenGL.DesktopHeight;
-            OpenGL.ClipOffsetX = (OpenGL.DesktopWidth-Glide.WindowWidth*scale)/2;
-            OpenGL.ClipOffsetY = (OpenGL.DesktopHeight-Glide.WindowHeight*scale)/2;
         }
-        
-        LOG("res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
-            OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY);
-    }
-    else
-    {
-        OpenGL.ResScale = 1;
-        OpenGL.WindowWidth = Glide.WindowWidth;
-        OpenGL.WindowHeight = Glide.WindowHeight;
+        LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
+            OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY,
+            OpenGL.ScaleX, OpenGL.ScaleY);
     }
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
