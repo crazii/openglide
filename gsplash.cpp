@@ -884,8 +884,9 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
       grAlphaBlendFunction( GR_BLEND_ONE, GR_BLEND_ZERO,
                            GR_BLEND_ONE, GR_BLEND_ZERO );
 
-      Sleep_millisec(16); //swap interval works but still too fast.
-      grBufferSwap( 2 );
+      Sleep_millisec(16); //swap interval works (spash became slower but changing interval to higher val has no effect)
+                          //use manually delay
+      grBufferSwap(0);
     }
   } else {                      /* Render One Frame */
     frame = ((_frame>>1) % SPIN_FRAMES)+SPIN_START;

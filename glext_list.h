@@ -10,8 +10,8 @@ GLEXT_REF(GL_EXT_texture_env_add,         OGL_EXT_DESIRED,    No,   "")
 GLEXT_REF(GL_EXT_texture_env_combine,     OGL_EXT_DESIRED,    No,   "")
 GLEXT_REF(GL_EXT_texture_lod_bias,        OGL_EXT_DESIRED,    No,   "")
 GLEXT_REF(GL_SGIS_generate_mipmap,        OGL_EXT_DESIRED,    On,   "enable/disable HW mipmap generation.")
-GLEXT_REF(GL_EXT_paletted_texture,        OGL_EXT_DESIRED,    On,   "")
-GLEXT_REF(GL_EXT_vertex_array,            OGL_EXT_DESIRED,    Off,  "") //not working
+GLEXT_REF(GL_EXT_paletted_texture,        OGL_EXT_DESIRED,    Off,  "")
+GLEXT_REF(GL_EXT_vertex_array,            OGL_EXT_DESIRED,    No,   "") //not working
 GLEXT_REF(GL_EXT_blend_func_separate,     OGL_EXT_DESIRED,    No,   "")
 GLEXT_REF(WGL_EXT_swap_control,           OGL_EXT_DESIRED,    On,   "enable/disable VSync.")
 GLEXT_REF(GL_ARB_imaging,                 OGL_EXT_UNUSED,     No,   "")

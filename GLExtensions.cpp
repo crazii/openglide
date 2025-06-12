@@ -79,6 +79,16 @@ PFNGLBLENDFUNCSEPARATEEXTPROC           p_glBlendFuncSeparateEXT = NULL;
 
 PFNSETSWAPINTERVALEXT p_wglSwapIntervalEXT = NULL;
 
+PFNGLARRAYELEMENTEXTPROC p_glArrayElementEXT = NULL;
+PFNGLCOLORPOINTEREXTPROC p_glColorPointerEXT = NULL;
+PFNGLDRAWARRAYSEXTPROC p_glDrawArraysEXT = NULL;
+PFNGLEDGEFLAGPOINTEREXTPROC p_glEdgeFlagPointerEXT = NULL;
+PFNGLGETPOINTERVEXTPROC p_glGetPointervEXT = NULL;
+PFNGLINDEXPOINTEREXTPROC p_glIndexPointerEXT = NULL;
+PFNGLNORMALPOINTEREXTPROC p_glNormalPointerEXT = NULL;
+PFNGLVERTEXPOINTEREXTPROC p_glVertexPointerEXT = NULL;
+PFNGLTEXCOORDPOINTEREXTPROC p_glTexCoordPointerEXT = NULL;
+
 // Declarations
 void GLEXT_LoadFunctions( void );
 
@@ -190,8 +200,10 @@ void GLEXT_Init(void)
             }
             else if(glNecessaryExt[ index ].tunable)
             {
-                CFG_AddInt(glNecessaryExt[ index ].name, glNecessaryExt[ index ].desc, glNecessaryExt[ index ].tunable == Tunable_On ? 1:0);
-                *glNecessaryExt[index].val = CFG_GetInt(glNecessaryExt[ index ].name, glNecessaryExt[ index ].tunable == Tunable_On ? enable : 0) ? true : false;
+                char prefixname[256];
+                snprintf(prefixname, sizeof(prefixname)-1, "ext.%s", glNecessaryExt[ index ].name); //group them with prefix
+                CFG_AddInt(prefixname, glNecessaryExt[ index ].desc, glNecessaryExt[ index ].tunable == Tunable_On ? 1:0);
+                *glNecessaryExt[index].val = CFG_GetInt(prefixname, glNecessaryExt[ index ].tunable == Tunable_On ? enable : 0) ? true : false;
                 if(enable && !*glNecessaryExt[index].val)
                 {
                     char szError[ 256 ];
@@ -270,7 +282,7 @@ void GLEXT_LoadFunctions( void )
         p_glSecondaryColorPointerEXT  = (PFNGLSECONDARYCOLORPOINTEREXTPROC) OGLGetProcAddress( "glSecondaryColorPointerEXT" );
         if ( ( p_glSecondaryColor3ubvEXT == NULL ) || 
              ( p_glSecondaryColor3ubEXT == NULL )  || 
-             ( p_glSecondaryColorPointerEXT == NULL ) || 
+             //( p_glSecondaryColorPointerEXT == NULL ) || 
              ( p_glSecondaryColor3fvEXT == NULL ) )
         {
             LOGE(INIT, "Could not get address of function glSecondaryColorEXT.\n" );
@@ -286,8 +298,7 @@ void GLEXT_LoadFunctions( void )
     {
         p_glFogCoordfEXT = (PFNGLFOGCOORDFEXTPROC) OGLGetProcAddress( "glFogCoordfEXT" );
         p_glFogCoordPointerEXT = (PFNGLFOGCOORDPOINTEREXTPROC) OGLGetProcAddress( "glFogCoordPointerEXT" );
-        if ( ( p_glFogCoordfEXT == NULL ) || 
-             ( p_glFogCoordPointerEXT == NULL ) )
+        if ( ( p_glFogCoordfEXT == NULL ) )
         {
             LOGE(INIT, "Could not get address of function glFogCoordEXT.\n" );
             GLExt._GL_EXT_fog_coord = false;
@@ -299,23 +310,6 @@ void GLEXT_LoadFunctions( void )
             glFogf( GL_FOG_START, 0.0f );
             glFogf( GL_FOG_END, 1.0f );
         }
-    }
-
-    if ( GLExt._GL_EXT_vertex_array )
-    {
-        glEnableClientState( GL_VERTEX_ARRAY );
-        glEnableClientState( GL_COLOR_ARRAY );
-        glEnableClientState( GL_TEXTURE_COORD_ARRAY );
-        if ( GLExt._GL_EXT_secondary_color )
-        {
-            glEnableClientState( GL_SECONDARY_COLOR_ARRAY_EXT );
-        }
-        if ( GLExt._GL_EXT_fog_coord )
-        {
-            glEnableClientState( GL_FOG_COORDINATE_ARRAY_EXT );
-        }
-
-        RenderUpdateArrays( );
     }
 
     if ( GLExt._GL_EXT_paletted_texture )
@@ -343,12 +337,39 @@ void GLEXT_LoadFunctions( void )
 
     //if(GLExt._WGL_EXT_swap_control) //always load it, because
     //1: it could be used internally. 2: WGL_EXT_swap_control should be "GLX_EXT_swap_control" on linux
+    //note: wglSwapIntervalEXT is mapped to glXSwapIntervalEXT on WINE, but the function pointer is not inited (v10.7)
+    //so it will crash, need path WINE.
     {
         #ifdef WIN32
         p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("wglSwapIntervalEXT");
         #else
         p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("glXSwapIntervalEXT");
         #endif
+    }
+
+    if(GLExt._GL_EXT_vertex_array)
+    {
+        p_glArrayElementEXT = (PFNGLARRAYELEMENTEXTPROC)OGLGetProcAddress("glArrayElementEXT");
+        p_glColorPointerEXT = (PFNGLCOLORPOINTEREXTPROC)OGLGetProcAddress("glColorPointerEXT");
+        p_glDrawArraysEXT = (PFNGLDRAWARRAYSEXTPROC)OGLGetProcAddress("glDrawArraysEXT");
+        p_glEdgeFlagPointerEXT = (PFNGLEDGEFLAGPOINTEREXTPROC)OGLGetProcAddress("glEdgeFlagPointerEXT");
+        p_glGetPointervEXT = (PFNGLGETPOINTERVEXTPROC)OGLGetProcAddress("glGetPointervEXT");
+        p_glIndexPointerEXT = (PFNGLINDEXPOINTEREXTPROC)OGLGetProcAddress("glIndexPointerEXT");
+        p_glNormalPointerEXT = (PFNGLNORMALPOINTEREXTPROC)OGLGetProcAddress("glNormalPointerEXT");
+        p_glVertexPointerEXT = (PFNGLVERTEXPOINTEREXTPROC)OGLGetProcAddress("glVertexPointerEXT");
+        p_glTexCoordPointerEXT = (PFNGLTEXCOORDPOINTEREXTPROC)OGLGetProcAddress("glTexCoordPointerEXT");
+
+        if(GLExt._GL_EXT_secondary_color && !p_glSecondaryColorPointerEXT)
+        {
+            LOGE(INIT, "GL_EXT_vertex_array and GL_EXT_secondary_color present but cannot get glSecondaryColorPointerEXT.\n");
+            GLExt._GL_EXT_vertex_array = 0;
+        }
+
+        if(GLExt._GL_EXT_fog_coord && !p_glFogCoordPointerEXT)
+        {
+            LOGE(INIT, "GL_EXT_vertex_array and GL_EXT_fog_coord present but cannot get glFogCoordPointerEXT.\n");
+            GLExt._GL_EXT_vertex_array = 0;
+        }
     }
 
     LOGM(OPENGL_DEBUG, "GLExtensions\n" );

@@ -83,7 +83,7 @@ void InitLib( void )
         "2: integer scale, no precision loss", 1);
     CFG_AddInt("PrecisionFix", "", 1);
     CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
-        "To disable mipmaps, set GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
+        "To disable mipmaps, set ext.GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
     CFG_AddInt("IgnorePaletteChange", "", 0);
     CFG_AddInt("Wrap565to5551", "", 0);
     snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);

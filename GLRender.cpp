@@ -75,16 +75,16 @@ void RenderInitialize( void )
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    OGLRender.FrameTriangles = 0;
-    OGLRender.MaxTriangles = 0;
-    OGLRender.MaxSequencedTriangles = 0;
-    OGLRender.MinX = OGLRender.MinY = OGLRender.MinZ = OGLRender.MinW = 99999999.0f;
-    OGLRender.MaxX = OGLRender.MaxY = OGLRender.MaxZ = OGLRender.MaxW = -99999999.0f;
-    OGLRender.MinS = OGLRender.MinT = OGLRender.MinF = 99999999.0f;
-    OGLRender.MaxS = OGLRender.MaxT = OGLRender.MaxF = -99999999.0f;
+        OGLRender.FrameTriangles = 0;
+        OGLRender.MaxTriangles = 0;
+        OGLRender.MaxSequencedTriangles = 0;
+        OGLRender.MinX = OGLRender.MinY = OGLRender.MinZ = OGLRender.MinW = 99999999.0f;
+        OGLRender.MaxX = OGLRender.MaxY = OGLRender.MaxZ = OGLRender.MaxW = -99999999.0f;
+        OGLRender.MinS = OGLRender.MinT = OGLRender.MinF = 99999999.0f;
+        OGLRender.MaxS = OGLRender.MaxT = OGLRender.MaxF = -99999999.0f;
 
-    OGLRender.MinR = OGLRender.MinG = OGLRender.MinB = OGLRender.MinA = 99999999.0f;
-    OGLRender.MaxR = OGLRender.MaxG = OGLRender.MaxB = OGLRender.MaxA = -99999999.0f;
+        OGLRender.MinR = OGLRender.MinG = OGLRender.MinB = OGLRender.MinA = 99999999.0f;
+        OGLRender.MaxR = OGLRender.MaxG = OGLRender.MaxB = OGLRender.MaxA = -99999999.0f;
     }
 }
 
@@ -100,25 +100,39 @@ void RenderFree( void )
 
 void RenderUpdateArrays( void )
 {
-    ENSURE_GLCONTEXT();
+    glEnable(GL_VERTEX_ARRAY_EXT);
+    p_glVertexPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.NumberOfTriangles * 3, OGLRender.TVertex);
 
-    glVertexPointer( 3, GL_FLOAT, 4 * sizeof( GLfloat ), &OGLRender.TVertex[0] );
-    glColorPointer( 4, GL_FLOAT, 0, &OGLRender.TColor[0] );
-    if ( GLExt._GL_ARB_multitexture )
+    glEnable(GL_COLOR_ARRAY_EXT);
+    p_glColorPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor);
+
+    if (GLExt._GL_EXT_secondary_color)
     {
-        p_glClientActiveTexture( GL_TEXTURE0_ARB );
+        glEnable(GL_SECONDARY_COLOR_ARRAY_EXT);
+        p_glSecondaryColorPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.TColor2);
     }
-    glTexCoordPointer( 4, GL_FLOAT, 0, &OGLRender.TTexture[0] );
-    if ( GLExt._GL_ARB_multitexture )
+
+    if(OpenGL.Texture)
     {
-        p_glClientActiveTexture( GL_TEXTURE1_ARB );
-        glTexCoordPointer( 4, GL_FLOAT, 0, &OGLRender.TTexture[0] );
+        glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
+        if (GLExt._GL_ARB_multitexture)
+        {
+            p_glClientActiveTexture(GL_TEXTURE1_ARB);
+            p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture);
+            p_glClientActiveTexture(GL_TEXTURE0_ARB);
+        }
+        p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture);
     }
-    p_glSecondaryColorPointerEXT( 3, GL_FLOAT, 4 * sizeof( GLfloat ), &OGLRender.TColor2[0] );
-    if ( GLExt._GL_EXT_fog_coord )
+    else
+        glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
+
+    if (GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
-        p_glFogCoordPointerEXT( 1, GL_FLOAT, &OGLRender.TFog[0] );
+        glEnable(GL_FOG_COORDINATE_ARRAY_EXT);
+        p_glFogCoordPointerEXT(GL_FLOAT, 0, OGLRender.TFog);
     }
+    else
+        glDisable(GL_FOG_COORDINATE_ARRAY_EXT);        
 
     LOGD(OPENGL_DEBUG, "Render::UpdateArrays" );
 }
@@ -130,7 +144,7 @@ void RenderDrawTriangles( void )
 
     bool use_two_tex = false;
 
-    if ( ! OGLRender.NumberOfTriangles )
+    if ( !OGLRender.NumberOfTriangles )
     {
         return;
     }
@@ -138,6 +152,7 @@ void RenderDrawTriangles( void )
     if ( OpenGL.Texture )
     {
         glEnable( GL_TEXTURE_2D );
+        glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
 
         use_two_tex = Textures->MakeReady( );
 
@@ -153,34 +168,19 @@ void RenderDrawTriangles( void )
     else
     {
         glDisable( GL_TEXTURE_2D );
+        glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
     }
 
     if ( OpenGL.Blend )
-    {
         glEnable( GL_BLEND );
-    }
     else
-    {
         glDisable( GL_BLEND );
-    }
-
-    // Alpha Fix
-    if ( Glide.State.AlphaOther != GR_COMBINE_OTHER_TEXTURE )
-    {
-        glDisable( GL_ALPHA_TEST );
-    }
-    else 
-    {
-        if ( Glide.State.AlphaTestFunction != GR_CMP_ALWAYS )
-        {
-            glEnable( GL_ALPHA_TEST );
-        }
-    }
     
     if( !OpenGL.Blend && Glide.State.ChromaKeyMode )
     {
         glAlphaFunc( GL_GEQUAL, 0.5 );
-        glEnable( GL_ALPHA_TEST );
+        if ( !(Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE && OpenGL.AlphaTestFunction != GR_CMP_ALWAYS))
+            glEnable( GL_ALPHA_TEST );
         
         glBegin( GL_TRIANGLES );
         for ( int i = 0; i < OGLRender.NumberOfTriangles; i++ )
@@ -205,13 +205,16 @@ void RenderDrawTriangles( void )
         }
         glEnd( );
         
-        glDisable( GL_ALPHA_TEST );
+        //resstore client states
+        if ( !(Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE && OpenGL.AlphaTestFunction != GR_CMP_ALWAYS))
+            glDisable( GL_ALPHA_TEST );
     }
     else
     {
         if ( GLExt._GL_EXT_vertex_array )
         {
-            glDrawArrays( GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3 );
+            RenderUpdateArrays();
+            p_glDrawArraysEXT(GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3);
         }
         else
         {
@@ -219,8 +222,10 @@ void RenderDrawTriangles( void )
             for ( int i = 0; i < OGLRender.NumberOfTriangles; i++ )
             {
                 glColor4fv( &OGLRender.TColor[ i ].ar );
-                p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
-                p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
+                if(GLExt._GL_EXT_secondary_color)
+                    p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
+                if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+                    p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
                 glTexCoord4fv( &OGLRender.TTexture[ i ].as );
                 if ( use_two_tex )
                 {
@@ -229,8 +234,10 @@ void RenderDrawTriangles( void )
                 glVertex3fv( &OGLRender.TVertex[ i ].ax );
                 
                 glColor4fv( &OGLRender.TColor[ i ].br );
-                p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
-                p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
+                if(GLExt._GL_EXT_secondary_color)
+                    p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
+                if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+                    p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
                 glTexCoord4fv( &OGLRender.TTexture[ i ].bs );
                 if ( use_two_tex )
                 {
@@ -239,8 +246,10 @@ void RenderDrawTriangles( void )
                 glVertex3fv( &OGLRender.TVertex[ i ].bx );
                 
                 glColor4fv( &OGLRender.TColor[ i ].cr );
-                p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
-                p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
+                if(GLExt._GL_EXT_secondary_color)
+                    p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
+                if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+                    p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
                 glTexCoord4fv( &OGLRender.TTexture[ i ].cs );
                 if ( use_two_tex )
                 {
@@ -252,7 +261,7 @@ void RenderDrawTriangles( void )
         }
     }
   
-    if ( ! GLExt._GL_EXT_secondary_color )
+    if ( !GLExt._GL_EXT_secondary_color )
     {
         glBlendFunc( GL_ONE, GL_ONE );
         glEnable( GL_BLEND );
@@ -269,11 +278,10 @@ void RenderDrawTriangles( void )
 
         glEnable( GL_POLYGON_OFFSET_FILL );
 
-        if ( 0 && GLExt._GL_EXT_vertex_array ) // ????
+        if (GLExt._GL_EXT_vertex_array )
         {
-            glColorPointer( 4, GL_FLOAT, 0, &OGLRender.TColor2 );
-            glDrawArrays( GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3 );
-            glColorPointer( 4, GL_FLOAT, 0, &OGLRender.TColor );
+            p_glColorPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor2);
+            p_glDrawArraysEXT( GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3 );
         }
         else
         {
@@ -300,11 +308,6 @@ void RenderDrawTriangles( void )
         {
             glDisable( GL_POLYGON_OFFSET_FILL );
         }
-
-        if ( OpenGL.Blend )
-        {
-            glBlendFunc( OpenGL.SrcBlend, OpenGL.DstBlend );
-        }
     }
 
     if ( use_two_tex )
@@ -316,12 +319,27 @@ void RenderDrawTriangles( void )
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
     }
 
+    //restore client states
+    if ( !p_glBlendFuncSeparateEXT )
+    {
+        glBlendFunc( OpenGL.SrcBlend, OpenGL.DstBlend );
+    }
+    else
+    {
+        p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
+                                  OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
+    }
+    if ( OpenGL.Blend )
+        glEnable( GL_BLEND );
+    else
+        glDisable( GL_BLEND );
+
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    if ( OGLRender.NumberOfTriangles > OGLRender.MaxSequencedTriangles )
-    {
-        OGLRender.MaxSequencedTriangles = OGLRender.NumberOfTriangles;
-    }
+        if ( OGLRender.NumberOfTriangles > OGLRender.MaxSequencedTriangles )
+        {
+            OGLRender.MaxSequencedTriangles = OGLRender.NumberOfTriangles;
+        }
     }
     LOGD(GLIDE_DEBUG, "Render::DrawTriangles" );
 
@@ -626,7 +644,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         pTS->coow = ctmuoow * maxoow;
     }
 
-    if( GLExt._GL_EXT_fog_coord )
+    if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
         pF = &OGLRender.TFog[ OGLRender.NumberOfTriangles ];
         if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
@@ -651,58 +669,56 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         
         if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
-       DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
-       DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
-       DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
+            DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
+            DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
+            DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
         }
     }
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
-    DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
-    DEBUG_MIN_MAX( pC->cr, OGLRender.MaxR, OGLRender.MinR );
-    
-    DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
-    DEBUG_MIN_MAX( pC->bg, OGLRender.MaxG, OGLRender.MinG );
-    DEBUG_MIN_MAX( pC->cg, OGLRender.MaxG, OGLRender.MinG );
+        DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
+        DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
+        DEBUG_MIN_MAX( pC->cr, OGLRender.MaxR, OGLRender.MinR );
+        
+        DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
+        DEBUG_MIN_MAX( pC->bg, OGLRender.MaxG, OGLRender.MinG );
+        DEBUG_MIN_MAX( pC->cg, OGLRender.MaxG, OGLRender.MinG );
 
-    DEBUG_MIN_MAX( pC->ab, OGLRender.MaxB, OGLRender.MinB );
-    DEBUG_MIN_MAX( pC->bb, OGLRender.MaxB, OGLRender.MinB );
-    DEBUG_MIN_MAX( pC->cb, OGLRender.MaxB, OGLRender.MinB );
+        DEBUG_MIN_MAX( pC->ab, OGLRender.MaxB, OGLRender.MinB );
+        DEBUG_MIN_MAX( pC->bb, OGLRender.MaxB, OGLRender.MinB );
+        DEBUG_MIN_MAX( pC->cb, OGLRender.MaxB, OGLRender.MinB );
 
-    DEBUG_MIN_MAX( pC->aa, OGLRender.MaxA, OGLRender.MinA );
-    DEBUG_MIN_MAX( pC->ba, OGLRender.MaxA, OGLRender.MinA );
-    DEBUG_MIN_MAX( pC->ca, OGLRender.MaxA, OGLRender.MinA );
+        DEBUG_MIN_MAX( pC->aa, OGLRender.MaxA, OGLRender.MinA );
+        DEBUG_MIN_MAX( pC->ba, OGLRender.MaxA, OGLRender.MinA );
+        DEBUG_MIN_MAX( pC->ca, OGLRender.MaxA, OGLRender.MinA );
 
-    DEBUG_MIN_MAX( pV->az, OGLRender.MaxZ, OGLRender.MinZ );
-    DEBUG_MIN_MAX( pV->bz, OGLRender.MaxZ, OGLRender.MinZ );
-    DEBUG_MIN_MAX( pV->cz, OGLRender.MaxZ, OGLRender.MinZ );
+        DEBUG_MIN_MAX( pV->az, OGLRender.MaxZ, OGLRender.MinZ );
+        DEBUG_MIN_MAX( pV->bz, OGLRender.MaxZ, OGLRender.MinZ );
+        DEBUG_MIN_MAX( pV->cz, OGLRender.MaxZ, OGLRender.MinZ );
 
-    DEBUG_MIN_MAX( pV->ax, OGLRender.MaxX, OGLRender.MinX );
-    DEBUG_MIN_MAX( pV->bx, OGLRender.MaxX, OGLRender.MinX );
-    DEBUG_MIN_MAX( pV->cx, OGLRender.MaxX, OGLRender.MinX );
+        DEBUG_MIN_MAX( pV->ax, OGLRender.MaxX, OGLRender.MinX );
+        DEBUG_MIN_MAX( pV->bx, OGLRender.MaxX, OGLRender.MinX );
+        DEBUG_MIN_MAX( pV->cx, OGLRender.MaxX, OGLRender.MinX );
 
-    DEBUG_MIN_MAX( pV->ay, OGLRender.MaxY, OGLRender.MinY );
-    DEBUG_MIN_MAX( pV->by, OGLRender.MaxY, OGLRender.MinY );
-    DEBUG_MIN_MAX( pV->cy, OGLRender.MaxY, OGLRender.MinY );
+        DEBUG_MIN_MAX( pV->ay, OGLRender.MaxY, OGLRender.MinY );
+        DEBUG_MIN_MAX( pV->by, OGLRender.MaxY, OGLRender.MinY );
+        DEBUG_MIN_MAX( pV->cy, OGLRender.MaxY, OGLRender.MinY );
 
-    DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
-    DEBUG_MIN_MAX( pTS->bs, OGLRender.MaxS, OGLRender.MinS );
-    DEBUG_MIN_MAX( pTS->cs, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS->bs, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS->cs, OGLRender.MaxS, OGLRender.MinS );
 
-    DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
-    DEBUG_MIN_MAX( pTS->bt, OGLRender.MaxT, OGLRender.MinT );
-    DEBUG_MIN_MAX( pTS->ct, OGLRender.MaxT, OGLRender.MinT );
-
-    OGLRender.FrameTriangles++;
+        DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS->bt, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS->ct, OGLRender.MaxT, OGLRender.MinT );
     }
     
     OGLRender.NumberOfTriangles++;
 
     if ( OGLRender.NumberOfTriangles >= ( MAXTRIANGLES - 1 ) )
     {
-        RenderDrawTriangles( );
+        RenderDrawTriangles();
     }
 
     LOGD(OPENGL_DEBUG, "Render::AddTriangle" );
@@ -1101,46 +1117,46 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         pTS->boow = btmuoow;
     }
 
-    if ( GLExt._GL_EXT_fog_coord )
+    if ( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
         pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
         pF->bf = (float)OpenGL.FogTable[ (FxU16)(1.0f / b->oow) ] * D1OVER255;
 
         if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
-        DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
-        DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
+            DEBUG_MIN_MAX( pF->af, OGLRender.MaxF, OGLRender.MinF );
+            DEBUG_MIN_MAX( pF->bf, OGLRender.MaxF, OGLRender.MinF );
         }
     }
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
-    DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
-    
-    DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
-    DEBUG_MIN_MAX( pC->bg, OGLRender.MaxG, OGLRender.MinG );
+        DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
+        DEBUG_MIN_MAX( pC->br, OGLRender.MaxR, OGLRender.MinR );
+        
+        DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
+        DEBUG_MIN_MAX( pC->bg, OGLRender.MaxG, OGLRender.MinG );
 
-    DEBUG_MIN_MAX( pC->ab, OGLRender.MaxB, OGLRender.MinB );
-    DEBUG_MIN_MAX( pC->bb, OGLRender.MaxB, OGLRender.MinB );
+        DEBUG_MIN_MAX( pC->ab, OGLRender.MaxB, OGLRender.MinB );
+        DEBUG_MIN_MAX( pC->bb, OGLRender.MaxB, OGLRender.MinB );
 
-    DEBUG_MIN_MAX( pC->aa, OGLRender.MaxA, OGLRender.MinA );
-    DEBUG_MIN_MAX( pC->ba, OGLRender.MaxA, OGLRender.MinA );
+        DEBUG_MIN_MAX( pC->aa, OGLRender.MaxA, OGLRender.MinA );
+        DEBUG_MIN_MAX( pC->ba, OGLRender.MaxA, OGLRender.MinA );
 
-    DEBUG_MIN_MAX( pV->az, OGLRender.MaxZ, OGLRender.MinZ );
-    DEBUG_MIN_MAX( pV->bz, OGLRender.MaxZ, OGLRender.MinZ );
+        DEBUG_MIN_MAX( pV->az, OGLRender.MaxZ, OGLRender.MinZ );
+        DEBUG_MIN_MAX( pV->bz, OGLRender.MaxZ, OGLRender.MinZ );
 
-    DEBUG_MIN_MAX( pV->ax, OGLRender.MaxX, OGLRender.MinX );
-    DEBUG_MIN_MAX( pV->bx, OGLRender.MaxX, OGLRender.MinX );
+        DEBUG_MIN_MAX( pV->ax, OGLRender.MaxX, OGLRender.MinX );
+        DEBUG_MIN_MAX( pV->bx, OGLRender.MaxX, OGLRender.MinX );
 
-    DEBUG_MIN_MAX( pV->ay, OGLRender.MaxY, OGLRender.MinY );
-    DEBUG_MIN_MAX( pV->by, OGLRender.MaxY, OGLRender.MinY );
+        DEBUG_MIN_MAX( pV->ay, OGLRender.MaxY, OGLRender.MinY );
+        DEBUG_MIN_MAX( pV->by, OGLRender.MaxY, OGLRender.MinY );
 
-    DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
-    DEBUG_MIN_MAX( pTS->bs, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS->bs, OGLRender.MaxS, OGLRender.MinS );
 
-    DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
-    DEBUG_MIN_MAX( pTS->bt, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS->bt, OGLRender.MaxT, OGLRender.MinT );
     }
 
     ENSURE_GLCONTEXT();
@@ -1163,19 +1179,6 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     else
     {
         glDisable( GL_BLEND );
-    }
-
-    // Alpha Fix
-    if ( Glide.State.AlphaOther != GR_COMBINE_OTHER_TEXTURE )
-    {
-        glDisable( GL_ALPHA_TEST );
-    }
-    else 
-    {
-        if ( Glide.State.AlphaTestFunction != GR_CMP_ALWAYS )
-        {
-            glEnable( GL_ALPHA_TEST );
-        }
     }
     
     glBegin( GL_LINES );
@@ -1490,7 +1493,7 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         pTS->aoow = a->oow;
     }
 
-    if( GLExt._GL_EXT_fog_coord )
+    if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
         pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
 
@@ -1539,19 +1542,6 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     else
     {
         glDisable( GL_BLEND );
-    }
-
-    // Alpha Fix
-    if ( Glide.State.AlphaOther != GR_COMBINE_OTHER_TEXTURE )
-    {
-        glDisable( GL_ALPHA_TEST );
-    }
-    else 
-    {
-        if ( Glide.State.AlphaTestFunction != GR_CMP_ALWAYS )
-        {
-            glEnable( GL_ALPHA_TEST );
-        }
     }
     
     glBegin( GL_POINTS );

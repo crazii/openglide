@@ -61,7 +61,7 @@ bool LOG_Init(const char* logfile)
     if (!file)
     {
         snprintf(buff, sizeof(buff)-1, "failed to open log file: %s", logfile);
-        ReportWarning(buff);
+        ReportError(buff);
         return false;
     }
     fclose(file);
