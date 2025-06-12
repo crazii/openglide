@@ -27,7 +27,7 @@ struct GLExtensions
     int     OGLVersion;
     bool    MMXEnable;
 
-    #define GLEXT_REF(n, r, t) bool _##n; //need a prefix to avoid conflict with GLEXT defined macros
+    #define GLEXT_REF(n, r, t, d) bool _##n; //need a prefix to avoid conflict with GLEXT defined macros
     #include "glext_list.h"
     #undef GLEXT_REF
 };
@@ -60,6 +60,9 @@ extern PFNGLGETCOLORTABLEPARAMETERIVEXTPROC     p_glGetColorTableParameterivEXT;
 extern PFNGLGETCOLORTABLEPARAMETERFVEXTPROC     p_glGetColorTableParameterfvEXT;
 
 extern PFNGLBLENDFUNCSEPARATEEXTPROC            p_glBlendFuncSeparateEXT;
+
+typedef void (APIENTRY *PFNSETSWAPINTERVALEXT)(int);
+extern PFNSETSWAPINTERVALEXT p_wglSwapIntervalEXT;
 
 
 void APIENTRY DummyV( const void *a );

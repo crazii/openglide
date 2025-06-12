@@ -174,4 +174,6 @@ void InitOpenGL( void )
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
     //always enable scissor test because now we have aspect correction with possible blank borders
     glEnable(GL_SCISSOR_TEST);
+    if(GLExt._WGL_EXT_swap_control)
+        p_wglSwapIntervalEXT(1);
 }

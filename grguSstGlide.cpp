@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "OpenGlide.h"
 #include "GLRender.h"
+#include "GLExtensions.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
 
@@ -440,10 +441,14 @@ grSstWinOpen(   FxU hwnd,
     static int SkipSplash = CFG_GetInt("SkipSplash", 0);
     if (!SkipSplash)
     {
+        if(p_wglSwapIntervalEXT)
+            p_wglSwapIntervalEXT(1); //enable vsync internally, ignore config setting
         grSplash(0.0f, 0.0f, 
             static_cast<float>(Glide.WindowWidth),
             static_cast<float>(Glide.WindowHeight),
             0);
+        if(p_wglSwapIntervalEXT && !GLExt._WGL_EXT_swap_control)
+            p_wglSwapIntervalEXT(0);
         // The splash screen is displayed once, and because the
         // internal config is reinitialised each time grWinOpen()
         // is called, the value must be reset in the user config

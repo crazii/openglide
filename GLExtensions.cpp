@@ -37,17 +37,18 @@ enum ETunableType
 
 struct stExtensionSupport
 {
-    const char *    name;
+    const char*    name;
     EExtensionType type;
     ETunableType tunable;
     bool* val;
+    const char* desc;
 };
 
 GLExtensions GLExt;
 
 stExtensionSupport glNecessaryExt[] =
 {
-    #define GLEXT_REF(n, r, t) {#n, r, Tunable_##t, &GLExt._##n},
+    #define GLEXT_REF(n, r, t,d) {#n, r, Tunable_##t, &GLExt._##n, d},
     #include "glext_list.h"
     #undef GLEXT_REF
 }; 
@@ -75,6 +76,8 @@ PFNGLGETCOLORTABLEPARAMETERIVEXTPROC    p_glGetColorTableParameterivEXT = NULL;
 PFNGLGETCOLORTABLEPARAMETERFVEXTPROC    p_glGetColorTableParameterfvEXT = NULL;
 
 PFNGLBLENDFUNCSEPARATEEXTPROC           p_glBlendFuncSeparateEXT = NULL;
+
+PFNSETSWAPINTERVALEXT p_wglSwapIntervalEXT = NULL;
 
 // Declarations
 void GLEXT_LoadFunctions( void );
@@ -186,7 +189,8 @@ void GLEXT_Init(void)
                 LOGW(INIT, szError );
             }
             else if(glNecessaryExt[ index ].tunable)
-                {
+            {
+                CFG_AddInt(glNecessaryExt[ index ].name, glNecessaryExt[ index ].desc, glNecessaryExt[ index ].tunable == Tunable_On ? 1:0);
                 *glNecessaryExt[index].val = CFG_GetInt(glNecessaryExt[ index ].name, glNecessaryExt[ index ].tunable == Tunable_On ? enable : 0) ? true : false;
                 if(enable && !*glNecessaryExt[index].val)
                 {
@@ -335,6 +339,11 @@ void GLEXT_LoadFunctions( void )
         {
             LOGM(INIT, "Using Palette Extension.\n" );
         }
+    }
+
+    //if(GLExt._WGL_EXT_swap_control) //always load it.
+    {
+        p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("wglSwapIntervalEXT");
     }
 
     LOGM(OPENGL_DEBUG, "GLExtensions\n" );

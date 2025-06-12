@@ -111,7 +111,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         LOGD(INIT, "init window mode pos: %d %d %d %d\n", x, y, w, h);
         SetWindowPos(hwnd, NULL, x, y, w, h, SWP_DRAWFRAME|SWP_FRAMECHANGED);
         //process message to make window changes immediately
-        int safecount = 100; //msg queue never empty in WINE?
+        int safecount = 256; //msg queue never empty in WINE?
         MSG msg;
         while(PeekMessage(&msg, NULL, 0, 0, PM_REMOVE) && (--safecount > 0))
         {
@@ -360,7 +360,9 @@ FxBool MakeCurrent()
         {
             RECT rect;
             GetClientRect(hWND, &rect);
-            if(rect.right-rect.left != OpenGL.WindowWidth || rect.bottom-rect.top != OpenGL.WindowHeight)
+            RECT wrect;
+            GetWindowRect(hWND, &wrect);
+            if(wrect.left < 0 || wrect.top < 0 || rect.right-rect.left != OpenGL.WindowWidth || rect.bottom-rect.top != OpenGL.WindowHeight)
             {
                 SetWindowLong(hWND, GWL_STYLE, 
                     (GetWindowLong(hWND, GWL_STYLE)|WS_BORDER|WS_CAPTION) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU)));
