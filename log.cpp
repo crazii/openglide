@@ -33,6 +33,7 @@ static const char* channel_names[] =
 
 int Log::channel_mask;
 int Log::prefix_mask[26];
+bool Log::print_prefix = true;
 
 using namespace Log;
 
@@ -144,11 +145,13 @@ VARARGDECL(void) Logf(const char prefix, const char* fmt, ...)
     {
         return;
     }
-    fprintf(file, "%c:", prefix);
+    if(print_prefix)
+        fprintf(file, "%c:", prefix);
     vfprintf(file, fmt, arg);
 
     //write to stdout, help debugging for linux or win32 in WINE
-    fprintf(stdout, "%c:", prefix);
+    if(print_prefix)
+        fprintf(stdout, "%c:", prefix);
     vfprintf(stdout, fmt, arg);
     fclose(file);
 
@@ -163,11 +166,13 @@ void Logv(const char prefix, const char* fmt, va_list args)
         return;
     }
 
-    fprintf(file, "%c:", prefix);
+    if(print_prefix)
+        fprintf(file, "%c:", prefix);
     vfprintf(file, fmt, args);
 
     //write to stdout, help debugging for linux or win32 in WINE
-    fprintf(stdout, "%c:", prefix);
+    if(print_prefix)
+        fprintf(stdout, "%c:", prefix);
     vfprintf(stdout, fmt, args);
 
     fclose(file);

@@ -318,10 +318,11 @@ void* CreateContext()
         exit (1);
     }
 
+    //new context has saperated rendersates, needs reset states
     if(++context_count > 1)
     {
         MakeCurrent();
-        //new context has saperated rendersates, needs reset states
+        InitOpenGL();
         GrState s;
         grGlideGetState(&s);
         grGlideSetState(&s);
@@ -357,7 +358,7 @@ FxBool MakeCurrent()
         return 0;
     }
 
-    //client may resize window after init, check it
+    //client may resize window after grSstWinOpen, check it
     if(!full_screen && !IsIconic(hWND))
     {
         static unsigned int tick = 0;

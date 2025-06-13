@@ -174,4 +174,19 @@ void InitOpenGL( void )
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
     //always enable scissor test because now we have aspect correction with possible blank borders
     glEnable(GL_SCISSOR_TEST);
+
+    //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
+    //InitOpenGL will be called in CreateContext.
+    if (GLExt._GL_EXT_secondary_color)
+        glEnable(GL_COLOR_SUM_EXT);
+    if (GLExt._GL_EXT_fog_coord)
+    {
+        //this will make GL calc fog factor as: fog_factor=(1-z)*color + z*fog_color
+        //which is the same as Glide does
+        //z (fog_coord) should be normalized to [0,1] to make it work
+        glFogi(GL_FOG_COORDINATE_SOURCE_EXT, GL_FOG_COORDINATE_EXT);
+        glFogf(GL_FOG_MODE, GL_LINEAR);
+        glFogf(GL_FOG_START, 0.0f);
+        glFogf(GL_FOG_END, 1.0f);
+    }
 }

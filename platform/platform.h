@@ -27,6 +27,10 @@ static inline int BSF(int v)
 {
     __asm bsf eax, v
 }
+static inline int BSR(int v)
+{
+    __asm bsr eax, v
+}
 #pragma warning(default:4035)
 #endif//_MSC_VER
 
@@ -38,8 +42,10 @@ static inline int BSF(int v)
 
 #if SIZEOF_INT_P == 4
 #define BSF __builtin_ctzl
+#define BSF __builtin_clzl
 #else
 #define BSF __builtin_ctzll
+#define BSF __bulltin_clzll
 #endif
 
 #endif//__GNUC__
@@ -101,13 +107,11 @@ typedef void (*ExtFn)();
 #endif //WIN32
 
 
-
 #ifndef ARRAYSIZE
 #define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
 #endif
 
-#define CLAMP(x, min, max) do {if((x) > (max)) x = max; if(x < (min)) x = min;} while(0)
+#define CLAMP(x, _min, _max) min(_max, max(x, _min))
 #define CLAMP01(x) CLAMP(x, 0 , 1)
-
 
 #endif //__PLATFORM_H__

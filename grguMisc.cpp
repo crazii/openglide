@@ -87,10 +87,10 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     LOGD(PARTDONE, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
     RenderDrawTriangles( );
 
-    CLAMP(minx, 0, Glide.WindowWidth);
-    CLAMP(maxx, 0, Glide.WindowWidth);
-    CLAMP(miny, 0, Glide.WindowHeight);
-    CLAMP(maxy, 0, Glide.WindowHeight);
+    minx = CLAMP(minx, 0, Glide.WindowWidth);
+    maxx = CLAMP(maxx, 0, Glide.WindowWidth);
+    miny = CLAMP(miny, 0, Glide.WindowHeight);
+    maxy = CLAMP(maxy, 0, Glide.WindowHeight);
 
     Glide.State.ClipMinX = minx;
     Glide.State.ClipMaxX = maxx;

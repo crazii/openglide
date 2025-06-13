@@ -288,10 +288,6 @@ void GLEXT_LoadFunctions( void )
             LOGE(INIT, "Could not get address of function glSecondaryColorEXT.\n" );
             GLExt._GL_EXT_secondary_color = false;
         }
-        else
-        {
-            glEnable( GL_COLOR_SUM_EXT );
-        }
     }
 
     if ( GLExt._GL_EXT_fog_coord )
@@ -302,13 +298,6 @@ void GLEXT_LoadFunctions( void )
         {
             LOGE(INIT, "Could not get address of function glFogCoordEXT.\n" );
             GLExt._GL_EXT_fog_coord = false;
-        }
-        else
-        {
-            glFogi( GL_FOG_COORDINATE_SOURCE_EXT, GL_FOG_COORDINATE_EXT );
-            glFogf( GL_FOG_MODE, GL_LINEAR );
-            glFogf( GL_FOG_START, 0.0f );
-            glFogf( GL_FOG_END, 1.0f );
         }
     }
 

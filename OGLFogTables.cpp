@@ -17,6 +17,8 @@ FxU32 intEndMinusStart[ GR_FOG_TABLE_SIZE ] =
     4384, 5214, 6199, 7373, 8768, 10428
 };
 
+//Glide 3.0 Programming Guide
+//w=pow(2.0, 3.0+(double)(i>>2)) / (8-(i&3))
 float tableIndexToW[ GR_FOG_TABLE_SIZE ] =
 {
         1.000000f,      1.142857f,      1.333333f,      1.600000f, 

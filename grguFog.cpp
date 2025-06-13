@@ -25,7 +25,15 @@
 FX_ENTRY void FX_CALL
 grFogTable( const GrFog_t *ft )
 {
-    LOGD(DONE, "grFogTable( --- )\n" );
+    LOGD(FOG|DONE, "grFogTable( --- )\n" );
+    if(LOG_ENABLED(FOG, 'D'))
+    {
+        Log::print_prefix = false;
+        for(int j = 0; j < GR_FOG_TABLE_SIZE; ++j)
+            LOGD(FOG, "%d ", ft[j]);
+        LOGD(FOG, "\n");
+        Log::print_prefix = true;
+    }
 
     if ( GLExt._GL_EXT_fog_coord )
     {
@@ -48,7 +56,7 @@ grFogTable( const GrFog_t *ft )
 FX_ENTRY void FX_CALL
 grFogColorValue( GrColor_t fogcolor )
 {
-    LOGD(PARTDONE, "grFogColorValue( %x )\n", fogcolor );
+    LOGD(FOG|PARTDONE, "grFogColorValue( %x )\n", fogcolor );
 
     RenderDrawTriangles( );
 
@@ -65,7 +73,7 @@ grFogColorValue( GrColor_t fogcolor )
 FX_ENTRY void FX_CALL
 grFogMode( GrFogMode_t mode )
 {
-    LOGD(PARTDONE, "grFogMode( %d )\n", mode );
+    LOGD(FOG|PARTDONE, "grFogMode( %d )\n", mode );
 
     static GrFogMode_t  modeSource, 
                         modeAdd;
@@ -77,10 +85,16 @@ grFogMode( GrFogMode_t mode )
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
     OpenGL.Fog = !!modeSource;
-    if (OpenGL.Fog && GLExt._GL_EXT_fog_coord)
+    if (OpenGL.Fog)
+    {
         glEnable( GL_FOG );
+        LOGD(FOG, "Fog enabled, mode=%x\n", modeSource);
+    }
     else
+    {
         glDisable( GL_FOG );
+        LOGD(FOG, "Fog disabled\n");
+    }
     
     switch ( modeAdd )
     {
@@ -101,30 +115,22 @@ grFogMode( GrFogMode_t mode )
 FX_ENTRY void FX_CALL
 guFogGenerateExp( GrFog_t *fogtable, float density )
 {
-    LOGD(PARTDONE, "guFogGenerateExp( ---, %-4.2f )\n", density );
+    LOGD(FOG|PARTDONE, "guFogGenerateExp( ---, %-4.6f )\n", density );
     
     float f;
     float scale;
     float dp;
     
-    dp = density * guFogTableIndexToW( GR_FOG_TABLE_SIZE - 1 );
+    dp = density * tableIndexToW[GR_FOG_TABLE_SIZE - 1];
     scale = 255.0F / ( 1.0F - (float) exp( -dp ) );
     
     for ( int i = 0; i < GR_FOG_TABLE_SIZE; i++ )
     {
-        dp = density * guFogTableIndexToW( i );
+        dp = density * tableIndexToW[i];
         f = ( 1.0F - (float) exp( -dp ) ) * scale;
-        
-        if ( f > 255.0F )
-        {
-            f = 255.0F;
-        }
-        else if ( f < 0.0F )
-        {
-            f = 0.0F;
-        }
-        
+        f = CLAMP(f, 0.0f, 255.0f);
         fogtable[ i ] = (GrFog_t) f;
+        LOGD(FOG, "Exp Fog table [%d]: %d\n", i, fogtable[i]);
     }
 }
 
@@ -132,14 +138,14 @@ guFogGenerateExp( GrFog_t *fogtable, float density )
 FX_ENTRY void FX_CALL
 guFogGenerateExp2( GrFog_t *fogtable, float density )
 {
-    LOGD(PARTDONE, "guFogGenerateExp2( ---, %-4.2f )\n", density );
+    LOGD(FOG|PARTDONE, "guFogGenerateExp2( ---, %-4.2f )\n", density );
 
     float Temp;
 
     for ( int i = 0; i < GR_FOG_TABLE_SIZE; i++ )
     {
-        Temp = ( 1.0f - (float) exp( ( -density)  * guFogTableIndexToW( i ) ) * 
-               (float)exp( (-density)  * guFogTableIndexToW( i ) ) )  * 255.0f;
+        Temp = ( 1.0f - (float) exp( ( -density)  * tableIndexToW[i] ) * 
+               (float)exp( (-density)  * tableIndexToW[i] ) )  * 255.0f;
         fogtable[ i ] = (FxU8) Temp;
     }
 }
@@ -149,7 +155,7 @@ FX_ENTRY void FX_CALL
 guFogGenerateLinear( GrFog_t *fogtable,
                      float nearZ, float farZ )
 {
-    LOGD(PARTDONE, "guFogGenerateLinear( ---, %-4.2f, %-4.2f )\n", nearZ, farZ );
+    LOGD(FOG|PARTDONE, "guFogGenerateLinear( ---, %-4.2f, %-4.2f )\n", nearZ, farZ );
 
     int Start, 
         End, 
@@ -188,7 +194,7 @@ guFogGenerateLinear( GrFog_t *fogtable,
 FX_ENTRY float FX_CALL
 guFogTableIndexToW( int i )
 {
-    LOGD(DONE, "guFogTableIndexToW( %d )\n", i );
+    LOGD(FOG|DONE, "guFogTableIndexToW( %d )\n", i );
 
     if ( ( i < 0 ) ||
          ( i >= GR_FOG_TABLE_SIZE ) )

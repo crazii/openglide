@@ -22,6 +22,22 @@
     if ( var > maxvar ) maxvar = var;           \
     if ( var < minvar ) minvar = var;
 
+
+static inline FxU8 FogWithTableOnQ(FxFloat q)
+{
+#if GR_FOG_TABLE_SIZE == 64 //experimental, a little bit noticeable banding
+    FxU w = (FxU16)(1/q) | 0x1;
+    FxU32 log2 = BSR(w);
+    FxU32 i4 = log2*4;
+	i4 += (w>>(log2-2))&0x3;
+	FxU32 base = 1<<(log2-2);
+	FxU32 lefts = (base-1)&w;
+	return Glide.FogTable[i4] + (Glide.FogTable[i4+1]-Glide.FogTable[i4])*lefts/base;
+#else
+    return OpenGL.FogTable[(FxU16)(1/q)]; //orignal openglide implementation using 64K table 
+ #endif
+}
+
 //**************************************************************
 // extern variables and functions prototypes
 //**************************************************************
@@ -128,11 +144,13 @@ void RenderUpdateArrays( void )
 
     if (GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
-        glEnable(GL_FOG_COORDINATE_ARRAY_EXT);
-        p_glFogCoordPointerEXT(GL_FLOAT, 0, OGLRender.TFog);
+        //glEnable not work. //https://registry.khronos.org/OpenGL/extensions/EXT/EXT_fog_coord.txt
+        //GL_EXT_fog_coord && glEnableClientState needs OpenGL 1.1
+        glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);//glEnable(GL_FOG_COORDINATE_ARRAY_EXT);
+        p_glFogCoordPointerEXT(GL_FLOAT, sizeof(GLfloat), OGLRender.TFog);
     }
     else
-        glDisable(GL_FOG_COORDINATE_ARRAY_EXT);        
+        glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);//glDisable(GL_FOG_COORDINATE_ARRAY_EXT);        
 
     LOGD(OPENGL_DEBUG, "Render::UpdateArrays" );
 }
@@ -649,9 +667,9 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
 //        if ( Glide.State.FogMode & GR_FOG_WITH_TABLE )
         {
-            pF->af = (float)OpenGL.FogTable[ (FxU16)(1.0f / a->oow) ] * D1OVER255;
-            pF->bf = (float)OpenGL.FogTable[ (FxU16)(1.0f / b->oow) ] * D1OVER255;
-            pF->cf = (float)OpenGL.FogTable[ (FxU16)(1.0f / c->oow) ] * D1OVER255;
+            pF->af = (float)FogWithTableOnQ(a->oow) * D1OVER255;
+            pF->bf = (float)FogWithTableOnQ(b->oow) * D1OVER255;
+            pF->cf = (float)FogWithTableOnQ(c->oow) * D1OVER255;
         }
         else
         {

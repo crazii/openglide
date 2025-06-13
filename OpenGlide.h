@@ -156,8 +156,9 @@ struct GlideStruct
     FxU32                   WindowTotalPixels; 
     int                     NumBuffers;
     int                     AuxBuffers;
+    FxU8                    FogTableData[GR_FOG_TABLE_SIZE*2]; //hack for vc6, lacks __declspec(align)
     // States and Constants
-    FxU8                    FogTable[ GR_FOG_TABLE_SIZE + 1 ];
+    FxU8*                   FogTable;
     FxU32                   TexMemoryMaxPosition;
     bool                    CLocal;
     bool                    COther;

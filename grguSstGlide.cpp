@@ -120,6 +120,14 @@ grGlideInit( void )
     }
 
     Glide.TexMemoryMaxPosition   = (FxU32)Glide.TextureMemory;
+    for(int a = 0; a < sizeof(Glide.FogTableData)-64; ++a)
+    {
+        if( (((FxU)(&Glide.FogTableData[a]))&0x3F) == 0)
+        {
+            Glide.FogTable = &Glide.FogTableData[a];
+            break;
+        }
+    }
 }
 
 //*************************************************
@@ -156,9 +164,7 @@ grGlideShutdown( void )
 FX_ENTRY void FX_CALL
 grGlideSetState( const GrState *state )
 {
-
     LOGD(PARTDONE, "grGlideSetState( --- )\n" );
-
 
     GlideState StateTemp;
 
