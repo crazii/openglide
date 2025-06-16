@@ -92,15 +92,17 @@ grBufferSwap( int swap_interval )
     // if(p_wglSwapIntervalEXT) //no need to restore
     //     p_wglSwapIntervalEXT(GLExt._WGL_EXT_swap_control?1:0);        
 
+    #if 0
     //clear regions outside glide window
     int viewports[4] = {0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight};
     glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
 
     glViewport(0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight);
-    glClearColor(0, 0, 0, 0);
+    glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 
     glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
+    #endif
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
@@ -133,13 +135,14 @@ grRenderBuffer( GrBuffer_t dwBuffer )
 {
     LOGD(DONE, "grRenderBuffer( %d )\n", dwBuffer );
 
-    RenderDrawTriangles( );
-
     Glide.State.RenderBuffer = dwBuffer;
-
     // Valid parameters are only FRONT and BACK ( 0x0 and 0x1 )
     OpenGL.RenderBuffer = GL_FRONT + dwBuffer;
 
+    if(!OpenGL.RenderBuffer.changed())
+       return;
+
+    RenderDrawTriangles( );
     glDrawBuffer( OpenGL.RenderBuffer );
 
     LOGD(OPENGL_DEBUG, "grRenderBuffer" );

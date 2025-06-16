@@ -164,6 +164,7 @@ void RenderDrawTriangles( void )
 
     if ( !OGLRender.NumberOfTriangles )
     {
+        OGLState::apply_all();
         return;
     }
 
@@ -285,7 +286,7 @@ void RenderDrawTriangles( void )
         glEnable( GL_BLEND );
         glDisable( GL_TEXTURE_2D );
 
-        if ( OpenGL.DepthBufferType )
+        if ( OpenGL.DepthBufferType == 1)
         {
             glPolygonOffset( 1.0f, 0.5f );
         }
@@ -360,6 +361,7 @@ void RenderDrawTriangles( void )
     }
     LOGD(GLIDE_DEBUG, "Render::DrawTriangles" );
 
+    OGLState::apply_all();
     OGLRender.NumberOfTriangles = 0;
 }
 
@@ -577,15 +579,26 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     }
     
     // Z-Buffering
+    /*
     if ( ( Glide.State.DepthBufferMode == GR_DEPTHBUFFER_DISABLE ) || 
          ( Glide.State.DepthFunction == GR_CMP_ALWAYS ) )
+    */
+    /*
+    NOTE: the intention of this condition is probably to avoid unnecessary calculattion of z,
+    although setting z=0 (infinite far) doesn't affect the result of this draw call,
+    this also making later blocked-by-z draws appear, if no ojbects drawn before.
+    special effects may set depthfunc to always but still write depth, on weird cases.
+    so, if z-buffering is enabled, then the 100 % correct way is to caluculate depth.
+    for now, just leave GL_ALWAYS here, to be removed
+    */
+    if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
     {
         pV->az = 0.0f;
         pV->bz = 0.0f;
         pV->cz = 0.0f;
     }
     else
-    if ( OpenGL.DepthBufferType )
+    if ( OpenGL.DepthBufferType == 1 )
     {
         pV->az = a->ooz * D1OVER65535;
         pV->bz = b->ooz * D1OVER65535;
@@ -593,25 +606,32 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     }
     else
     {
+        static bool precisionFix = !!CFG_GetInt("PrecisionFix");
        /*
         * For silly values of oow, depth buffering doesn't
         * seem to work, so map them to a sensible z.  When
         * games use these silly values, they probably don't
         * use z buffering anyway.
         */
-        if ( a->oow > 1.0f )
-        {
-            pV->az = pV->bz = pV->cz = 1.0f;
-        }
-        else 
-        if ( CFG_GetInt("PrecisionFix") )
+
+        //oow can > 1 of client's (software transformations) near plane < 1.. 
+        //what's the near plane used by games? guessed from this code, it is 1.
+        // if ( a->oow > 1.0f )
+        // {
+        //     pV->az = pV->bz = pV->cz = 1.0f;
+        // }
+        //else 
+        if ( precisionFix )
         {   // Fix precision to 16 integer bits.
-            FxU16 w;
-            w      = (FxU16)((a->oow / D1OVER65535) + 0.5f);
+            // this round the depth to nearest integer. no effect on my PC (16 bit depth). I checked the OpenGL 1.0/1.1 spec,
+            // whether OpenGL will round the float-points to integer is no specfied (not mentioned, only mentioned for color)
+            // so this could be useful, probably for old hardware.
+            FxU32 w;
+            w      = (FxU32)((a->oow * 65535.0f) + 0.5f);
             pV->az = (float)w * D1OVER65535;
-            w      = (FxU16)((b->oow / D1OVER65535) + 0.5f);
+            w      = (FxU32)((b->oow * 65535.0f) + 0.5f);
             pV->bz = (float)w * D1OVER65535;
-            w      = (FxU16)((c->oow / D1OVER65535) + 0.5f);
+            w      = (FxU32)((c->oow * 65535.0f) + 0.5f);
             pV->cz = (float)w * D1OVER65535;
         }
         else
@@ -1064,38 +1084,38 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     }
     
     // Z-Buffering
-    if ( ( Glide.State.DepthBufferMode == GR_DEPTHBUFFER_DISABLE ) || 
-         ( Glide.State.DepthBufferMode == GR_CMP_ALWAYS ) )
+    if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
     {
         pV->az = 0.0f;
         pV->bz = 0.0f;
     }
     else 
-    if ( OpenGL.DepthBufferType )
+    if ( OpenGL.DepthBufferType == 1 )
     {
         pV->az = a->ooz * D1OVER65535;
         pV->bz = b->ooz * D1OVER65535;
     }
     else
     {
+        static bool precisionFix = !!CFG_GetInt("PrecisionFix");
        /*
         * For silly values of oow, depth buffering doesn't
         * seem to work, so map them to a sensible z.  When
         * games use these silly values, they probably don't
         * use z buffering anyway.
         */
-        if ( a->oow > 1.0f )
-        {
-            pV->az = pV->bz = 1.0f;
-        }
-        else 
-        if ( CFG_GetInt("PrecisionFix") )
+        // if ( a->oow > 1.0f )
+        // {
+        //     pV->az = pV->bz = 1.0f;
+        // }
+        // else 
+        if ( precisionFix )
         {   // Fix precision to 16 integer bits.
-            FxU16 w;
-            w      = (FxU16)((a->oow / D1OVER65535) + 0.5f);
+            FxU32 w;
+            w      = (FxU32)((a->oow * 65535.0f) + 0.5f);
             pV->az = (float)w * D1OVER65535;
-            w      = (FxU16)((b->oow / D1OVER65535) + 0.5f);
-            pV->bz = (float)w / D1OVER65535;
+            w      = (FxU32)((b->oow * 65535.0f) + 0.5f);
+            pV->bz = (float)w * D1OVER65535;
         }
         else
         {
@@ -1450,27 +1470,28 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     }
     
     // Z-Buffering
-    if ( ( Glide.State.DepthBufferMode == GR_DEPTHBUFFER_DISABLE ) || 
-         ( Glide.State.DepthBufferMode == GR_CMP_ALWAYS ) )
+    if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
     {
         pV->az = 0.0f;
     }
     else 
-    if ( OpenGL.DepthBufferType )
+    if ( OpenGL.DepthBufferType == 1 )
     {
         pV->az = a->ooz * D1OVER65535;
     }
     else
     {
-        if ( a->oow > 1.0f )
-        {
-            pV->az = 1.0f;
-        }
-        else 
-        if ( CFG_GetInt("PrecisionFix") )
+        static bool precisionFix = !!CFG_GetInt("PrecisionFix");
+        // if ( a->oow > 1.0f )
+        // {
+        //     pV->az = 1.0f;
+        // }
+        // else 
+        if ( precisionFix )
         {   // Fix precision to 16 integer bits.
-            FxU16 w = (FxU16)((a->oow / D1OVER65535) + 0.5f);
-            pV->az  = (float)w * D1OVER65535;
+            FxU32 w;
+            w      = (FxU32)((a->oow * 65535.0f) + 0.5f);
+            pV->az = (float)w * D1OVER65535;
         }
         else
         {

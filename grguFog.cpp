@@ -79,12 +79,15 @@ grFogMode( GrFogMode_t mode )
                         modeAdd;
     static GLfloat      ZeroColor[ 4 ] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-    RenderDrawTriangles( );
-
     modeSource = mode & ( GR_FOG_WITH_TABLE | GR_FOG_WITH_ITERATED_ALPHA );
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
     OpenGL.Fog = !!modeSource;
+    if(!OpenGL.Fog.changed())
+       return;
+
+    RenderDrawTriangles( );
+
     if (OpenGL.Fog)
     {
         glEnable( GL_FOG );

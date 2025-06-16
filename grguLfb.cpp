@@ -141,7 +141,7 @@ grLfbLock( GrLock_t dwType,
 FX_ENTRY FxBool FX_CALL
 grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 { 
-    LOGD(CRITICAL, "grLfbUnlock( %d, %d )\n", dwType, dwBuffer ); 
+    LOGD(CRITICAL, "grLfbUnlock( %d, %d )\n", dwType, dwBuffer );
 
     if ( dwType & 1 )
     {
@@ -205,6 +205,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glEnable( GL_ALPHA_TEST );
 
             glDepthMask( GL_FALSE );
+            GLint dt = GL_FALSE;
+            glGetIntegerv(GL_DEPTH_TEST, &dt);
             glDisable( GL_DEPTH_TEST );
 
             GLuint old;
@@ -240,17 +242,20 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             {
                 glFlush( );
             }
+            //resstore client states
             glBindTexture( GL_TEXTURE_2D, old );
+            glEnable( GL_SCISSOR_TEST );
+            if(OpenGL.Blend)
+                glEnable(GL_BLEND);
+            if(!OpenGL_AlphaTest_Enable)
+                glDisable( GL_ALPHA_TEST );
+            glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+            if(dt)
+                glEnable(GL_DEPTH_TEST);
+            glDepthMask( OpenGL.DepthBufferWritting );
         }
 
         Glide.DstBuffer.Lock = false;
-        //resstore client states
-        glEnable( GL_SCISSOR_TEST );
-        if(OpenGL.Blend)
-            glEnable(GL_BLEND);
-        if(!OpenGL_AlphaTest_Enable)
-            glDisable( GL_ALPHA_TEST );
-        glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
         return FXTRUE;
     }
     else
@@ -275,7 +280,7 @@ grLfbReadRegion( GrBuffer_t src_buffer,
                  FxU32 src_width, FxU32 src_height,
                  FxU32 dst_stride, void *dst_data )
 {
-    LOGD(NOTDONE, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
+    LOGD(NOTDONE|DEFAULT, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
         src_buffer, src_x, src_y, src_width, src_height, dst_stride );
 
     // Copied from the linux sst1 driver src

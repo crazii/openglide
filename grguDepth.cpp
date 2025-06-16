@@ -21,8 +21,6 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 {
     LOGD(DONE, "grDepthBufferMode( %d )\n", mode );
 
-    RenderDrawTriangles( );
-
     Glide.State.DepthBufferMode = mode;
 
     /*
@@ -35,8 +33,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     {
     case GR_DEPTHBUFFER_DISABLE:
         OpenGL.DepthBufferType = 0;
-        glDisable( GL_DEPTH_TEST );
-        return;
+        break;
 
     case GR_DEPTHBUFFER_ZBUFFER:
     case GR_DEPTHBUFFER_ZBUFFER_COMPARE_TO_BIAS:
@@ -47,10 +44,21 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 
     case GR_DEPTHBUFFER_WBUFFER:
     case GR_DEPTHBUFFER_WBUFFER_COMPARE_TO_BIAS:
-        OpenGL.DepthBufferType = 0;
+        OpenGL.DepthBufferType = 2;
         OpenGL.ZNear = WBUFFERNEAR;
         OpenGL.ZFar = WBUFFERFAR;
         break;
+    }
+
+    if(!OpenGL.DepthBufferType.changed())
+        return;
+
+    RenderDrawTriangles( );
+
+    if(mode == GR_DEPTHBUFFER_DISABLE)
+    {
+        glDisable( GL_DEPTH_TEST );
+        return;
     }
 
     glEnable( GL_DEPTH_TEST );
@@ -88,11 +96,14 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 FX_ENTRY void FX_CALL
 grDepthMask( FxBool enable )
 {
-    LOGD(DONE, "grDepthMask( %d )\n", enable );
-
-    RenderDrawTriangles( );
+    LOGD(DONE|DEPTH, "grDepthMask( %d )\n", enable );
 
     Glide.State.DepthBufferWritting = OpenGL.DepthBufferWritting = enable;
+
+    if(!OpenGL.DepthBufferWritting.changed())
+        return;
+
+    RenderDrawTriangles( );
 
     glDepthMask( OpenGL.DepthBufferWritting );
 
@@ -105,15 +116,17 @@ grDepthMask( FxBool enable )
 FX_ENTRY void FX_CALL
 grDepthBufferFunction( GrCmpFnc_t func )
 {
-    LOGD(DONE, "grDepthBufferFunction( %d )\n", func );
-
-    RenderDrawTriangles( );
-
-    Glide.State.DepthFunction = func;
+    LOGD(DONE|DEPTH, "grDepthBufferFunction( %d )\n", func );
 
     // We can do this just because we know the constant values for both OpenGL and Glide
     // To port it to anything else than OpenGL we NEED to change this code
+    Glide.State.DepthFunction = func;
     OpenGL.DepthFunction = GL_NEVER + func;
+
+    if(!OpenGL.DepthFunction.changed())
+        return;
+
+    RenderDrawTriangles( );
 
     glDepthFunc( OpenGL.DepthFunction );
 
@@ -126,15 +139,16 @@ grDepthBufferFunction( GrCmpFnc_t func )
 FX_ENTRY void FX_CALL
 grDepthBiasLevel( FxI16 level )
 {
-    LOGD(PARTDONE, "grDepthBiasLevel( %d )\n", level );
+    LOGD(PARTDONE|DEPTH, "grDepthBiasLevel( %d )\n", level );
+    
+    Glide.State.DepthBiasLevel = OpenGL.DepthBiasLevel = level;
+
+    if(!OpenGL.DepthBiasLevel.changed())
+        return;
 
     RenderDrawTriangles( );
 
-    Glide.State.DepthBiasLevel = level;
-    //OpenGL.DepthBiasLevel = level * D1OVER65536;
-    OpenGL.DepthBiasLevel = level * 10.0f;
-
-    glPolygonOffset( 1.0f, OpenGL.DepthBiasLevel );
+    glPolygonOffset(2.0f, OpenGL.DepthBiasLevel*10);
 
     if ( level != 0 )
     {

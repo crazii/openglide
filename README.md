@@ -11,8 +11,8 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
     - Compeleting features and bugfixes (WIP).
         - glDrawArrays bug
         - Alpha test bug
-        - Missing triangles/polygons bug (WIP)
-        - MTU improvements (planned)
+        - Missing triangles/polygons bug
+        - TMU improvements (WIP)
         - Alpha/Color Combine functions (planned)
         - Optimizations (WIP)
 
@@ -29,5 +29,5 @@ To build the linux library, just use
 ``
 ./configure
 ``  
-Note that the modification are now focused on win32 (tested in WINE), so the linux build is broken now, but will be fixed.
+Note that the current focus is the win32 build and the modifications are tested in WINE, so the linux build is broken now, but will be fixed.
 

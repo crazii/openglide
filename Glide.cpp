@@ -27,6 +27,9 @@
 ///////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////
 
+int OGLState::state_count;
+OGLState* OGLState::states[256];
+
 // Main Structs
 GlideStruct     Glide;
 OpenGLStruct    OpenGL;
@@ -81,7 +84,8 @@ void InitLib( void )
         "0: don't keep aspect, just use desktop resolution, will be stretched for wide screen.\n"
         "1: fit either desktop width or height, but not pixel perfect for wide screen, maybe 1 pixel bias.\n"
         "2: integer scale, no precision loss", 1);
-    CFG_AddInt("PrecisionFix", "", 1);
+    CFG_AddInt("PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
+        "Only needed if your desktop color is 16 bit.", 1);
     CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
         "To disable mipmaps, set ext.GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
     CFG_AddInt("IgnorePaletteChange", "", 0);
@@ -189,4 +193,30 @@ void InitOpenGL( void )
         glFogf(GL_FOG_START, 0.0f);
         glFogf(GL_FOG_END, 1.0f);
     }
+
+    //these are the initial values of glGet*() from the spec
+    // GLenum ev = 0;
+    // GLfloat fv = 0;
+    // GLboolean bv = GL_FALSE;
+	GLint v = 0;
+
+    OpenGL.AlphaReferenceValue = 0.0f;
+    OpenGL.AlphaTestFunction = GL_ALWAYS;
+
+    v = GL_FRONT;
+    glGetIntegerv(GL_DRAW_BUFFER, &v);
+    OpenGL.RenderBuffer = v;
+
+    OpenGL.Blend = GL_FALSE;
+
+    OpenGL.SrcBlend = GL_ONE;
+    OpenGL.DstBlend = GL_ZERO;
+    OpenGL.SrcAlphaBlend = GL_ONE;
+    OpenGL.DstAlphaBlend = GL_ZERO;
+
+    OpenGL.DepthBufferType = 0; //initial GL_DEPTH_TEST is GL_FALSE
+    OpenGL.DepthBufferWritting = TRUE; //GL_DEPTH_WRITEMASK = GL_TRUE
+    OpenGL.DepthFunction = GL_LESS;
+    OpenGL.DepthBiasLevel = 0; //GL_POLYGON_OFFSET_UNITS = 0
+    OGLState::apply_all();
 }

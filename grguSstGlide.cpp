@@ -280,7 +280,7 @@ grSstWinOpen(   FxU hwnd,
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
 	OpenGL.ClipOffsetX = OpenGL.ClipOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
-    if(cfg_fullscreen == 2 || cfg_fullscreen == 0) //also scale for windowed mode
+    if((cfg_fullscreen == 2 || cfg_fullscreen == 0) && resolution != 0) //also scale for windowed mode
     {
         int scalemode = CFG_GetInt("mode.Scale");
         LOGD(INIT, "scalemode=%d\n", scalemode);
@@ -316,17 +316,17 @@ grSstWinOpen(   FxU hwnd,
 
         OpenGL.ScaleX = OpenGL.WindowWidth / (float)Glide.WindowWidth;
         OpenGL.ScaleY = OpenGL.WindowHeight / (float)Glide.WindowHeight;
-        if(cfg_fullscreen)
-        {
-            OpenGL.ClipOffsetX = (OpenGL.DesktopWidth-OpenGL.WindowWidth)/2;
-            OpenGL.ClipOffsetY = (OpenGL.DesktopHeight-OpenGL.WindowHeight)/2;
-            OpenGL.WindowWidth = OpenGL.DesktopWidth;
-            OpenGL.WindowHeight = OpenGL.DesktopHeight;
-        }
-        LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
-            OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY,
-            OpenGL.ScaleX, OpenGL.ScaleY);
     }
+    if(cfg_fullscreen == 2)
+    {
+        OpenGL.ClipOffsetX = (OpenGL.DesktopWidth-OpenGL.WindowWidth)/2;
+        OpenGL.ClipOffsetY = (OpenGL.DesktopHeight-OpenGL.WindowHeight)/2;
+        OpenGL.WindowWidth = OpenGL.DesktopWidth;
+        OpenGL.WindowHeight = OpenGL.DesktopHeight;
+    }
+    LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
+        OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY,
+        OpenGL.ScaleX, OpenGL.ScaleY);
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
@@ -435,11 +435,6 @@ grSstWinOpen(   FxU hwnd,
 
 
     OpenGL.WinOpen = true;
-
-
-    LOGD(INIT, "grSstWinOpen\n" );
-
-
     glFinish( );
 
     // Show the splash screen? (code copied from the linux driver src)
@@ -455,7 +450,7 @@ grSstWinOpen(   FxU hwnd,
         // is called, the value must be reset in the user config
         SkipSplash = 1;
     }
-    grDisableAllEffects();
+    LOGD(INIT, "grSstWinOpen\n" );
     return FXTRUE;
 }
 

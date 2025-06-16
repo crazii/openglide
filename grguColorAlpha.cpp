@@ -267,11 +267,13 @@ grAlphaTestReferenceValue( GrAlpha_t value )
 {
     LOGD(DONE, "grAlphaTestReferenceValue( %d )\n", value );
 
-    RenderDrawTriangles( );
-
     Glide.State.AlphaReferenceValue = value;
     OpenGL.AlphaReferenceValue = value * D1OVER255;
 
+    if(!OpenGL.AlphaReferenceValue.changed())
+        return;
+
+    RenderDrawTriangles( );
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
     LOGD(COLORS, "Alpha Test Val %d %f\n", Glide.State.AlphaReferenceValue, OpenGL.AlphaReferenceValue);
@@ -286,18 +288,21 @@ grAlphaTestFunction( GrCmpFnc_t function )
 {
     LOGD(DONE, "grAlphaTestFunction( %d )\n", function );
 
-    RenderDrawTriangles( );
-
     Glide.State.AlphaTestFunction = function;
 
     // We can do this just because we know the constant values for both OpenGL and Glide
     // To port it to anything else than OpenGL we NEED to change this code
     OpenGL.AlphaTestFunction = GL_NEVER + function;
 
+    if(!OpenGL.AlphaTestFunction.changed())
+      return;
+
+    RenderDrawTriangles( );
+
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
     if(OpenGL_AlphaTest_Enable)
-        glEnable( GL_ALPHA_TEST );
+        glEnable(GL_ALPHA_TEST);
     else
         glDisable(GL_ALPHA_TEST);
 
@@ -311,8 +316,6 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
 {
     LOGD(PARTDONE, "grAlphaBlendFunction( %d, %d, %d, %d )\n",
         rgb_sf, rgb_df, alpha_sf, alpha_df );
-
-    RenderDrawTriangles( );
 
     Glide.State.AlphaBlendRgbSf     = rgb_sf;
     Glide.State.AlphaBlendRgbDf     = rgb_df;
@@ -387,6 +390,24 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     case GR_BLEND_PREFOG_COLOR:         OpenGL.DstAlphaBlend = GL_ONE;                  break;
     }
 
+    OpenGL.Blend = !(( rgb_sf == GR_BLEND_ONE ) && ( rgb_df == GR_BLEND_ZERO ));
+
+    if(!OpenGL.Blend.changed() && !OpenGL.SrcBlend.changed() && !OpenGL.DstBlend.changed() 
+        && !OpenGL.SrcAlphaBlend.changed() && !OpenGL.DstAlphaBlend.changed())
+    {
+        //LOGD(COLORS|DEFAULT, "skip blend %x %x %x %x\n", OpenGL.SrcBlend.mNew, OpenGL.DstBlend.mNew, OpenGL.SrcAlphaBlend.mNew, OpenGL.DstAlphaBlend.mNew);
+        //LOGD(COLORS, "srcalphablend: %x %x\n", (GLenum)OpenGL.SrcAlphaBlend.mState, (GLenum)OpenGL.SrcAlphaBlend.mNew);
+        return;
+    }
+    else
+    {
+        //LOGD(DEFAULT, "glide blend: %x %x\n", rgb_sf, rgb_df);
+        LOGD(COLORS, "blend: %s %x %x %x %x\n", OpenGL.Blend.mNew ? "enable" : "disable", OpenGL.SrcBlend.mNew, OpenGL.DstBlend.mNew, OpenGL.SrcAlphaBlend.mNew, OpenGL.DstAlphaBlend.mNew);
+    }
+
+    RenderDrawTriangles( );
+
+
     if ( !p_glBlendFuncSeparateEXT )
     {
         glBlendFunc( OpenGL.SrcBlend, OpenGL.DstBlend );
@@ -397,8 +418,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
                                   OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
     }
 
-    OpenGL.Blend = !(( rgb_sf == GR_BLEND_ONE ) && ( rgb_df == GR_BLEND_ZERO ));
-
+    //update OpenGL.Texture only after apply_change() (called in RenderDrawTriangles())
     OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 
     if ( OpenGL.Blend )

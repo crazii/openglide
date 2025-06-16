@@ -318,8 +318,10 @@ void* CreateContext()
         exit (1);
     }
 
+    ++context_count;
+    LOGD(INIT, "context created for tid: %x, total contexts: %u\n", GetCurrentThreadId(), context_count);
     //new context has saperated rendersates, needs reset states
-    if(++context_count > 1)
+    if(context_count > 1)
     {
         MakeCurrent();
         InitOpenGL();
@@ -327,7 +329,6 @@ void* CreateContext()
         grGlideGetState(&s);
         grGlideSetState(&s);
     }
-    LOGD(INIT, "context created for tid: %x, total contexts: %u\n", GetCurrentThreadId(), context_count);
     return (void*)hTLRC;
 }
 

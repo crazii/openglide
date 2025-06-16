@@ -72,6 +72,48 @@ struct TexSourceStruct
     GrTexInfo   Info;
 };
 
+//OpenGL stae wrapper to record changes
+class OGLState //needs POD data to work with memset/ZeroMemory, and no bultin link lists pointers (vector/list are OK)
+{
+public:
+    OGLState() { add_to_list(this); mState = mNew = 0;}
+    ~OGLState() { /*remove_from_list(this); not needed for current circumstances */ }
+    bool changed() const {return mState != mNew;}
+    void apply_change() { mState = mNew; }
+
+    static void apply_all()
+    {
+        for(int i = 0; i < state_count; ++i)
+            states[i]->apply_change();
+    }
+    FxU mState;
+    FxU mNew;
+private:
+    static int state_count;
+    static OGLState* states[256];
+
+    static void add_to_list(OGLState* s)
+    {
+        assert(state_count < 256);
+        states[state_count++] = s;
+    }
+};
+
+template <typename T>
+class OGLStateT : public OGLState
+{
+public:
+    OGLStateT()  {}
+
+    //the state is cached and it could be confusing that when s = XX; but (s==XX) is false,
+    //it will take effect after apply_change() or apply_all(), which will be called
+    //after cached draw triangles
+    T operator=(T rhs) { reinterpret_cast<T&>(mNew) = rhs; return rhs; }
+    operator T() const {return reinterpret_cast<const T&>(mState);}
+    // bool operator==(int rhs) const {return reinterpret_cast<const T&>(mState) == rhs;}
+    // bool operator!=(int rhs) const {return reinterpret_cast<const T&>(mState) != rhs;}
+};
+
 /*
  * Anonymous structs are not Ansi and
  * only support by Visual C++.  They must
@@ -182,21 +224,21 @@ struct OpenGLStruct
     GLsizei                 WindowHeight;
     FxU32                   WindowTotalPixels;
     GLfloat                 Gamma;
-    GLfloat                 AlphaReferenceValue;
-    GLenum                  AlphaTestFunction;
-    GLboolean               DepthBufferWritting;
-    GLfloat                 DepthBiasLevel;
-    GLenum                  DepthFunction;
-    GLenum                  RenderBuffer;
+    OGLStateT<GLfloat>      AlphaReferenceValue;
+    OGLStateT<GLenum>       AlphaTestFunction;
+    OGLStateT<GLboolean>    DepthBufferWritting;
+    OGLStateT<FxU32>        DepthBiasLevel;
+    OGLStateT<GLenum>       DepthFunction;
+    OGLStateT<GLenum>       RenderBuffer;
     GLenum                  SClampMode;
     GLenum                  TClampMode;
     GLenum                  MinFilterMode;
     GLenum                  MagFilterMode;
     GLenum                  TextureMode;
-    GLenum                  SrcBlend;
-    GLenum                  DstBlend;
-    GLenum                  SrcAlphaBlend;
-    GLenum                  DstAlphaBlend;
+    OGLStateT<GLenum>       SrcBlend;
+    OGLStateT<GLenum>       DstBlend;
+    OGLStateT<GLenum>       SrcAlphaBlend;
+    OGLStateT<GLenum>       DstAlphaBlend;
     FxU32                   ClipMinX;
     FxU32                   ClipMaxX;
     FxU32                   ClipMinY;
@@ -214,15 +256,15 @@ struct OpenGLStruct
     GLfloat                 FogColor[ 4 ];
     FxU8                    FogTable[ OPENGLFOGTABLESIZE ];
     OGLByteColor            ChromaColor;
-    bool                    Fog;
+    OGLStateT<bool>         Fog;
     bool                    Texture;
     bool                    ColorTexture;
     bool                    AlphaTexture;
-    bool                    Blend;
+    OGLStateT<bool>         Blend;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
     int                     MultiTextureTMUs;
-    int                     DepthBufferType;
+    OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
     FxU32                   *tmpBuf;
 };
@@ -240,7 +282,7 @@ extern FxU32            Frame;
 extern double           Fps;
 extern double           FpsAux;
 
-#define OpenGL_AlphaTest_Enable (OpenGL.AlphaTexture && OpenGL.AlphaTestFunction != GR_CMP_ALWAYS)
+#define OpenGL_AlphaTest_Enable (OpenGL.AlphaTexture && (OpenGL.AlphaTestFunction != GR_CMP_ALWAYS))
 
 // Genral Prototypes
 void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
