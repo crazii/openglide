@@ -28,7 +28,7 @@ void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A
 FX_ENTRY void FX_CALL
 grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 {
-    LOGD(PARTDONE|COMBINE, "grBufferClear( %d, %d, %d )\n", color, alpha, depth );
+    LOGD(PARTDONE|BUFFER, "grBufferClear( %x, %x, %x )\n", color, alpha, depth );
 
     static GrColor_t    old_color = 0;
     static float        BR = 0.0f, 
@@ -69,7 +69,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 FX_ENTRY void FX_CALL
 grBufferSwap( int swap_interval )
 {
-    LOGD(PARTDONE|COMBINE, "grBufferSwap( %d )\n", swap_interval );
+    LOGD(PARTDONE|BUFFER, "grBufferSwap( %d )\n", swap_interval );
 
     RenderDrawTriangles( );
     glFlush( );
@@ -92,7 +92,7 @@ grBufferSwap( int swap_interval )
     // if(p_wglSwapIntervalEXT) //no need to restore
     //     p_wglSwapIntervalEXT(GLExt._WGL_EXT_swap_control?1:0);        
 
-    #if 0
+    #if 0 //bug been fixed, not needed.
     //clear regions outside glide window
     int viewports[4] = {0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight};
     glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
@@ -122,7 +122,7 @@ grBufferSwap( int swap_interval )
 FX_ENTRY int FX_CALL
 grBufferNumPending( void )
 {
-    LOGD(DONE, "grBufferNumPending( ) = 0\n" );
+    LOGD(DONE|BUFFER, "grBufferNumPending( ) = 0\n" );
 
     return 0; 
 }
@@ -133,7 +133,7 @@ grBufferNumPending( void )
 FX_ENTRY void FX_CALL
 grRenderBuffer( GrBuffer_t dwBuffer )
 {
-    LOGD(DONE, "grRenderBuffer( %d )\n", dwBuffer );
+    LOGD(DONE|BUFFER, "grRenderBuffer( %d )\n", dwBuffer );
 
     Glide.State.RenderBuffer = dwBuffer;
     // Valid parameters are only FRONT and BACK ( 0x0 and 0x1 )

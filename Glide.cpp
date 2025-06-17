@@ -195,28 +195,41 @@ void InitOpenGL( void )
     }
 
     //these are the initial values of glGet*() from the spec
-    // GLenum ev = 0;
-    // GLfloat fv = 0;
-    // GLboolean bv = GL_FALSE;
+    GLenum ev = 0;
+    GLfloat fv = 0;
+    GLboolean bv = GL_FALSE;
 	GLint v = 0;
 
-    OpenGL.AlphaReferenceValue = 0.0f;
-    OpenGL.AlphaTestFunction = GL_ALWAYS;
+    glGetFloatv(GL_ALPHA_TEST_REF, &fv);
+    OpenGL.AlphaReferenceValue = fv;
+    glGetIntegerv(GL_ALPHA_TEST_FUNC, &v);
+    OpenGL.AlphaTestFunction = v;
 
     v = GL_FRONT;
     glGetIntegerv(GL_DRAW_BUFFER, &v);
     OpenGL.RenderBuffer = v;
 
-    OpenGL.Blend = GL_FALSE;
+    glGetBooleanv(GL_BLEND, &bv);
+    OpenGL.Blend = !!bv;
 
-    OpenGL.SrcBlend = GL_ONE;
-    OpenGL.DstBlend = GL_ZERO;
-    OpenGL.SrcAlphaBlend = GL_ONE;
-    OpenGL.DstAlphaBlend = GL_ZERO;
-
-    OpenGL.DepthBufferType = 0; //initial GL_DEPTH_TEST is GL_FALSE
-    OpenGL.DepthBufferWritting = TRUE; //GL_DEPTH_WRITEMASK = GL_TRUE
-    OpenGL.DepthFunction = GL_LESS;
-    OpenGL.DepthBiasLevel = 0; //GL_POLYGON_OFFSET_UNITS = 0
+    glGetIntegerv(GL_BLEND_SRC, &v);
+    OpenGL.SrcBlend = v;
+    glGetIntegerv(GL_BLEND_DST, &v);
+    OpenGL.DstBlend = v;
+    if(p_glBlendFuncSeparateEXT)
+    {
+        glGetIntegerv(GL_BLEND_SRC_ALPHA_EXT, &v);
+        OpenGL.SrcAlphaBlend = v;
+        glGetIntegerv(GL_BLEND_DST_ALPHA_EXT, &v);
+        OpenGL.DstAlphaBlend = v;
+    }
+    glGetBooleanv(GL_DEPTH_TEST, &bv);
+    OpenGL.DepthBufferType = bv; //initial GL_DEPTH_TEST is GL_FALSE
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &bv);
+    OpenGL.DepthBufferWritting = bv; //GL_DEPTH_WRITEMASK = GL_TRUE
+    glGetIntegerv(GL_DEPTH_FUNC, &v);
+    OpenGL.DepthFunction = v;
+    glGetIntegerv(GL_POLYGON_OFFSET_UNITS, &v);
+    OpenGL.DepthBiasLevel = v; //GL_POLYGON_OFFSET_UNITS = 0
     OGLState::apply_all();
 }

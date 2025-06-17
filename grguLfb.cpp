@@ -54,7 +54,7 @@ grLfbLock( GrLock_t dwType,
         // if anyone can show a faster way to read pixels, suggestions welcome :-)
         glReadPixels( 0, 0,
                       OpenGL.WindowWidth, OpenGL.WindowHeight,
-                      GL_BGRA, GL_UNSIGNED_BYTE,
+                      GL_BGRA, GL_UNSIGNED_BYTE, //logical order is ARGB on little endian platforms, wich matech the Convert8888to565 input
                       (void *)OpenGL.tmpBuf );
 
         if ( dwOrigin == GR_ORIGIN_UPPER_LEFT )
@@ -189,72 +189,79 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             FxU32 ysize = maxy - miny;
 
             ENSURE_GLCONTEXT();
-
-            // Draw a textured quad
-            glPushAttrib( GL_COLOR_BUFFER_BIT|GL_TEXTURE_BIT|GL_DEPTH_BUFFER_BIT );
-
-            glDisable( GL_BLEND );
-            glEnable( GL_TEXTURE_2D );
-
-            if ( Glide.DstBuffer.PixelPipeline )
-                glEnable( GL_SCISSOR_TEST );
-            else
-                glDisable(GL_SCISSOR_TEST); //TODO: check this later
-
-            glAlphaFunc( GL_EQUAL, 0.0f );
-            glEnable( GL_ALPHA_TEST );
-
-            glDepthMask( GL_FALSE );
-            GLint dt = GL_FALSE;
-            glGetIntegerv(GL_DEPTH_TEST, &dt);
-            glDisable( GL_DEPTH_TEST );
-
             GLuint old;
             glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
-            glBindTexture( GL_TEXTURE_2D, Glide.LFBTexture );
-            glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
-                GL_UNSIGNED_BYTE, OpenGL.tmpBuf + ( miny * Glide.WindowWidth ) );
 
-            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
-            glDrawBuffer( Glide.DstBuffer.Buffer == GR_BUFFER_BACKBUFFER
-                        ? GL_BACK : GL_FRONT );
-
-            glBegin( GL_QUADS );
-                glColor3f( 1.0f, 1.0f, 1.0f );
-
-                glTexCoord2f( (float)minx/Glide.LFBTextureSize, 0.0f );
-                glVertex2f( (float)minx, (float)miny );
-
-                glTexCoord2f((float)maxx/Glide.LFBTextureSize, 0.0f );
-                glVertex2f( (float)maxx, (float)miny );
-
-                glTexCoord2f( (float)maxx/Glide.LFBTextureSize, (float)ysize/Glide.LFBTextureSize );
-                glVertex2f( (float)maxx, (float)maxy );
-
-                glTexCoord2f( (float)minx/Glide.LFBTextureSize, (float)ysize/Glide.LFBTextureSize );
-                glVertex2f( (float)minx, (float)maxy );
-            glEnd( );
-
-            glPopAttrib( );
-            glDrawBuffer( OpenGL.RenderBuffer );
-
-            if ( Glide.DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
+            // Draw a textured quad
+            if(Glide.DstBuffer.PixelPipeline)
             {
-                glFlush( );
+                //TODO: call grDraw polygon or triangles with Glide.LFBTexture
             }
-            //resstore client states
-            glBindTexture( GL_TEXTURE_2D, old );
-            glEnable( GL_SCISSOR_TEST );
-            if(OpenGL.Blend)
-                glEnable(GL_BLEND);
-            if(!OpenGL_AlphaTest_Enable)
-                glDisable( GL_ALPHA_TEST );
-            glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
-            if(dt)
-                glEnable(GL_DEPTH_TEST);
-            glDepthMask( OpenGL.DepthBufferWritting );
-        }
+            else
+            {
+                glPushAttrib( GL_COLOR_BUFFER_BIT|GL_TEXTURE_BIT|GL_DEPTH_BUFFER_BIT );
 
+
+                glDisable( GL_BLEND );
+                glEnable( GL_TEXTURE_2D );
+
+                if ( Glide.DstBuffer.PixelPipeline )
+                    glEnable( GL_SCISSOR_TEST );
+                else
+                    glDisable(GL_SCISSOR_TEST);
+
+                glAlphaFunc( GL_EQUAL, 0.0f );
+                glEnable( GL_ALPHA_TEST );
+
+                glDepthMask( GL_FALSE );
+                GLint dt = GL_FALSE;
+                glGetIntegerv(GL_DEPTH_TEST, &dt);
+                glDisable( GL_DEPTH_TEST );
+
+                glBindTexture( GL_TEXTURE_2D, Glide.LFBTexture );
+                glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
+                    GL_UNSIGNED_BYTE, OpenGL.tmpBuf + ( miny * Glide.WindowWidth ) );
+
+                glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+                glDrawBuffer( Glide.DstBuffer.Buffer == GR_BUFFER_BACKBUFFER
+                            ? GL_BACK : GL_FRONT );
+
+                glBegin( GL_QUADS );
+                    glColor3f( 1.0f, 1.0f, 1.0f );
+
+                    glTexCoord2f( (float)minx/Glide.LFBTextureSize, 0.0f );
+                    glVertex2f( (float)minx, (float)miny );
+
+                    glTexCoord2f((float)maxx/Glide.LFBTextureSize, 0.0f );
+                    glVertex2f( (float)maxx, (float)miny );
+
+                    glTexCoord2f( (float)maxx/Glide.LFBTextureSize, (float)ysize/Glide.LFBTextureSize );
+                    glVertex2f( (float)maxx, (float)maxy );
+
+                    glTexCoord2f( (float)minx/Glide.LFBTextureSize, (float)ysize/Glide.LFBTextureSize );
+                    glVertex2f( (float)minx, (float)maxy );
+                glEnd( );
+
+                glPopAttrib( );
+                glDrawBuffer( OpenGL.RenderBuffer );
+
+                if ( Glide.DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
+                {
+                    glFlush( );
+                }
+                //resstore client states
+                glEnable( GL_SCISSOR_TEST );
+                if(OpenGL.Blend)
+                    glEnable(GL_BLEND);
+                if(!OpenGL_AlphaTest_Enable)
+                    glDisable( GL_ALPHA_TEST );
+                glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+                if(dt)
+                    glEnable(GL_DEPTH_TEST);
+                glDepthMask( OpenGL.DepthBufferWritting );
+            }
+            glBindTexture( GL_TEXTURE_2D, old );
+        }
         Glide.DstBuffer.Lock = false;
         return FXTRUE;
     }

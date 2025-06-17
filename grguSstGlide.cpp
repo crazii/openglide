@@ -256,7 +256,7 @@ grSstWinOpen(   FxU hwnd,
     }
 
 
-    LOGD(DONE, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(DONE|INIT, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
     if (!InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight))

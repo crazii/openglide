@@ -659,7 +659,7 @@ void PGTexture::ApplyKeyToPalette( void )
 {
     FxU32   hash;
     int     i;
-    FxBool IgnorePaletteChange = CFG_GetInt("IgnorePaletteChange");
+    static FxBool IgnorePaletteChange = CFG_GetInt("IgnorePaletteChange");
     
     if ( m_palette_dirty )
     {

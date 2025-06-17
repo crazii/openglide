@@ -31,14 +31,29 @@ void Convert565Kto8888( FxU16 *Buffer1, FxU16 key, FxU32 *Buffer2, FxU32 Pixels 
     }
 }
 
-void Convert8888to565(FxU32 *Src, FxU16 *Dst, FxU32 Pixels )
+void Convert8888to565(FxU32 *SrcARGB, FxU16 *Dst, FxU32 Pixels )
 {
-    while ( Pixels-- )
+    if( Glide.State.ColorFormat == GR_COLORFORMAT_ARGB || Glide.State.ColorFormat == GR_COLORFORMAT_RGBA)
     {
-        *Dst++ = ( FxU16 ) ( ( *Src & 0x00F80000 ) >> 8 |
-                ( *Src & 0x0000FC00 ) >> 5 |
-                ( *Src & 0x000000F8 ) >> 3 );
-        Src++;
+        while ( Pixels-- )
+        {
+            *Dst = ( FxU16 ) ( ( *SrcARGB & 0x00F80000 ) >> 8 |
+                    ( *SrcARGB & 0x0000FC00 ) >> 5 |
+                    ( *SrcARGB & 0x000000F8 ) >> 3 );
+			Dst++;
+            SrcARGB++;
+        }
+    }
+    else //ABGR or BGRA, B:G:R order
+    {
+        while ( Pixels-- )
+        {
+            *Dst = ( FxU16 ) ( ( *SrcARGB & 0x00F80000 ) >> 19 |
+                    ( *SrcARGB & 0x0000FC00 ) >> 5 |
+                    ( *SrcARGB & 0x000000F8 ) << 8 );
+			Dst++;
+            SrcARGB++;
+        }    
     }
 }
 
