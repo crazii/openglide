@@ -35,7 +35,8 @@ GlideStruct     Glide;
 OpenGLStruct    OpenGL;
 
 // Classes
-PGTexture       *Textures;
+TexDB*          TDB;
+PGTexture       *Textures[OPENGLIDE_NUM_TMU];
 PGUTexture       UTextures;
 
 // Profiling variables
@@ -124,6 +125,12 @@ bool InitWindow( FxU hWnd )
 
     GLEXT_Init();
 
+    #ifdef GLIDE3
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, OPENGLIDE_NUM_TMU);
+    #else
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OPENGLIDE_NUM_TMU));
+    #endif
+
     LOGM(INIT, LOG_SEPARATE );
     LOGM(INIT, " Setting in Use: \n" );
     LOGM(INIT, LOG_SEPARATE );
@@ -182,7 +189,16 @@ void InitOpenGL( void )
     //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
     //InitOpenGL will be called in CreateContext.
     if (GLExt._GL_EXT_secondary_color)
+    {
         glEnable(GL_COLOR_SUM_EXT);
+        if(GLExt._GL_EXT_vertex_array)
+            glEnable(GL_SECONDARY_COLOR_ARRAY_EXT);
+    }
+    if(GLExt._GL_EXT_vertex_array)
+    {
+        glEnable(GL_VERTEX_ARRAY_EXT);
+        glEnable(GL_COLOR_ARRAY_EXT);
+    }
     if (GLExt._GL_EXT_fog_coord)
     {
         //this will make GL calc fog factor as: fog_factor=(1-z)*color + z*fog_color
@@ -232,4 +248,31 @@ void InitOpenGL( void )
     glGetIntegerv(GL_POLYGON_OFFSET_UNITS, &v);
     OpenGL.DepthBiasLevel = v; //GL_POLYGON_OFFSET_UNITS = 0
     OGLState::apply_all();
+}
+
+void EnableGLTexture(int tmu, bool enable)
+{
+    if(tmu != 0)
+    {
+        assert(GLExt._GL_ARB_multitexture && p_glActiveTextureARB); //invalid tmu should be filter out by grTex* functions
+        p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
+    }
+
+    if(enable)
+        glEnable(GL_TEXTURE_2D);
+    else
+        glDisable(GL_TEXTURE_2D);
+
+    //always restore to default slot
+    if(p_glActiveTextureARB)
+        p_glActiveTextureARB(GL_TEXTURE0_ARB);
+
+    OpenGL.ActiveTMUBits[tmu] = enable;
+    //care full about ActiveTMUs as for loop couter, it may change,
+    //usually it's OK
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+    {
+        if(OpenGL.ActiveTMUBits[i])
+            OpenGL.ActiveTMUs = i+1; //ignore gaps
+    }
 }

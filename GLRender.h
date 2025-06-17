@@ -75,7 +75,7 @@ struct RenderStruct
 {
 	TColorStruct	*TColor;
 	TColorStruct	*TColor2;
-	TTextureStruct	*TTexture;
+	TTextureStruct	*TTexture[OPENGLIDE_NUM_TMU];
 	TVertexStruct	*TVertex;
 	TFogStruct		*TFog;
 	long NumberOfTriangles;

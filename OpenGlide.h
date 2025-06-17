@@ -27,6 +27,8 @@
 #define LOGFILE                 LIBNAME ".log"
 #define CFGFILE                 LIBNAME ".ini"
 
+#define OPENGLIDE_NUM_TMU       4
+
 #define OGL_MIN_FRAME_BUFFER    2
 #define OGL_MAX_FRAME_BUFFER    16
 #define OGL_MIN_TEXTURE_BUFFER  2
@@ -152,12 +154,12 @@ struct GlideState
     GrColor_t               FogColorValue;
     GrFogMode_t             FogMode;
     GrCullMode_t            CullMode;
-    GrTextureClampMode_t    SClampMode;
-    GrTextureClampMode_t    TClampMode;
-    GrTextureFilterMode_t   MinFilterMode;
-    GrTextureFilterMode_t   MagFilterMode;
-    GrMipMapMode_t          MipMapMode;
-    FxBool                  LodBlend;
+    FxU8                    SClampMode[OPENGLIDE_NUM_TMU]; //GrTextureClampMode_t
+    FxU8                    TClampMode[OPENGLIDE_NUM_TMU]; //GrTextureClampMode_t
+    FxU8                    MinFilterMode[OPENGLIDE_NUM_TMU]; //GrTextureFilterMode_t
+    FxU8                    MagFilterMode[OPENGLIDE_NUM_TMU]; //GrTextureFilterMode_t
+    FxU8                    MipMapMode[OPENGLIDE_NUM_TMU]; //GrMipMapMode_t
+    FxU8                    LodBlend[OPENGLIDE_NUM_TMU]; //FxBool
     GrCombineFunction_t     ColorCombineFunction;
     GrCombineFactor_t       ColorCombineFactor;
     GrCombineLocal_t        ColorCombineLocal;
@@ -168,12 +170,12 @@ struct GlideState
     GrCombineLocal_t        AlphaLocal;
     GrCombineOther_t        AlphaOther;
     FxBool                  AlphaInvert;
-    GrCombineFunction_t     TextureCombineCFunction;
-    GrCombineFactor_t       TextureCombineCFactor;
-    GrCombineFunction_t     TextureCombineAFunction;
-    GrCombineFactor_t       TextureCombineAFactor;
-    FxBool                  TextureCombineRGBInvert;
-    FxBool                  TextureCombineAInvert;
+    FxU8                    TextureCombineCFunction[OPENGLIDE_NUM_TMU]; //GrCombineFunction_t;
+    FxU8                    TextureCombineCFactor[OPENGLIDE_NUM_TMU]; //GrCombineFactor_t
+    FxU8                    TextureCombineAFunction[OPENGLIDE_NUM_TMU]; //GrCombineFunction_t;
+    FxU8                    TextureCombineAFactor[OPENGLIDE_NUM_TMU]; //GrCombineFactor_t
+    FxU8                    TextureCombineRGBInvert[OPENGLIDE_NUM_TMU]; //FxBool
+    FxU8                    TextureCombineAInvert[OPENGLIDE_NUM_TMU]; //FxBool
     GrOriginLocation_t      OriginInformation;
     TexSourceStruct         TexSource;
     GrAlphaBlendFnc_t       AlphaBlendRgbSf;
@@ -188,6 +190,7 @@ struct GlideState
     FxU32                   STWHint;
     FxBool                  VRetrace;
 };
+static_assert(sizeof(GlideState) <= GLIDE_STATE_PAD_SIZE);
 
 struct GlideStruct
 {
@@ -212,6 +215,8 @@ struct GlideStruct
     GLuint                  LFBTexture;
     FxU32                   LFBTextureSize;
     int                     TextureMemory;
+    bool                    ValidTMUBits[OPENGLIDE_NUM_TMU];    //TMU with valid source and combine function, optimize for TMU iteration
+                                                                //Only changed by grTex functions
 };
 
 struct OpenGLStruct
@@ -230,11 +235,11 @@ struct OpenGLStruct
     OGLStateT<FxU32>        DepthBiasLevel;
     OGLStateT<GLenum>       DepthFunction;
     OGLStateT<GLenum>       RenderBuffer;
-    GLenum                  SClampMode;
-    GLenum                  TClampMode;
-    GLenum                  MinFilterMode;
-    GLenum                  MagFilterMode;
-    GLenum                  TextureMode;
+    GLenum                  SClampMode[OPENGLIDE_NUM_TMU];
+    GLenum                  TClampMode[OPENGLIDE_NUM_TMU];
+    GLenum                  MinFilterMode[OPENGLIDE_NUM_TMU];
+    GLenum                  MagFilterMode[OPENGLIDE_NUM_TMU];
+    GLenum                  TextureMode[OPENGLIDE_NUM_TMU];
     OGLStateT<GLenum>       SrcBlend;
     OGLStateT<GLenum>       DstBlend;
     OGLStateT<GLenum>       SrcAlphaBlend;
@@ -257,13 +262,14 @@ struct OpenGLStruct
     FxU8                    FogTable[ OPENGLFOGTABLESIZE ];
     OGLByteColor            ChromaColor;
     OGLStateT<bool>         Fog;
-    bool                    Texture;
     bool                    ColorTexture;
     bool                    AlphaTexture;
     OGLStateT<bool>         Blend;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
-    int                     MultiTextureTMUs;
+    int                     MultiTextureTMUs; //constant
+    FxBool                  ActiveTMUBits[OPENGLIDE_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
+    int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
     FxU32                   *tmpBuf;
@@ -282,7 +288,14 @@ extern FxU32            Frame;
 extern double           Fps;
 extern double           FpsAux;
 
-#define OpenGL_AlphaTest_Enable (OpenGL.AlphaTexture && (OpenGL.AlphaTestFunction != GR_CMP_ALWAYS))
+#define OpenGL_IsAlphaTest_Enable() (OpenGL.AlphaTexture && (OpenGL.AlphaTestFunction != GL_ALWAYS))
+#define OpenGL_EnableTMUs(_enable) do { \
+    int count = 0; \
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) \
+        if( Glide.ValidTMUBits[i] ) count = i+1; /*ignore gaps*/\
+    for(int j = 0; j < count; ++j) \
+        EnableGLTexture(j, (_enable)); \
+} while(0)
 
 // Genral Prototypes
 void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
@@ -292,6 +305,9 @@ GrColor_t ConvertConstantColor( float R, float G, float B, float A );
 bool InitWindow( FxU hWnd );
 void InitOpenGL( void );
 void InitLib( void );   //library setup: logs/configs
+
+//enable texture for sampling by calling glEnable(GL_TEXTURE2D). ValidTMUBits & ActiveTMUs change here.
+void EnableGLTexture(int tmu, bool enable);
 
 int DetectMMX();
 

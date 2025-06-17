@@ -60,7 +60,7 @@ GrMipMapId_t PGUTexture::AllocateMemory( GrChipID_t tmu, FxU8 odd_even_mask,
     LOGD(UTEX, "Allocate id = %d size = %d\n", m_free_id, size );
 
     if ( ( m_free_id >= MAX_MM ) || 
-         ( ( m_free_mem + size ) >= Textures->GetMemorySize( ) ) )
+         ( ( m_free_mem + size ) >= TDB->GetMemSize( ) ) )
     {
         LOGD(UTEX,"Allocation failed\n");
         return GR_NULL_MIPMAP_HANDLE;
@@ -191,5 +191,5 @@ GrMipMapId_t PGUTexture::GetCurrentMipMap( GrChipID_t tmu )
 
 FxU32 PGUTexture::MemQueryAvail( GrChipID_t tmu )
 {
-    return Textures->GetMemorySize( ) - m_free_mem;
+    return TDB->GetMemSize( ) - m_free_mem;
 }

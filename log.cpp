@@ -37,10 +37,8 @@ bool Log::print_prefix = true;
 
 using namespace Log;
 
-#ifndef _MSC_VER
 static_assert(LOG_COUNT <= sizeof(channel_mask)*8);
 static_assert(LOG_COUNT == ARRAYSIZE(channel_names));
-#endif
 
 char logfilename[256];
 
@@ -98,10 +96,11 @@ bool LOG_Init(const char* logfile)
         LOG_EnablePrefix('A'+i, strchr(logprefix, 'A'+i) != NULL);
     }
     
+    bool all = strstr(channels, " all,") != NULL;
     for(i = 0; i < LOG_COUNT; ++i)
     {
         snprintf(buff, sizeof(buff)-1, " %s,", channel_names[i]);
-        LOG_EnableChannel(i, strstr(channels, buff) != NULL);
+        LOG_EnableChannel(i, all || strstr(channels, buff) != NULL);
     }
 	return true;
 }

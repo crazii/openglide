@@ -253,9 +253,9 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 glEnable( GL_SCISSOR_TEST );
                 if(OpenGL.Blend)
                     glEnable(GL_BLEND);
-                if(!OpenGL_AlphaTest_Enable)
-                    glDisable( GL_ALPHA_TEST );
                 glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+                if(!OpenGL_IsAlphaTest_Enable())
+                    glDisable( GL_ALPHA_TEST );
                 if(dt)
                     glEnable(GL_DEPTH_TEST);
                 glDepthMask( OpenGL.DepthBufferWritting );

@@ -25,6 +25,7 @@
 struct GLExtensions
 {
     int     OGLVersion;
+    int     MultiTexCount; //make it self contained
     bool    MMXEnable;
 
     #define GLEXT_REF(n, r, t, d) bool _##n; //need a prefix to avoid conflict with GLEXT defined macros

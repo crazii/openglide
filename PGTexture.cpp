@@ -73,14 +73,13 @@ void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
     }
 }
 
-PGTexture::PGTexture( int mem_size )
+PGTexture::PGTexture( int tmu, TexDB* db )
 {
-    m_db = new TexDB( mem_size );
+    m_tmu = tmu;
+    m_db = db;
     m_palette_dirty = true;
     m_valid = false;
     m_chromakey_mode = GR_CHROMAKEY_DISABLE;
-    m_tex_memory_size = mem_size;
-    m_memory = new FxU8[ mem_size ];
     m_ncc_select = GR_NCCTABLE_NCC0;
 
     Num_565_Tex = 0;
@@ -101,8 +100,6 @@ PGTexture::PGTexture( int mem_size )
 
 PGTexture::~PGTexture( void )
 {
-    delete[] m_memory;
-    delete m_db;
 }
 
 void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
@@ -131,11 +128,11 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         m_db->Add( startAddress, mip_offset, info, 0, &texNum, NULL);
 
         glBindTexture( GL_TEXTURE_2D, texNum );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
     
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
 
         if ( GLExt._GL_SGIS_generate_mipmap )
             glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
@@ -144,9 +141,9 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     }
     else
     {
-        if ( mip_offset <= m_tex_memory_size )
+        if ( mip_offset <= m_db->GetMemSize() )
         {
-            memcpy( m_memory + mip_offset - mip_size, info->data, mip_size );
+            memcpy( m_db->GetMem() + mip_offset - mip_size, info->data, mip_size );
         }
         
         // Any texture based on memory crossing this range
@@ -195,12 +192,12 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
                                         info->format );
     FxU32 mip_offset = startAddress + TextureMemRequired( evenOdd, info );
  
-    if ( mip_offset <= m_tex_memory_size )
+    if ( mip_offset <= m_db->GetMemSize() )
     {
         int stride = texInfo[ info->aspectRatio ][ info->smallLod ].width;
         if (info->format >= GR_TEXFMT_16BIT)
             stride *= 2;
-        FxU8 *mip_memory = m_memory + mip_offset - mip_size;
+        FxU8 *mip_memory = m_db->GetMem() + mip_offset - mip_size;
         memcpy( mip_memory + start * stride, info->data, (end - start + 1) * stride );
 
         m_db->WipeRange( startAddress, mip_offset, 0 );
@@ -216,7 +213,7 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
     m_wAspect = texAspects[ info->aspectRatio ].w;
     m_hAspect = texAspects[ info->aspectRatio ].h;
 
-    m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_tex_memory_size );
+    m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
 }
 
 void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int count )
@@ -287,7 +284,7 @@ bool PGTexture::MakeReady( void )
     use_two_textures = false;
     pal_change_ptr   = NULL;
     
-    data             = m_memory + m_startAddress;
+    data             = m_db->GetMem() + m_startAddress;
 
     size             = TextureMemRequired( m_evenOdd, &m_info );
 
@@ -316,7 +313,7 @@ bool PGTexture::MakeReady( void )
 
     case GR_TEXFMT_AP_88:
         ApplyKeyToPalette( );
-        if ( GLExt._GL_EXT_paletted_texture && GLExt._GL_ARB_multitexture )
+        if ( 0 && GLExt._GL_EXT_paletted_texture && GLExt._GL_ARB_multitexture )
         {
             use_mipmap_ext   = false;
             pal_change_ptr   = &palette_changed;
@@ -336,7 +333,14 @@ bool PGTexture::MakeReady( void )
                      &texNum, use_two_textures ? &tex2Num : NULL,
                      pal_change_ptr ) )
     {
-        glBindTexture( GL_TEXTURE_2D, texNum );
+        if(m_tmu == 0)
+            glBindTexture( GL_TEXTURE_2D, texNum );
+        else
+        {
+            assert(p_glActiveTextureARB);
+            p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
+            glBindTexture( GL_TEXTURE_2D, texNum );
+        }
 
         if ( palette_changed )
         {
@@ -363,12 +367,20 @@ bool PGTexture::MakeReady( void )
         m_db->Add( m_startAddress, m_startAddress + size, &m_info, test_hash,
                    &texNum, use_two_textures ? &tex2Num : NULL );
 
-        glBindTexture( GL_TEXTURE_2D, texNum );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode );
+        if(m_tmu == 0)
+            glBindTexture( GL_TEXTURE_2D, texNum );
+        else
+        {
+            assert(p_glActiveTextureARB);
+            p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
+            glBindTexture( GL_TEXTURE_2D, texNum );
+        }
+
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
     
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
     
         if( use_mipmap_ext )
         {
@@ -380,11 +392,11 @@ bool PGTexture::MakeReady( void )
             p_glActiveTextureARB( GL_TEXTURE1_ARB );
 
             glBindTexture( GL_TEXTURE_2D, tex2Num );
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode );
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode );
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
         
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode );
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode );
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
 
             if( use_mipmap_ext2 )
             {
@@ -550,26 +562,30 @@ bool PGTexture::MakeReady( void )
         }
     }
 
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
     
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
     
     if ( use_two_textures )
     {
         p_glActiveTextureARB( GL_TEXTURE1_ARB );
         
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
         
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
         
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
     }
 
-    return use_two_textures;
+    glDisable( GL_TEXTURE_2D );
+    if(p_glActiveTextureARB)
+        p_glActiveTextureARB( GL_TEXTURE0_ARB);
+
+    return true;
 }
 
 FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrTexInfo *info )
@@ -631,7 +647,7 @@ void PGTexture::GetTexValues( TexValues * tval )
 
 void PGTexture::Clear( void )
 {
-    m_db->Clear( );
+
 }
 
 void PGTexture::GetAspect( float *hAspect, float *wAspect )
@@ -695,9 +711,4 @@ void PGTexture::NCCTable( GrNCCTable_t tab )
     case GR_NCCTABLE_NCC1:
         m_ncc_select = tab;
     }
-}
-
-FxU32 PGTexture::GetMemorySize( void )
-{
-    return m_tex_memory_size;
 }

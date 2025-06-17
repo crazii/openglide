@@ -19,7 +19,9 @@
 
 TexDB::TexDB( unsigned int MemorySize )
 {
+    memSize = MemorySize;
     numberOfTexSections = MemorySize >> 15; // ( 32 * 1024 );
+    memory = new FxU8[MemorySize];
 
     m_first = new Record*[ numberOfTexSections ];
 
@@ -45,6 +47,7 @@ TexDB::~TexDB( void )
         }
     }
     delete[] m_first;
+    delete[] memory;
 }
 
 GrTexInfo * TexDB::Find( FxU32 startAddress, GrTexInfo *info, FxU32 hash, 

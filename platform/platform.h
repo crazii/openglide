@@ -32,6 +32,9 @@ static inline int BSR(int v)
     __asm bsr eax, v
 }
 #pragma warning(default:4035)
+
+#define static_assert(exp) extern char neg_index[(exp)?1:-1]
+
 #endif//_MSC_VER
 
 

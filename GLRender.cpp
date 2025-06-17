@@ -13,6 +13,7 @@
 #include "GLRender.h"
 #include "GLExtensions.h"
 #include "PGTexture.h"
+#include "platform/Error.h"
 
 //**************************************************************
 // Defines
@@ -58,22 +59,6 @@ static const float vertex_snap = float( 3L << 18 );
 // Standard structs for the render
 RenderStruct OGLRender;
 
-// Variables for the Add functions
-static TColorStruct     Local, 
-                        Other, 
-                        CFactor;
-static TColorStruct     *pC,
-                        *pC2;
-static TVertexStruct    *pV;
-static TTextureStruct   *pTS;
-static TFogStruct       *pF;
-static float            atmuoow;
-static float            btmuoow;
-static float            ctmuoow;
-static float            hAspect, 
-                        wAspect,
-                        maxoow;
-
 //**************************************************************
 // Functions definitions
 //**************************************************************
@@ -85,9 +70,26 @@ void RenderInitialize( void )
 
     OGLRender.TColor    = new TColorStruct[ MAXTRIANGLES + 1 ];
     OGLRender.TColor2   = new TColorStruct[ MAXTRIANGLES + 1 ];
-    OGLRender.TTexture  = new TTextureStruct[ MAXTRIANGLES + 1 ];
     OGLRender.TVertex   = new TVertexStruct[ MAXTRIANGLES + 1 ];
     OGLRender.TFog      = new TFogStruct[ MAXTRIANGLES + 1 ];
+    const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
+    if(OGLRender.TColor == NULL || OGLRender.TColor2 == NULL || OGLRender.TVertex == NULL || OGLRender.TFog == NULL)
+    {
+        LOGE(INIT, "%s", error_msg);
+        ReportError(error_msg);
+        exit(1);
+    }
+
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) //OpenGL.MultiTextureTMUs not inited yet.
+    {
+        OGLRender.TTexture[i]  = new TTextureStruct[ MAXTRIANGLES + 1 ];
+        if(OGLRender.TTexture[i] == NULL)
+        {
+            LOGE(INIT, "%s", error_msg);
+            ReportError(error_msg);
+            exit(1);
+        }
+    }
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
@@ -109,35 +111,39 @@ void RenderFree( void )
 {
     delete[] OGLRender.TColor;
     delete[] OGLRender.TColor2;
-    delete[] OGLRender.TTexture;
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+        delete[] OGLRender.TTexture[i];
     delete[] OGLRender.TVertex;
     delete[] OGLRender.TFog;
 }
 
 void RenderUpdateArrays( void )
 {
-    glEnable(GL_VERTEX_ARRAY_EXT);
+    //glEnable(GL_VERTEX_ARRAY_EXT); //statically enabled
     p_glVertexPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.NumberOfTriangles * 3, OGLRender.TVertex);
 
-    glEnable(GL_COLOR_ARRAY_EXT);
+    //glEnable(GL_COLOR_ARRAY_EXT); //statically enabled
     p_glColorPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor);
 
     if (GLExt._GL_EXT_secondary_color)
     {
-        glEnable(GL_SECONDARY_COLOR_ARRAY_EXT);
+        //glEnable(GL_SECONDARY_COLOR_ARRAY_EXT); //statically enabled
         p_glSecondaryColorPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.TColor2);
     }
 
-    if(OpenGL.Texture)
+    if(OpenGL.ActiveTMUs)
     {
         glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
         if (GLExt._GL_ARB_multitexture)
         {
-            p_glClientActiveTexture(GL_TEXTURE1_ARB);
-            p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture);
+            for(int i = 1; i < OpenGL.ActiveTMUs; ++i)
+            {
+                p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
+                p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture[i]);
+            }
             p_glClientActiveTexture(GL_TEXTURE0_ARB);
         }
-        p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture);
+        p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture[0]);
     }
     else
         glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
@@ -160,33 +166,11 @@ void RenderDrawTriangles( void )
 {
     ENSURE_GLCONTEXT();
 
-    bool use_two_tex = false;
 
     if ( !OGLRender.NumberOfTriangles )
     {
         OGLState::apply_all();
         return;
-    }
-
-    if ( OpenGL.Texture )
-    {
-        glEnable( GL_TEXTURE_2D );
-
-
-        use_two_tex = Textures->MakeReady( );
-
-        if ( use_two_tex )
-        {
-            p_glActiveTextureARB( GL_TEXTURE1_ARB );
-
-            glEnable( GL_TEXTURE_2D );
-
-            p_glActiveTextureARB( GL_TEXTURE0_ARB );
-        }
-    }
-    else
-    {
-        glDisable( GL_TEXTURE_2D );
     }
 
     if ( OpenGL.Blend )
@@ -197,7 +181,7 @@ void RenderDrawTriangles( void )
     if( !OpenGL.Blend && Glide.State.ChromaKeyMode )
     {
         glAlphaFunc( GL_GEQUAL, 0.5 );
-        if(!OpenGL_AlphaTest_Enable)
+        if(!OpenGL_IsAlphaTest_Enable())
             glEnable( GL_ALPHA_TEST );
         
         glBegin( GL_TRIANGLES );
@@ -206,25 +190,40 @@ void RenderDrawTriangles( void )
             glColor3fv( &OGLRender.TColor[ i ].ar );
             p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
             p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
-            glTexCoord4fv( &OGLRender.TTexture[ i ].as );
+            glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
+            if(p_glMultiTexCoord4fvARB)
+            {
+                for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                    p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
+            }
             glVertex3fv( &OGLRender.TVertex[ i ].ax );
             
             glColor3fv( &OGLRender.TColor[ i ].br );
             p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
             p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
-            glTexCoord4fv( &OGLRender.TTexture[ i ].bs );
+            glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
+            if(p_glMultiTexCoord4fvARB)
+            {
+                for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                    p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
+            }
             glVertex3fv( &OGLRender.TVertex[ i ].bx );
             
             glColor3fv( &OGLRender.TColor[ i ].cr );
             p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
             p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
-            glTexCoord4fv( &OGLRender.TTexture[ i ].cs );
+            glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
+            if(p_glMultiTexCoord4fvARB)
+            {
+                for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                    p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
+            }
             glVertex3fv( &OGLRender.TVertex[ i ].cx );
         }
         glEnd( );
         
         //resstore client states
-        if(!OpenGL_AlphaTest_Enable)
+        if(!OpenGL_IsAlphaTest_Enable())
             glDisable( GL_ALPHA_TEST );
         glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
     }
@@ -245,10 +244,11 @@ void RenderDrawTriangles( void )
                     p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
                 if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
                     p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
-                glTexCoord4fv( &OGLRender.TTexture[ i ].as );
-                if ( use_two_tex )
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
+                if(p_glMultiTexCoord4fvARB)
                 {
-                    p_glMultiTexCoord4fvARB( GL_TEXTURE1_ARB, &OGLRender.TTexture[ i ].as );
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
                 }
                 glVertex3fv( &OGLRender.TVertex[ i ].ax );
                 
@@ -257,10 +257,11 @@ void RenderDrawTriangles( void )
                     p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
                 if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
                     p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
-                glTexCoord4fv( &OGLRender.TTexture[ i ].bs );
-                if ( use_two_tex )
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
+                if(p_glMultiTexCoord4fvARB)
                 {
-                    p_glMultiTexCoord4fvARB( GL_TEXTURE1_ARB, &OGLRender.TTexture[ i ].bs );
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
                 }
                 glVertex3fv( &OGLRender.TVertex[ i ].bx );
                 
@@ -269,10 +270,11 @@ void RenderDrawTriangles( void )
                     p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
                 if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
                     p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
-                glTexCoord4fv( &OGLRender.TTexture[ i ].cs );
-                if ( use_two_tex )
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
+                if(p_glMultiTexCoord4fvARB)
                 {
-                    p_glMultiTexCoord4fvARB( GL_TEXTURE1_ARB, &OGLRender.TTexture[ i ].cs );
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
                 }
                 glVertex3fv( &OGLRender.TVertex[ i ].cx );
             }
@@ -343,15 +345,6 @@ void RenderDrawTriangles( void )
         }
     }
 
-    if ( use_two_tex )
-    {
-        p_glActiveTextureARB( GL_TEXTURE1_ARB );
-
-        glDisable( GL_TEXTURE_2D );
-
-        p_glActiveTextureARB( GL_TEXTURE0_ARB );
-    }
-
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         if ( OGLRender.NumberOfTriangles > OGLRender.MaxSequencedTriangles )
@@ -367,10 +360,21 @@ void RenderDrawTriangles( void )
 
 void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap )
 {
+    TColorStruct     Local, Other;
+    TColorStruct     *pC, *pC2;
+    TVertexStruct    *pV;
+    TTextureStruct   *pTS[OPENGLIDE_NUM_TMU];
+    TFogStruct       *pF;
+    float            atmuoow;
+    float            btmuoow;
+    float            ctmuoow;
+    float            hAspect, wAspect, maxoow;
+
     pC = &OGLRender.TColor[ OGLRender.NumberOfTriangles ];
     pC2 = &OGLRender.TColor2[ OGLRender.NumberOfTriangles ];
     pV = &OGLRender.TVertex[ OGLRender.NumberOfTriangles ];
-    pTS = &OGLRender.TTexture[ OGLRender.NumberOfTriangles ];
+    for(int j = 0; j < OpenGL.ActiveTMUs; ++j)
+        pTS[j] = &OGLRender.TTexture[j][ OGLRender.NumberOfTriangles ];
 
     ZeroMemory( pC2, sizeof( TColorStruct ) );
 
@@ -424,7 +428,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
             break;
 
         case GR_COMBINE_OTHER_TEXTURE:
-            if ( OpenGL.Texture )
+            if ( OpenGL.ActiveTMUs )
             {
                 Other.aa = Other.ba = Other.ca = 1.0f;
             }
@@ -483,7 +487,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
             break;
 
         case GR_COMBINE_OTHER_TEXTURE:
-            if ( OpenGL.Texture )
+            if ( OpenGL.ActiveTMUs )
             {
                 Other.ar = Other.ag = Other.ab = 1.0f;
                 Other.br = Other.bg = Other.bb = 1.0f;
@@ -662,23 +666,26 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         pV->cy = c->y;
     }
 
-    if ( OpenGL.Texture )
+    if ( OpenGL.ActiveTMUs )
     {
         maxoow = 1.0f / max( atmuoow, max( btmuoow, ctmuoow ) );
 
-        Textures->GetAspect( &hAspect, &wAspect );
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+        {
+            Textures[i]->GetAspect( &hAspect, &wAspect );
 
-        pTS->as = a->tmuvtx[ 0 ].sow * wAspect * maxoow;
-        pTS->at = a->tmuvtx[ 0 ].tow * hAspect * maxoow;
-        pTS->bs = b->tmuvtx[ 0 ].sow * wAspect * maxoow;
-        pTS->bt = b->tmuvtx[ 0 ].tow * hAspect * maxoow;
-        pTS->cs = c->tmuvtx[ 0 ].sow * wAspect * maxoow;
-        pTS->ct = c->tmuvtx[ 0 ].tow * hAspect * maxoow;
+            pTS[i]->as = a->tmuvtx[ i ].sow * wAspect * maxoow;
+            pTS[i]->at = a->tmuvtx[ i ].tow * hAspect * maxoow;
+            pTS[i]->bs = b->tmuvtx[ i ].sow * wAspect * maxoow;
+            pTS[i]->bt = b->tmuvtx[ i ].tow * hAspect * maxoow;
+            pTS[i]->cs = c->tmuvtx[ i ].sow * wAspect * maxoow;
+            pTS[i]->ct = c->tmuvtx[ i ].tow * hAspect * maxoow;
 
-        pTS->aq = pTS->bq = pTS->cq = 0.0f;
-        pTS->aoow = atmuoow * maxoow;
-        pTS->boow = btmuoow * maxoow;
-        pTS->coow = ctmuoow * maxoow;
+            pTS[i]->aq = pTS[i]->bq = pTS[i] ->cq= 0.0f;
+            pTS[i]->aoow = atmuoow * maxoow;
+            pTS[i]->boow = btmuoow * maxoow;
+            pTS[i]->coow = ctmuoow * maxoow;
+        }
     }
 
     if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
@@ -742,13 +749,13 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         DEBUG_MIN_MAX( pV->by, OGLRender.MaxY, OGLRender.MinY );
         DEBUG_MIN_MAX( pV->cy, OGLRender.MaxY, OGLRender.MinY );
 
-        DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
-        DEBUG_MIN_MAX( pTS->bs, OGLRender.MaxS, OGLRender.MinS );
-        DEBUG_MIN_MAX( pTS->cs, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS[0]->as, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS[0]->bs, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS[0]->cs, OGLRender.MaxS, OGLRender.MinS );
 
-        DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
-        DEBUG_MIN_MAX( pTS->bt, OGLRender.MaxT, OGLRender.MinT );
-        DEBUG_MIN_MAX( pTS->ct, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS[0]->at, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS[0]->bt, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS[0]->ct, OGLRender.MaxT, OGLRender.MinT );
     }
     
     OGLRender.NumberOfTriangles++;
@@ -763,11 +770,20 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 {
+    TColorStruct     Local, Other, CFactor;
+    TColorStruct     *pC, *pC2;
+    TVertexStruct    *pV;
+    TTextureStruct   *pTS;
+    TFogStruct       *pF;
+    float            atmuoow;
+    float            btmuoow;
+    float            hAspect, wAspect;
+
     pC  = &OGLRender.TColor[ MAXTRIANGLES ];
     pC2 = &OGLRender.TColor2[ MAXTRIANGLES ];
     pV  = &OGLRender.TVertex[ MAXTRIANGLES ];
-    pTS = &OGLRender.TTexture[ MAXTRIANGLES ];
     pF  = &OGLRender.TFog[ MAXTRIANGLES ];
+    pTS = &OGLRender.TTexture[0][ OGLRender.NumberOfTriangles ];
 
     // Color Stuff, need to optimize it
     ZeroMemory( pC2, sizeof( TColorStruct ) );
@@ -1140,9 +1156,9 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         pV->by = b->y;
     }
 
-    if ( OpenGL.Texture )
+    if ( OpenGL.ActiveTMUs )
     {
-        Textures->GetAspect( &hAspect, &wAspect );
+        Textures[0]->GetAspect( &hAspect, &wAspect );
 
         pTS->as = a->tmuvtx[0].sow * wAspect; // / a->oow;
         pTS->at = a->tmuvtx[0].tow * hAspect; // / a->oow;
@@ -1197,17 +1213,6 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     }
 
     ENSURE_GLCONTEXT();
- 
-    if ( OpenGL.Texture )
-    {
-        glEnable( GL_TEXTURE_2D );
-
-        Textures->MakeReady( );
-    }
-    else
-    {
-        glDisable( GL_TEXTURE_2D );
-    }
     
     glBegin( GL_LINES );
         glColor4fv( &pC->ar );
@@ -1228,11 +1233,18 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 
 void RenderAddPoint( const GrVertex *a, bool unsnap )
 {
+    TColorStruct     Local, Other, CFactor;
+    TColorStruct     *pC, *pC2;
+    TVertexStruct    *pV;
+    TTextureStruct   *pTS;
+    TFogStruct       *pF;
+    float            hAspect, wAspect;
+
     pC  = &OGLRender.TColor[ MAXTRIANGLES ];
     pC2 = &OGLRender.TColor2[ MAXTRIANGLES ];
     pV  = &OGLRender.TVertex[ MAXTRIANGLES ];
-    pTS = &OGLRender.TTexture[ MAXTRIANGLES ];
     pF  = &OGLRender.TFog[ MAXTRIANGLES ];
+    pTS = &OGLRender.TTexture[0][ OGLRender.NumberOfTriangles ];
 
     // Color Stuff, need to optimize it
     ZeroMemory( pC2, sizeof( TColorStruct ) );
@@ -1511,9 +1523,9 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         pV->ay = a->y;
     }
 
-    if ( OpenGL.Texture )
+    if ( OpenGL.ActiveTMUs )
     {
-        Textures->GetAspect( &hAspect, &wAspect );
+        Textures[0]->GetAspect( &hAspect, &wAspect );
 
         pTS->as = a->tmuvtx[0].sow * wAspect;
         pTS->at = a->tmuvtx[0].tow * hAspect;
@@ -1532,37 +1544,26 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-    DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
-    
-    DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
+        DEBUG_MIN_MAX( pC->ar, OGLRender.MaxR, OGLRender.MinR );
+        
+        DEBUG_MIN_MAX( pC->ag, OGLRender.MaxG, OGLRender.MinG );
 
-    DEBUG_MIN_MAX( pC->ab, OGLRender.MaxB, OGLRender.MinB );
+        DEBUG_MIN_MAX( pC->ab, OGLRender.MaxB, OGLRender.MinB );
 
-    DEBUG_MIN_MAX( pC->aa, OGLRender.MaxA, OGLRender.MinA );
+        DEBUG_MIN_MAX( pC->aa, OGLRender.MaxA, OGLRender.MinA );
 
-    DEBUG_MIN_MAX( pV->az, OGLRender.MaxZ, OGLRender.MinZ );
+        DEBUG_MIN_MAX( pV->az, OGLRender.MaxZ, OGLRender.MinZ );
 
-    DEBUG_MIN_MAX( pV->ax, OGLRender.MaxX, OGLRender.MinX );
+        DEBUG_MIN_MAX( pV->ax, OGLRender.MaxX, OGLRender.MinX );
 
-    DEBUG_MIN_MAX( pV->ay, OGLRender.MaxY, OGLRender.MinY );
+        DEBUG_MIN_MAX( pV->ay, OGLRender.MaxY, OGLRender.MinY );
 
-    DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
+        DEBUG_MIN_MAX( pTS->as, OGLRender.MaxS, OGLRender.MinS );
 
-    DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
+        DEBUG_MIN_MAX( pTS->at, OGLRender.MaxT, OGLRender.MinT );
     }
 
     ENSURE_GLCONTEXT();
-
-    if ( OpenGL.Texture )
-    {
-        glEnable( GL_TEXTURE_2D );
-
-        Textures->MakeReady( );
-    }
-    else
-    {
-        glDisable( GL_TEXTURE_2D );
-    }
     
     glBegin( GL_POINTS );
         glColor4fv( &pC->ar );
@@ -1708,6 +1709,7 @@ void ColorFunctionLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruc
 
 void ColorFunctionScaleOther( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other )
 {
+	TColorStruct CFactor;
     ColorFactor3Func( &CFactor, Local, Other );
     pC->ar = CFactor.ar * Other->ar;
     pC->ag = CFactor.ag * Other->ag;
@@ -1722,6 +1724,7 @@ void ColorFunctionScaleOther( TColorStruct * pC, TColorStruct * pC2, TColorStruc
 
 void ColorFunctionScaleOtherAddLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other )
 {
+	TColorStruct CFactor;
     ColorFactor3Func( &CFactor, Local, Other );
     pC->ar = CFactor.ar * Other->ar;
     pC->ag = CFactor.ag * Other->ag;
@@ -1745,6 +1748,7 @@ void ColorFunctionScaleOtherAddLocal( TColorStruct * pC, TColorStruct * pC2, TCo
 
 void ColorFunctionScaleOtherAddLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other )
 {
+	TColorStruct CFactor;
     ColorFactor3Func( &CFactor, Local, Other );
     pC->ar = CFactor.ar * Other->ar;
     pC->ag = CFactor.ag * Other->ag;
@@ -1762,6 +1766,7 @@ void ColorFunctionScaleOtherAddLocalAlpha( TColorStruct * pC, TColorStruct * pC2
 
 void ColorFunctionScaleOtherMinusLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other )
 {
+	TColorStruct CFactor;
     ColorFactor3Func( &CFactor, Local, Other );
     pC->ar = CFactor.ar * (Other->ar - Local->ar);
     pC->ag = CFactor.ag * (Other->ag - Local->ag);
@@ -1792,6 +1797,7 @@ void ColorFunctionScaleOtherMinusLocalAddLocal( TColorStruct * pC, TColorStruct 
     }
     else
     {
+		TColorStruct CFactor;
         ColorFactor3Func( &CFactor, Local, Other );
         pC->ar = CFactor.ar * (Other->ar - Local->ar);
         pC->ag = CFactor.ag * (Other->ag - Local->ag);
@@ -1826,6 +1832,7 @@ void ColorFunctionScaleOtherMinusLocalAddLocalAlpha( TColorStruct * pC, TColorSt
     }
     else
     {
+		TColorStruct CFactor;
         ColorFactor3Func( &CFactor, Local, Other );
         pC->ar = CFactor.ar * (Other->ar - Local->ar);
         pC->ag = CFactor.ag * (Other->ag - Local->ag);
@@ -1844,6 +1851,7 @@ void ColorFunctionScaleOtherMinusLocalAddLocalAlpha( TColorStruct * pC, TColorSt
 
 void ColorFunctionMinusLocalAddLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other )
 {
+	TColorStruct CFactor;
     ColorFactor3Func( &CFactor, Local, Other );
     pC->ar = ( 1.0f - CFactor.ar ) * Local->ar;
     pC->ag = ( 1.0f - CFactor.ag ) * Local->ag;
@@ -1867,6 +1875,7 @@ void ColorFunctionMinusLocalAddLocal( TColorStruct * pC, TColorStruct * pC2, TCo
 
 void ColorFunctionMinusLocalAddLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other )
 {
+	TColorStruct CFactor;
     ColorFactor3Func( &CFactor, Local, Other );
     pC->ar = CFactor.ar * -Local->ar;
     pC->ag = CFactor.ag * -Local->ag;

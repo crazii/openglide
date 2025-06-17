@@ -15,9 +15,7 @@
 #include <stdlib.h>
 
 #include "OpenGlide.h"
-#include "GLRender.h"
 #include "GLExtensions.h"
-
 #include "platform/openglext.h"
 #include "platform/error.h"
 
@@ -235,7 +233,7 @@ void GLEXT_Init(void)
         ReportError( szError );
         exit( 1 );
 #else
-        GLExt._MMXEnable    = false;
+        GLExt.MMXEnable    = false;
 #endif
     }
 
@@ -244,8 +242,6 @@ void GLEXT_Init(void)
 
 void GLEXT_LoadFunctions( void )
 {
-    GLint NumberOfTMUs;
-
     p_glActiveTextureARB      = NULL;
     p_glMultiTexCoord4fARB    = NULL;
 
@@ -253,13 +249,13 @@ void GLEXT_LoadFunctions( void )
     p_glSecondaryColor3fvEXT  = (PFNGLSECONDARYCOLOR3FVEXTPROC) DummyV;
     p_glFogCoordfEXT          = (PFNGLFOGCOORDFEXTPROC) DummyF;
 
+    GLExt.MultiTexCount = 1;
     if ( GLExt._GL_ARB_multitexture )
     {
-        glGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &NumberOfTMUs );
-        LOGM(INIT, "MultiTexture Textures Units = %x\n", NumberOfTMUs );
+        glGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &GLExt.MultiTexCount );
+        LOGM(INIT, "MultiTexture Textures Units = %x\n", GLExt.MultiTexCount );
 
         //Note: the code is pretty old, but for max compatibility, we don't change it to higher core functions
-        OpenGL.MultiTextureTMUs     = NumberOfTMUs;
         p_glClientActiveTexture       = (PFNGLCLIENTACTIVETEXTUREARBPROC) OGLGetProcAddress( "glClientActiveTextureARB" );
         p_glActiveTextureARB          = (PFNGLACTIVETEXTUREARBPROC) OGLGetProcAddress( "glActiveTextureARB" );
         p_glMultiTexCoord4fARB        = (PFNGLMULTITEXCOORD4FARBPROC) OGLGetProcAddress( "glMultiTexCoord4fARB" );
@@ -271,6 +267,7 @@ void GLEXT_LoadFunctions( void )
         {
             LOGE(INIT, "Could not get the address of MultiTexture functions!\n" );
             GLExt._GL_ARB_multitexture = false;
+            GLExt.MultiTexCount = 1;
         }
     }
 

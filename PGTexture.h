@@ -42,9 +42,8 @@ public:
     void Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
-    FxU32 GetMemorySize( void );
 
-    PGTexture( int mem_size );
+    PGTexture( int tmu, TexDB* db );
     virtual ~PGTexture();
 
     //Debug
@@ -67,10 +66,10 @@ private:
     void ApplyKeyToPalette( void );
     void GetTexValues( TexValues *tval );
 
-    FxU32           m_tex_memory_size;
+    FxU32           m_tmu;
     bool            m_palette_dirty;
     FxU32           m_palette_hash;
-    TexDB *         m_db;
+    TexDB *         m_db; //not owner
     GrChromakeyMode_t m_chromakey_mode;
     FxU32           m_chromakey_value_8888;
     FxU16           m_chromakey_value_565;
@@ -79,7 +78,6 @@ private:
 
     FxU32           m_tex_temp[ 256 * 256 ];
     bool            m_valid;
-    FxU8 *          m_memory;
     FxU32           m_startAddress;
     FxU32           m_evenOdd;
     GrTexInfo       m_info;
@@ -88,6 +86,6 @@ private:
     GuNccTable      m_ncc[2];
 };
 
-extern PGTexture *Textures;
+extern PGTexture *Textures[OPENGLIDE_NUM_TMU];
 
 #endif

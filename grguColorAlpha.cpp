@@ -167,7 +167,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
     }
 
-    OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
+    OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
 //*************************************************
@@ -301,7 +301,7 @@ grAlphaTestFunction( GrCmpFnc_t function )
 
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
-    if(OpenGL_AlphaTest_Enable)
+    if(OpenGL_IsAlphaTest_Enable())
         glEnable(GL_ALPHA_TEST);
     else
         glDisable(GL_ALPHA_TEST);
@@ -418,8 +418,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
                                   OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
     }
 
-    //update OpenGL.Texture only after apply_change() (called in RenderDrawTriangles())
-    OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
+    OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 
     if ( OpenGL.Blend )
         glEnable( GL_BLEND );
@@ -452,12 +451,12 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
 
     OpenGL.AlphaTexture = ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) );
 
-    if(OpenGL_AlphaTest_Enable)
-            glEnable(GL_ALPHA_TEST);
+    if(OpenGL_IsAlphaTest_Enable())
+        glEnable(GL_ALPHA_TEST);
     else
         glDisable(GL_ALPHA_TEST);
 
-    OpenGL.Texture = ( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
+    OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
 //*************************************************
@@ -516,7 +515,8 @@ grChromakeyValue( GrColor_t value )
 //                    OpenGL.ChromaColor.A );
 
 //    Textures->ChromakeyValue( value );
-    Textures->ChromakeyValue( OpenGL.ChromaColor );
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+        Textures[i]->ChromakeyValue( OpenGL.ChromaColor );
 
     Glide.State.ChromakeyValue = value;
 }
@@ -531,7 +531,8 @@ grChromakeyMode( GrChromakeyMode_t mode )
 
     RenderDrawTriangles( );
 
-    Textures->ChromakeyMode( mode );
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+        Textures[i]->ChromakeyMode( mode );
 
     Glide.State.ChromaKeyMode = mode;
 

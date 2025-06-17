@@ -16,6 +16,7 @@
 #include "PGTexture.h"
 #include "PGUTexture.h"
 
+static bool TexSourced[OPENGLIDE_NUM_TMU];
 
 // Functions
 
@@ -57,8 +58,7 @@ grTexSource( GrChipID_t tmu,
 
     LOGD(DONE, "grTexSource( %d, %d, %d, --- )\n", tmu, startAddress, evenOdd );
 
-
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
@@ -68,7 +68,15 @@ grTexSource( GrChipID_t tmu,
     Glide.State.TexSource.StartAddress = startAddress;
     Glide.State.TexSource.EvenOdd = evenOdd;
 
-    Textures->Source( startAddress, evenOdd, info );    
+    Textures[tmu]->Source( startAddress, evenOdd, info );
+    TexSourced[tmu] = Textures[tmu]->MakeReady( );
+
+    bool enable = TexSourced[tmu] &&
+        (Glide.State.TextureCombineCFunction[tmu] != GR_COMBINE_FUNCTION_ZERO ||
+        Glide.State.TextureCombineAFunction[tmu] != GR_COMBINE_FUNCTION_ZERO);
+
+    Glide.ValidTMUBits[tmu] = enable;
+    EnableGLTexture(tmu, enable);
 }
 
 //*************************************************
@@ -81,7 +89,7 @@ grTexTextureMemRequired( FxU32 dwEvenOdd, GrTexInfo *texInfo )
     LOGD(DONE, "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
 
 
-    return Textures->TextureMemRequired( dwEvenOdd, texInfo );
+    return PGTexture::TextureMemRequired( dwEvenOdd, texInfo );
 }
 
 //*************************************************
@@ -98,7 +106,7 @@ grTexDownloadMipMap( GrChipID_t tmu,
         startAddress, evenOdd );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
@@ -106,7 +114,7 @@ grTexDownloadMipMap( GrChipID_t tmu,
     RenderDrawTriangles( );
 
     info->smallLod = info->largeLod;
-    Textures->DownloadMipMap( startAddress, evenOdd, info );
+    Textures[tmu]->DownloadMipMap( startAddress, evenOdd, info );
 }
 
 //*************************************************
@@ -125,13 +133,12 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
 
 
-    if ( ( tmu != GR_TMU0 ) || ( thisLod != largeLod ) )
-//    if ( tmu != GR_TMU0 )
+    if ( ( tmu >- OpenGL.MultiTextureTMUs ) || ( thisLod != largeLod ) )
     {
         return;
     }
 
-    static GrTexInfo info;
+    GrTexInfo info;
 
     info.smallLod       = thisLod;
     info.largeLod       = largeLod;
@@ -139,7 +146,7 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
     info.format         = format;
     info.data           = data;
 
-    Textures->DownloadMipMap( startAddress, evenOdd, &info );
+    Textures[tmu]->DownloadMipMap( startAddress, evenOdd, &info );
 }
 
 //*************************************************
@@ -160,7 +167,7 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, start, end );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
@@ -172,7 +179,7 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
     info.format      = format;
     info.data        = data;
 
-    Textures->DownloadMipMapPartial( startAddress, evenOdd, &info, start, end );
+    Textures[tmu]->DownloadMipMapPartial( startAddress, evenOdd, &info, start, end );
 }
 
 //*************************************************
@@ -188,25 +195,25 @@ grTexClampMode( GrChipID_t tmu,
         tmu, s_clampmode, t_clampmode );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
     RenderDrawTriangles( );
 
-    Glide.State.SClampMode = s_clampmode;
-    Glide.State.TClampMode = t_clampmode;
+    Glide.State.SClampMode[tmu] = s_clampmode;
+    Glide.State.TClampMode[tmu] = t_clampmode;
 
     switch ( s_clampmode )
     {
-    case GR_TEXTURECLAMP_CLAMP:     OpenGL.SClampMode = GL_CLAMP_TO_EDGE;   break;
-    case GR_TEXTURECLAMP_WRAP:      OpenGL.SClampMode = GL_REPEAT;  break;
+    case GR_TEXTURECLAMP_CLAMP:     OpenGL.SClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
+    case GR_TEXTURECLAMP_WRAP:      OpenGL.SClampMode[tmu] = GL_REPEAT;  break;
     }
     switch ( t_clampmode )
     {
-    case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode = GL_CLAMP_TO_EDGE;   break;
-    case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode = GL_REPEAT;  break;
+    case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
+    case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
 
     LOGD(OPENGL_DEBUG, "grTexClampMode" );
@@ -225,15 +232,15 @@ grTexFilterMode( GrChipID_t tmu,
         tmu, minfilter_mode, magfilter_mode );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
     RenderDrawTriangles( );
 
-    Glide.State.MinFilterMode = minfilter_mode;
-    Glide.State.MagFilterMode = magfilter_mode;
+    Glide.State.MinFilterMode[tmu] = minfilter_mode;
+    Glide.State.MagFilterMode[tmu] = magfilter_mode;
 
     switch ( minfilter_mode )
     {
@@ -241,18 +248,18 @@ grTexFilterMode( GrChipID_t tmu,
         if ( ( Glide.State.MipMapMode != GR_MIPMAP_DISABLE ) && 
              ( GLExt._GL_SGIS_generate_mipmap ) )
         {
-            if ( Glide.State.LodBlend )
+            if ( Glide.State.LodBlend[tmu] )
             {
-                OpenGL.MinFilterMode = GL_NEAREST_MIPMAP_LINEAR;
+                OpenGL.MinFilterMode[tmu] = GL_NEAREST_MIPMAP_LINEAR;
             }
             else
             {
-                OpenGL.MinFilterMode = GL_NEAREST_MIPMAP_NEAREST;
+                OpenGL.MinFilterMode[tmu] = GL_NEAREST_MIPMAP_NEAREST;
             }
         }
         else
         {
-            OpenGL.MinFilterMode = GL_NEAREST;
+            OpenGL.MinFilterMode[tmu] = GL_NEAREST;
         }
         break;
 
@@ -261,23 +268,23 @@ grTexFilterMode( GrChipID_t tmu,
         {
             if ( Glide.State.LodBlend )
             {
-                OpenGL.MinFilterMode = GL_LINEAR_MIPMAP_LINEAR;
+                OpenGL.MinFilterMode[tmu] = GL_LINEAR_MIPMAP_LINEAR;
             }
             else
             {
-                OpenGL.MinFilterMode = GL_LINEAR_MIPMAP_NEAREST;
+                OpenGL.MinFilterMode[tmu] = GL_LINEAR_MIPMAP_NEAREST;
             }
         }
         else
         {
-            OpenGL.MinFilterMode = GL_LINEAR;
+            OpenGL.MinFilterMode[tmu] = GL_LINEAR;
         }
         break;
     }
     switch ( magfilter_mode )
     {
-    case GR_TEXTUREFILTER_POINT_SAMPLED:    OpenGL.MagFilterMode = GL_NEAREST;      break;
-    case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode = GL_LINEAR;       break;
+    case GR_TEXTUREFILTER_POINT_SAMPLED:    OpenGL.MagFilterMode[tmu] = GL_NEAREST;      break;
+    case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
 
     LOGD(OPENGL_DEBUG, "grTexFilterMode" );
@@ -296,17 +303,17 @@ grTexMipMapMode( GrChipID_t     tmu,
         tmu, mode, lodBlend );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
-    Glide.State.MipMapMode = mode;
-    Glide.State.LodBlend = lodBlend;
+    Glide.State.MipMapMode[tmu] = mode;
+    Glide.State.LodBlend[tmu] = lodBlend;
 
-    grTexFilterMode( GR_TMU0,
-                Glide.State.MinFilterMode,
-                Glide.State.MagFilterMode );
+    grTexFilterMode( tmu,
+                Glide.State.MinFilterMode[tmu],
+                Glide.State.MagFilterMode[tmu] );
 
     LOGD(OPENGL_DEBUG, "grTexMipMapMode" );
 }
@@ -329,7 +336,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
     texInfo.largeLod    = lodmax;
     texInfo.smallLod    = lodmin;
 
-    return Textures->TextureMemRequired( 0, &texInfo );
+    return PGTexture::TextureMemRequired( 0, &texInfo );
 }
 
 //*************************************************
@@ -347,14 +354,14 @@ grTexDownloadTablePartial( GrChipID_t   tmu,
         tmu, type, start, end );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
     RenderDrawTriangles( );
 
-    Textures->DownloadTable( type, (FxU32*)data, start, end + 1 - start );
+    Textures[tmu]->DownloadTable( type, (FxU32*)data, start, end + 1 - start );
 }
 
 //*************************************************
@@ -369,14 +376,14 @@ grTexDownloadTable( GrChipID_t   tmu,
     LOGD(PARTDONE, "grTexDownloadTable( %d, %d, --- )\n", tmu, type );
 
 
-    if ( tmu != GR_TMU0 )
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
     RenderDrawTriangles( );
 
-    Textures->DownloadTable( type, (FxU32*)data, 0, 256 );
+    Textures[tmu]->DownloadTable( type, (FxU32*)data, 0, 256 );
 }
 
 //*************************************************
@@ -409,31 +416,23 @@ grTexCombine( GrChipID_t tmu,
         tmu, rgb_function, rgb_factor, alpha_function, alpha_factor, 
         rgb_invert, alpha_invert );
 
-
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return;
+    }
 
     RenderDrawTriangles( );
 
-    Glide.State.TextureCombineCFunction = rgb_function;
-    Glide.State.TextureCombineCFactor   = rgb_factor;
-    Glide.State.TextureCombineAFunction = alpha_function;
-    Glide.State.TextureCombineAFactor   = alpha_factor;
-    Glide.State.TextureCombineRGBInvert = rgb_invert;
-    Glide.State.TextureCombineAInvert   = alpha_invert;
+    Glide.State.TextureCombineCFunction[tmu] = rgb_function;
+    Glide.State.TextureCombineCFactor[tmu]   = rgb_factor;
+    Glide.State.TextureCombineAFunction[tmu] = alpha_function;
+    Glide.State.TextureCombineAFactor[tmu]   = alpha_factor;
+    Glide.State.TextureCombineRGBInvert[tmu] = rgb_invert;
+    Glide.State.TextureCombineAInvert[tmu]   = alpha_invert;
 
-    if ( ( rgb_function != GR_COMBINE_FUNCTION_ZERO ) ||
-         ( alpha_function != GR_COMBINE_FUNCTION_ZERO ) )
-    {
-        OpenGL.Texture = true;
-    }
-    else
-    {
-        OpenGL.Texture = false;
-    }
+    Glide.ValidTMUBits[tmu] =  TexSourced[tmu] &&
+        ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
+    EnableGLTexture(tmu, Glide.ValidTMUBits[tmu]);
 }
 
 //*************************************************
@@ -444,13 +443,12 @@ grTexNCCTable( GrChipID_t tmu, GrNCCTable_t NCCTable )
     LOGD(DONE, "grTexNCCTable( %d, %u )\n", tmu, NCCTable );
 
 
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return;
+    }
 
-	Textures->NCCTable( NCCTable );
+	Textures[tmu]->NCCTable( NCCTable );
 }
 
 //*************************************************
@@ -474,11 +472,10 @@ grTexMultibase( GrChipID_t tmu,
 
     LOGD(NOTDONE, "grTexMultibase( %d, %d )\n", tmu, enable );
 
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return;
+    }
 }
 
 //*************************************************
@@ -502,12 +499,10 @@ grTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 
     LOGD(PARTDONE|COMBINE, "grTexCombineFunction( %d, %d )\n", tmu, func );
 
-
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return;
+    }
 
 	switch ( func )
     {
@@ -563,12 +558,10 @@ guTexMemQueryAvail( GrChipID_t tmu )
 
     LOGD(PARTDONE, "guTexMemQueryAvail( %d ) = %u\n", tmu, UTextures.MemQueryAvail( tmu ) );
 
-
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return 0;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return 0;
+    }
 
     return UTextures.MemQueryAvail( tmu );
 }
@@ -580,12 +573,10 @@ guTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 
     LOGD(PARTDONE|COMBINE, "guTexCombineFunction( %d, %d )\n", tmu, func );
 
-
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return;
+    }
 
     switch ( func )
     {
@@ -639,12 +630,10 @@ guTexGetCurrentMipMap( GrChipID_t tmu )
 
     LOGD(DONE, "guTexGetCurrentMipMap( %d ) = %d\n", tmu, UTextures.GetCurrentMipMap( tmu ) );
 
-
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return GR_NULL_MIPMAP_HANDLE;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return GR_NULL_MIPMAP_HANDLE;
+    }
 
     return UTextures.GetCurrentMipMap( tmu );
 }
@@ -693,7 +682,7 @@ guTexMemReset( void )
 
 
     UTextures.MemReset( );
-    Textures->Clear( );
+    TDB->Clear( );
 }
 
 //*************************************************
@@ -739,12 +728,10 @@ guTexAllocateMemory( GrChipID_t tmu,
         tmu, odd_even_mask, width, height, fmt, mm_mode, smallest_lod, largest_lod, aspect,
         s_clamp_mode, t_clamp_mode, minfilter_mode, magfilter_mode, lod_bias, trilinear );
 
-
-	// Ignoring TMU as we are only emulating Glide and assuming a well behaviored program
-//    if ( tmu != GR_TMU0 )
-//    {
-//        return GR_NULL_MIPMAP_HANDLE;
-//    }
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return GR_NULL_MIPMAP_HANDLE;
+    }
 
     return UTextures.AllocateMemory( tmu, odd_even_mask, width, height, fmt, mm_mode,
         smallest_lod, largest_lod, aspect, s_clamp_mode, t_clamp_mode,

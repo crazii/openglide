@@ -3,6 +3,7 @@
 #include "GLRender.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
+#include "platform/Error.h"
 
 static bool InterpretScreenResolution(GrScreenResolution_t eResolution, FxU32 &width, FxU32 &height)
 {
@@ -113,11 +114,15 @@ grGlideInit( void )
 
     Glide.TextureMemory = CFG_GetInt("MemTexSize") * 1024 * 1024;
 
-    Textures = new PGTexture( Glide.TextureMemory );
-    if ( Textures == NULL )
+    TDB = new TexDB(Glide.TextureMemory);
+    if ( TDB == NULL || TDB->GetMem() == NULL)
     {
-        LOGE(INIT, "Cannot allocate enough memory for Texture Buffer in User setting, using default" );
+        LOGE(INIT, "%s\n", "Cannot allocate enough memory for Texture Buffer." );
+        ReportError("Cannot allocate enough memory for Texture Buffer.");
+        exit(1);
     }
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+        Textures[i] = new PGTexture( i, TDB );
 
     Glide.TexMemoryMaxPosition   = (FxU32)Glide.TextureMemory;
     for(int a = 0; a < sizeof(Glide.FogTableData)-64; ++a)
@@ -155,7 +160,13 @@ grGlideShutdown( void )
     grSstWinClose( );
 
     RenderFree( );
-    delete Textures;
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+    {
+        delete Textures[i];
+        Textures[i] = NULL;
+    }
+    delete TDB;
+    TDB = NULL;
 }
 
 //*************************************************
@@ -187,15 +198,19 @@ grGlideSetState( const GrState *state )
     grFogColorValue( StateTemp.FogColorValue );
     grFogMode( StateTemp.FogMode );
     grCullMode( StateTemp.CullMode );
-    grTexClampMode( GR_TMU0, StateTemp.SClampMode, StateTemp.TClampMode );
-    grTexFilterMode( GR_TMU0, StateTemp.MinFilterMode, StateTemp.MagFilterMode );
-    grTexMipMapMode( GR_TMU0, StateTemp.MipMapMode, StateTemp.LodBlend );
     grColorCombine( StateTemp.ColorCombineFunction, StateTemp.ColorCombineFactor, 
                     StateTemp.ColorCombineLocal, StateTemp.ColorCombineOther, StateTemp.ColorCombineInvert );
     grAlphaCombine( StateTemp.AlphaFunction, StateTemp.AlphaFactor, StateTemp.AlphaLocal, StateTemp.AlphaOther, StateTemp.AlphaInvert );
-    grTexCombine( GR_TMU0, StateTemp.TextureCombineCFunction, StateTemp.TextureCombineCFactor,
-                  StateTemp.TextureCombineAFunction, StateTemp.TextureCombineAFactor,
-                  StateTemp.TextureCombineRGBInvert, StateTemp.TextureCombineAInvert );
+
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+    {
+        grTexClampMode( GR_TMU0+i, StateTemp.SClampMode[i], StateTemp.TClampMode[i] );
+        grTexFilterMode( GR_TMU0+i, StateTemp.MinFilterMode[i], StateTemp.MagFilterMode[i] );
+        grTexMipMapMode( GR_TMU0+i, StateTemp.MipMapMode[i], StateTemp.LodBlend[i] );
+        grTexCombine( GR_TMU0+i, StateTemp.TextureCombineCFunction[i], StateTemp.TextureCombineCFactor[i],
+                    StateTemp.TextureCombineAFunction[i], StateTemp.TextureCombineAFactor[i],
+                    StateTemp.TextureCombineRGBInvert[i], StateTemp.TextureCombineAInvert[i] );
+    }
     grAlphaBlendFunction( StateTemp.AlphaBlendRgbSf, StateTemp.AlphaBlendRgbDf, StateTemp.AlphaBlendAlphaSf, StateTemp.AlphaBlendAlphaDf );
     grClipWindow( StateTemp.ClipMinX, StateTemp.ClipMinY, StateTemp.ClipMaxX, StateTemp.ClipMaxY );
 //  grSstOrigin( StateTemp.OriginInformation );
@@ -254,7 +269,6 @@ grSstWinOpen(   FxU hwnd,
     {
         grSstWinClose( );
     }
-
 
     LOGD(DONE|INIT, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
@@ -409,7 +423,8 @@ grSstWinOpen(   FxU hwnd,
                     GR_COMBINE_LOCAL_NONE,
                     GR_COMBINE_OTHER_CONSTANT,
                     FXFALSE );
-    grTexCombine( GR_TMU0,GR_COMBINE_FUNCTION_LOCAL, GR_COMBINE_FACTOR_NONE,
+    for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+        grTexCombine( GR_TMU0+j,GR_COMBINE_FUNCTION_LOCAL, GR_COMBINE_FACTOR_NONE,
                 GR_COMBINE_FUNCTION_LOCAL, GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE );
     grAlphaControlsITRGBLighting( FXFALSE );
     grAlphaBlendFunction( GR_BLEND_ONE, GR_BLEND_ZERO, GR_BLEND_ONE, GR_BLEND_ZERO );
@@ -489,24 +504,28 @@ grSstWinClose( void )
     LOGD(INIT, "MaxA = %f\nMinA = %f\n", OGLRender.MaxA, OGLRender.MinA );
     LOGD(INIT, LOG_SEPARATE );
     LOGD(INIT, "Texture Information:\n" );
-    LOGD(INIT, "  565 = %d\n", Textures->Num_565_Tex );
-    LOGD(INIT," 1555 = %d\n", Textures->Num_1555_Tex );
-    LOGD(INIT, " 4444 = %d\n", Textures->Num_4444_Tex );
-    LOGD(INIT, "  332 = %d\n", Textures->Num_332_Tex );
-    LOGD(INIT, " 8332 = %d\n", Textures->Num_8332_Tex );
-    LOGD(INIT, "Alpha = %d\n", Textures->Num_Alpha_Tex );
-    LOGD(INIT, " AI88 = %d\n", Textures->Num_AlphaIntensity88_Tex );
-    LOGD(INIT, " AI44 = %d\n", Textures->Num_AlphaIntensity44_Tex );
-    LOGD(INIT, " AP88 = %d\n", Textures->Num_AlphaPalette_Tex );
-    LOGD(INIT, "   P8 = %d\n", Textures->Num_Palette_Tex );
-    LOGD(INIT, "Inten = %d\n", Textures->Num_Intensity_Tex );
-    LOGD(INIT, "  YIQ = %d\n", Textures->Num_YIQ_Tex );
-    LOGD(INIT, " AYIQ = %d\n", Textures->Num_AYIQ_Tex );
-    LOGD(INIT, "Other = %d\n", Textures->Num_Other_Tex );
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+    {
+        LOGD(INIT, "TMU[%d]   565 = %d\n", i, Textures[i]->Num_565_Tex );
+        LOGD(INIT, "TMU[%d]  1555 = %d\n", i, Textures[i]->Num_1555_Tex );
+        LOGD(INIT, "TMU[%d]  4444 = %d\n", i, Textures[i]->Num_4444_Tex );
+        LOGD(INIT, "TMU[%d]   332 = %d\n", i, Textures[i]->Num_332_Tex );
+        LOGD(INIT, "TMU[%d]  8332 = %d\n", i, Textures[i]->Num_8332_Tex );
+        LOGD(INIT, "TMU[%d] Alpha = %d\n", i, Textures[i]->Num_Alpha_Tex );
+        LOGD(INIT, "TMU[%d]  AI88 = %d\n", i, Textures[i]->Num_AlphaIntensity88_Tex );
+        LOGD(INIT, "TMU[%d]  AI44 = %d\n", i, Textures[i]->Num_AlphaIntensity44_Tex );
+        LOGD(INIT, "TMU[%d]  AP88 = %d\n", i, Textures[i]->Num_AlphaPalette_Tex );
+        LOGD(INIT, "TMU[%d]    P8 = %d\n", i, Textures[i]->Num_Palette_Tex );
+        LOGD(INIT, "TMU[%d] Inten = %d\n", i, Textures[i]->Num_Intensity_Tex );
+        LOGD(INIT, "TMU[%d]   YIQ = %d\n", i, Textures[i]->Num_YIQ_Tex );
+        LOGD(INIT, "TMU[%d]  AYIQ = %d\n", i, Textures[i]->Num_AYIQ_Tex );
+        LOGD(INIT, "TMU[%d] Other = %d\n", i, Textures[i]->Num_Other_Tex );
+
+    }
     LOGD(INIT, LOG_SEPARATE );
     LOGD(INIT, LOG_SEPARATE );
 
-    Textures->Clear( );
+    TDB->Clear( );
 
     glDeleteTextures(1, &Glide.LFBTexture);
     delete[] Glide.SrcBuffer.Address;
