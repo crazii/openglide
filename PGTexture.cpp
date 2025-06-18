@@ -81,6 +81,9 @@ PGTexture::PGTexture( int tmu, TexDB* db )
     m_valid = false;
     m_chromakey_mode = GR_CHROMAKEY_DISABLE;
     m_ncc_select = GR_NCCTABLE_NCC0;
+    FxU32 size = db->GetMemSize()/OpenGL.MultiTextureTMUs;
+    m_tmu_startaddr = size*tmu;
+    m_tmu_endaddr = size*(tmu+1);
 
     Num_565_Tex = 0;
     Num_1555_Tex = 0;
@@ -420,7 +423,8 @@ bool PGTexture::MakeReady( void )
             }
             else
             {
-                if ( CFG_GetInt("Wrap565to5551") )
+                static bool wrap565 = CFG_GetInt("Wrap565to5551");
+                if (wrap565)
                 {
                     Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
                     OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );

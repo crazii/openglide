@@ -27,9 +27,12 @@ PGUTexture::PGUTexture( void )
         mm_info[ i ].valid = false;
     }
 
-    m_free_mem = 0;
+    for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+    {
+        m_free_mem[j] = 0;
+        m_current_id[j] = GR_NULL_MIPMAP_HANDLE;
+    }
     m_free_id = 0;
-    m_current_id = GR_NULL_MIPMAP_HANDLE;
 }
 
 PGUTexture::~PGUTexture( void )
@@ -60,7 +63,7 @@ GrMipMapId_t PGUTexture::AllocateMemory( GrChipID_t tmu, FxU8 odd_even_mask,
     LOGD(UTEX, "Allocate id = %d size = %d\n", m_free_id, size );
 
     if ( ( m_free_id >= MAX_MM ) || 
-         ( ( m_free_mem + size ) >= TDB->GetMemSize( ) ) )
+         ( ( m_free_mem[tmu] + size ) >= Textures[tmu]->GetTMUCap() ) )
     {
         LOGD(UTEX,"Allocation failed\n");
         return GR_NULL_MIPMAP_HANDLE;
@@ -79,12 +82,13 @@ GrMipMapId_t PGUTexture::AllocateMemory( GrChipID_t tmu, FxU8 odd_even_mask,
     mm_info[ m_free_id ].minfilter_mode = minfilter_mode;
     mm_info[ m_free_id ].magfilter_mode = magfilter_mode;
     //mm_info[ m_free_id ].lod_bias       = lod_bias;
+    mm_info[ m_free_id ].tmu = tmu;
     mm_info[ m_free_id ].trilinear      = trilinear;
     mm_info[ m_free_id ].valid          = FXTRUE;
 
-    mm_start[ m_free_id ] = m_free_mem;
+    mm_start[ m_free_id ] = m_free_mem[tmu];
 
-    m_free_mem += size;
+    m_free_mem[tmu] += size;
 
     return m_free_id++;
 }
@@ -114,7 +118,8 @@ void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNcc
             LOGD(UTEX,  "size = %d\n", size );
         }
 
-        grTexDownloadMipMap( 0, mm_start[ mmid ], mm_info[ mmid ].odd_even_mask, &info );
+        GrChipID_t tmu = mm_info[mmid].tmu;
+        grTexDownloadMipMap( tmu, mm_start[ mmid ] + + Textures[tmu]->GetTMUStartAddr(), mm_info[ mmid ].odd_even_mask, &info );
     }
     else
     {
@@ -136,9 +141,12 @@ void PGUTexture::MemReset( void )
         mm_info[ i ].valid = false;
     }
 
-    m_free_mem = 0;
+    for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+    {
+        m_free_mem[j] = 0;
+        m_current_id[j] = GR_NULL_MIPMAP_HANDLE;
+    }
     m_free_id = 0;
-    m_current_id = GR_NULL_MIPMAP_HANDLE;
 }
 
 void PGUTexture::Source( GrMipMapId_t id )
@@ -147,18 +155,19 @@ void PGUTexture::Source( GrMipMapId_t id )
     {
         GrTexInfo info;
 
+        GrChipID_t tmu = mm_info[ id ].tmu;
         info.aspectRatio = mm_info[ id ].aspect_ratio;
         info.format      = mm_info[ id ].format;
         info.largeLod    = mm_info[ id ].lod_max;
         info.smallLod    = mm_info[ id ].lod_min;
 
-        grTexSource( 0, mm_start[ id ], mm_info[ id ].odd_even_mask, &info );
-        grTexFilterMode( 0, mm_info[ id ].minfilter_mode, mm_info[ id ].magfilter_mode );
-        grTexMipMapMode( 0, mm_info[ id ].mipmap_mode, mm_info[ id ].trilinear );
-        grTexClampMode( 0, mm_info[ id ].s_clamp_mode, mm_info[ id ].t_clamp_mode );
+        grTexSource( tmu, mm_start[ id ] + Textures[tmu]->GetTMUStartAddr(), mm_info[ id ].odd_even_mask, &info );
+        grTexFilterMode( tmu, mm_info[ id ].minfilter_mode, mm_info[ id ].magfilter_mode );
+        grTexMipMapMode( tmu, mm_info[ id ].mipmap_mode, mm_info[ id ].trilinear );
+        grTexClampMode( tmu, mm_info[ id ].s_clamp_mode, mm_info[ id ].t_clamp_mode );
         //grTexLodBiasValue( 0, mm_info[ id ].lod_bias );
 
-        m_current_id = id;
+        m_current_id[tmu] = id;
     }
     else
     {
@@ -186,10 +195,10 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
 
 GrMipMapId_t PGUTexture::GetCurrentMipMap( GrChipID_t tmu )
 {
-    return m_current_id;
+    return m_current_id[tmu];
 }
 
 FxU32 PGUTexture::MemQueryAvail( GrChipID_t tmu )
 {
-    return TDB->GetMemSize( ) - m_free_mem;
+    return Textures[tmu]->GetTMUCap() - m_free_mem[tmu];
 }

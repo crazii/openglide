@@ -27,7 +27,7 @@ grLfbLock( GrLock_t dwType,
            FxBool bPixelPipeline, 
            GrLfbInfo_t *lfbInfo )
 {
-    LOGD(CRITICAL, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
+    LOGD(CRITICAL|LFB, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
 
     RenderDrawTriangles( );
 
@@ -141,7 +141,7 @@ grLfbLock( GrLock_t dwType,
 FX_ENTRY FxBool FX_CALL
 grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 { 
-    LOGD(CRITICAL, "grLfbUnlock( %d, %d )\n", dwType, dwBuffer );
+    LOGD(CRITICAL|LFB, "grLfbUnlock( %d, %d )\n", dwType, dwBuffer );
 
     if ( dwType & 1 )
     {
@@ -313,7 +313,7 @@ grLfbReadRegion( GrBuffer_t src_buffer,
                  FxU32 src_width, FxU32 src_height,
                  FxU32 dst_stride, void *dst_data )
 {
-    LOGD(NOTDONE|DEFAULT, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
+    LOGD(NOTDONE|LFB, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
         src_buffer, src_x, src_y, src_width, src_height, dst_stride );
 
     // Copied from the linux sst1 driver src
@@ -400,7 +400,7 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
                   FxU32 src_width, FxU32 src_height,
                   FxI32 src_stride, void *src_data )
 {
-    LOGD(NOTDONE, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, --- )\n",
+    LOGD(NOTDONE|LFB, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, --- )\n",
         dst_buffer, dst_x, dst_y, src_format, src_width, src_height, src_stride );
 
     // Copied from the linux sst1 driver src
@@ -544,25 +544,25 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
 FX_ENTRY void FX_CALL 
 grLfbConstantAlpha( GrAlpha_t alpha )
 {
-    LOGD(CRITICAL, "grLfbConstantAlpha( %lu )\n", alpha );
+    LOGD(CRITICAL|LFB, "grLfbConstantAlpha( %lu )\n", alpha );
 }
 
 FX_ENTRY void FX_CALL 
 grLfbConstantDepth( FxU16 depth )
 {
-    LOGD(CRITICAL, "grLfbConstantDepth( %u )\n", depth );
+    LOGD(CRITICAL|LFB, "grLfbConstantDepth( %u )\n", depth );
 }
 
 FX_ENTRY void FX_CALL 
 grLfbWriteColorSwizzle( FxBool swizzleBytes, FxBool swapWords )
 {
-    LOGD(CRITICAL,"grLfbWriteColorSwizzle( %d, %d )\n",
+    LOGD(CRITICAL|LFB,"grLfbWriteColorSwizzle( %d, %d )\n",
         swizzleBytes, swapWords );
 }
 
 FX_ENTRY void FX_CALL
 grLfbWriteColorFormat( GrColorFormat_t colorFormat )
 {
-    LOGD(CRITICAL, "grLfbWriteColorFormat( %u )\n", colorFormat );
+    LOGD(CRITICAL|LFB, "grLfbWriteColorFormat( %u )\n", colorFormat );
 }
 

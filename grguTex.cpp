@@ -26,11 +26,13 @@ static bool TexSourced[OPENGLIDE_NUM_TMU];
 FX_ENTRY FxU32 FX_CALL
 grTexMinAddress( GrChipID_t tmu )
 {
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return 0;
+    }
 
-    LOGD(DONE, "grTexMinAddress( %d ) = 0\n", tmu );
-
-
-    return (FxU32) 0;
+    LOGD(DONE|TEXTURE, "grTexMinAddress( %d ) = %d\n", tmu, Textures[tmu]->GetTMUStartAddr());
+    return Textures[tmu]->GetTMUStartAddr();
 }
 
 //*************************************************
@@ -39,11 +41,12 @@ grTexMinAddress( GrChipID_t tmu )
 FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu )
 {
-
-    LOGD(DONE, "grTexMaxAddress( %d ) = %lu\n", tmu, Glide.TexMemoryMaxPosition );
-
-
-    return (FxU32)( Glide.TexMemoryMaxPosition );
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+    {
+        return 0;
+    }
+    LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
+    return Textures[tmu]->GetTMUEndAddr();
 }
 
 //*************************************************

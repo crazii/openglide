@@ -51,9 +51,9 @@ private:
 
     GrMipMapInfo    mm_info[ MAX_MM ];
     FxU32           mm_start[ MAX_MM ];
-    FxU32           m_free_mem;
+    FxU32           m_free_mem[OPENGLIDE_NUM_TMU];
     GrMipMapId_t    m_free_id;
-    GrMipMapId_t    m_current_id;
+    GrMipMapId_t    m_current_id[OPENGLIDE_NUM_TMU];
 };
 
 extern PGUTexture UTextures;

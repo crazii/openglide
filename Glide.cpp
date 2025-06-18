@@ -79,7 +79,7 @@ void InitLib( void )
 
     //NOTE: the cfg use std::set to sort the config entry alphabetically,
     //we need either: save a copy of names in cfg in adding order, or add a prefix to group them together.
-    CFG_AddInt("mode.FullScreen", "0: windowed, 1: app controlled full screen, 2: force desktop.", 0);
+    CFG_AddInt("mode.FullScreen", "0: windowed, 1: app controlled, 2: force desktop.", 0);
     CFG_AddInt("mode.Resolution", "0: original, 1: desktop.", 1);
 	CFG_AddInt("mode.Scale",  "scale method when Resolution=1.\n"
         "0: don't keep aspect, just use desktop resolution, will be stretched for wide screen.\n"

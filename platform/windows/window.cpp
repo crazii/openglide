@@ -39,9 +39,9 @@ static struct
 
 static BOOL ramp_stored  = false;
 static BOOL mode_changed = false;
-static BOOL full_screen = false;
-static FxU32 workarea_w;
-static FxU32 workarea_h;
+static int full_screen = 0;
+static int workarea_w;
+static int workarea_h;
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
@@ -69,11 +69,13 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     {
         if(full_screen == 2) //desktop
         {
+            FxU32 desktopw = 640, desktopwh = 480;
             ResetScreenMode();
+            GetDesktopResolution(desktopw, desktopwh, full_screen);
             SetWindowLong(hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, desktopw, desktopwh, SWP_DRAWFRAME|SWP_FRAMECHANGED);
         }
         else
         {
@@ -360,18 +362,31 @@ FxBool MakeCurrent()
     }
 
     //client may resize window after grSstWinOpen, check it
-    if(!full_screen && !IsIconic(hWND))
+    if((!full_screen || full_screen == 2) && !IsIconic(hWND))
     {
         static unsigned int tick = 0;
         static unsigned int lasttick = 0;
         tick = GetTickCount();
         if(tick - lasttick >= 1000) //no need to check every time, don't care about overflow
         {
+            //LOGD(INIT, "full_screen=%d\n", full_screen);
             RECT rect;
             GetClientRect(hWND, &rect);
             RECT wrect;
             GetWindowRect(hWND, &wrect);
-            if(wrect.left < 0 || wrect.top < 0 || rect.right-rect.left != OpenGL.WindowWidth || rect.bottom-rect.top != OpenGL.WindowHeight)
+            if(full_screen == 2)
+            {
+                if(wrect.left != 0 || wrect.top != 0 || wrect.right != (int)OpenGL.DesktopWidth || wrect.bottom != (int)OpenGL.DesktopHeight)
+                {
+                    // SetWindowLong(hWND, 
+                    //         GWL_STYLE, 
+                    //         WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
+                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_SHOWWINDOW|SWP_FRAMECHANGED);
+                    LOGD(INIT, "Set desktop %d %d %d %d\n", 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight);
+                }
+            }
+            else if(wrect.left < 0 || wrect.top < 0 || wrect.left > workarea_w/2 || wrect.top > workarea_h/2
+                || rect.right-rect.left != OpenGL.WindowWidth || rect.bottom-rect.top != OpenGL.WindowHeight)
             {
                 SetWindowLong(hWND, GWL_STYLE, 
                     (GetWindowLong(hWND, GWL_STYLE)|WS_BORDER|WS_CAPTION) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU)));
@@ -388,11 +403,11 @@ FxBool MakeCurrent()
                 int h = rect.bottom - rect.top;
                 int x = (workarea_w - w)/2;
                 int y = (workarea_h - h)/2;
-                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_SHOWWINDOW);
+                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_FRAMECHANGED|SWP_SHOWWINDOW);
                 LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
             }
+            lasttick = tick;
         }
-        lasttick = tick;
     }
 
     if(hCurrentRC == hTLRC)

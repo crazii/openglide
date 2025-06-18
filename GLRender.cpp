@@ -80,7 +80,7 @@ void RenderInitialize( void )
         exit(1);
     }
 
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) //OpenGL.MultiTextureTMUs not inited yet.
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) //OpenGL.MultiTextureTMUs not inited yet. now it waste a little bit of memory.
     {
         OGLRender.TTexture[i]  = new TTextureStruct[ MAXTRIANGLES + 1 ];
         if(OGLRender.TTexture[i] == NULL)

@@ -28,7 +28,8 @@ static const char* channel_names[] =
     "prof",
     "utex",
     "cmb",
-    "misc"
+    "misc",
+	"lfb",
 };
 
 int Log::channel_mask;

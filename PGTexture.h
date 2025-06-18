@@ -43,6 +43,10 @@ public:
     void DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
 
+    inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
+    inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
+    inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
+
     PGTexture( int tmu, TexDB* db );
     virtual ~PGTexture();
 
@@ -84,6 +88,8 @@ private:
     FxU32           m_palette[ 256 ];
     GrNCCTable_t    m_ncc_select;
     GuNccTable      m_ncc[2];
+    FxU32           m_tmu_startaddr;
+    FxU32           m_tmu_endaddr;
 };
 
 extern PGTexture *Textures[OPENGLIDE_NUM_TMU];

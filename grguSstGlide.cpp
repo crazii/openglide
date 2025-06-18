@@ -121,8 +121,6 @@ grGlideInit( void )
         ReportError("Cannot allocate enough memory for Texture Buffer.");
         exit(1);
     }
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
-        Textures[i] = new PGTexture( i, TDB );
 
     Glide.TexMemoryMaxPosition   = (FxU32)Glide.TextureMemory;
     for(int a = 0; a < sizeof(Glide.FogTableData)-64; ++a)
@@ -160,11 +158,6 @@ grGlideShutdown( void )
     grSstWinClose( );
 
     RenderFree( );
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
-    {
-        delete Textures[i];
-        Textures[i] = NULL;
-    }
     delete TDB;
     TDB = NULL;
 }
@@ -245,9 +238,7 @@ grGlideShamelessPlug( const FxBool on )
 FX_ENTRY FxBool FX_CALL
 grSstQueryBoards( GrHwConfiguration *hwConfig )
 {
-
     LOGD(DONE, "grSstQueryBoards( --- )\n" );
-
 
     ZeroMemory( hwConfig, sizeof(GrHwConfiguration) );
     hwConfig->num_sst = 1;
@@ -287,8 +278,18 @@ grSstWinOpen(   FxU hwnd,
 
     int cfg_fullscreen = CFG_GetInt("mode.FullScreen");
     int resolution = CFG_GetInt("mode.Resolution");
-    GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
 
+    // Initing OpenGL Window
+    if ( !InitWindow( hwnd ) )
+    {
+        return FXFALSE;
+    }
+    {
+		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
+			Textures[i] = new PGTexture( i, TDB );
+	}
+
+    GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
     OpenGL.WindowWidth = Glide.WindowWidth;
     OpenGL.WindowHeight = Glide.WindowHeight;
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
@@ -344,12 +345,6 @@ grSstWinOpen(   FxU hwnd,
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
-
-    // Initing OpenGL Window
-    if ( !InitWindow( hwnd ) )
-    {
-        return FXFALSE;
-    }
 
     OpenGL.ClipMinX = 0;
     OpenGL.ClipMinY = 0;
@@ -526,6 +521,13 @@ grSstWinClose( void )
     LOGD(INIT, LOG_SEPARATE );
 
     TDB->Clear( );
+	{
+		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+		{
+			delete Textures[i];
+			Textures[i] = NULL;
+		}
+	}
 
     glDeleteTextures(1, &Glide.LFBTexture);
     delete[] Glide.SrcBuffer.Address;
