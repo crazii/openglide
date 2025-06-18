@@ -46,7 +46,9 @@ grTexMaxAddress( GrChipID_t tmu )
         return 0;
     }
     LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
-    return Textures[tmu]->GetTMUEndAddr();
+    #define SAFE_PADDING 0x20 //RTCW write at the end exceeding some bytes, don't know why
+    return Textures[tmu]->GetTMUEndAddr() - SAFE_PADDING;
+    #undef SAFE_PADDING
 }
 
 //*************************************************

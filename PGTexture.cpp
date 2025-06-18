@@ -73,7 +73,7 @@ void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
     }
 }
 
-PGTexture::PGTexture( int tmu, TexDB* db )
+PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
 {
     m_tmu = tmu;
     m_db = db;
@@ -82,8 +82,8 @@ PGTexture::PGTexture( int tmu, TexDB* db )
     m_chromakey_mode = GR_CHROMAKEY_DISABLE;
     m_ncc_select = GR_NCCTABLE_NCC0;
     FxU32 size = db->GetMemSize()/OpenGL.MultiTextureTMUs;
-    m_tmu_startaddr = size*tmu;
-    m_tmu_endaddr = size*(tmu+1);
+    m_tmu_startaddr = tmu*size;
+    m_tmu_endaddr = (tmu+1)*size-1;
 
     Num_565_Tex = 0;
     Num_1555_Tex = 0;
@@ -108,6 +108,9 @@ PGTexture::~PGTexture( void )
 void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
     ENSURE_GLCONTEXT();
+
+    if(m_tmu != 0)
+        LOGW(TEXTURE, "DownloadMipMap: tmu %d used\n", m_tmu);
     
     FxU32 mip_size = MipMapMemRequired( info->smallLod, 
                                         info->aspectRatio, 
@@ -152,10 +155,14 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     }
     else
     {
+        //some clients assumed unified texture memroy space,
+        //they will sumup the spaces of each TMU, and use tmu0 to access the whole space
         if ( mip_offset <= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
         {
             memcpy( m_db->GetMem() + mip_offset - mip_size, info->data, mip_size );
         }
+        else
+            LOGE(TEXTURE, "DownloadMipMap: mem out of range: a=%x s=%x e=%x, tmu=%x,%x\n", startAddress, mip_size, mip_offset, m_tmu_startaddr, m_tmu_endaddr);
         
         // Any texture based on memory crossing this range
         // is now out of date
@@ -191,6 +198,9 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
 
 void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end )
 {
+    if(m_tmu != 0)
+        LOGW(TEXTURE, "DownloadMipMap: tmu %d used\n", m_tmu);
+
     // Glidos has different handling of grTexDownload, so keep it
     if ( info->format == GR_TEXFMT_BGRA_8888 )
     {
@@ -202,6 +212,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
                                         info->aspectRatio, 
                                         info->format );
     FxU32 mip_offset = startAddress + TextureMemRequired( evenOdd, info );
+
  
     if ( mip_offset <= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
     {
@@ -213,6 +224,9 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
 
         m_db->WipeRange( startAddress, mip_offset, 0 );
     }
+    else
+        LOGE(TEXTURE, "DownloadMipMapPartial: mem out of range: a=%x s=%x e=%x, sr=%x, er=%x fmt=%x aspect=%x, lod=%x tmu=%x,%x\n", 
+            startAddress, mip_size, mip_offset, start, end, info->format, info->aspectRatio, info->smallLod, m_tmu_startaddr, m_tmu_endaddr);
 }
 
 void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed texture bound to this TMU
@@ -227,7 +241,7 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
     m_db->VisitRecords(&v);
     #else
     //new sourced tex will be changed to this settings. see MakeReady()
-    //here we just change the sourced one, in case clients source & change fileterclamp
+    //here we just change the sourced one, in case clients source & change filterclamp
     GLuint oldbinding;
     if(m_valid)
     {

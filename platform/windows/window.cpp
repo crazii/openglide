@@ -69,13 +69,12 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     {
         if(full_screen == 2) //desktop
         {
-            FxU32 desktopw = 640, desktopwh = 480;
             ResetScreenMode();
-            GetDesktopResolution(desktopw, desktopwh, full_screen);
+            GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, full_screen);
             SetWindowLong(hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, desktopw, desktopwh, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_DRAWFRAME|SWP_FRAMECHANGED);
         }
         else
         {
@@ -187,8 +186,13 @@ void FinaliseOpenGLWindow( void)
         ReleaseDC( NULL, pDC );
     }
 
-    wglMakeCurrent( NULL, NULL );
+    //wglMakeCurrent( NULL, NULL );
     //wglDeleteContext( hRC ); //context is delete on thread detach
+
+    //some client calls grSstWinClose/grSstWinOpen again when losing focus (Alt+Tab)
+    //delete this context so that grSstWinClose acts properly 
+    DeleteContext();
+
     ReleaseDC( hWND, hDC );
 
     if( mode_changed )
@@ -344,6 +348,7 @@ void DeleteContext()
     }
     if( wglDeleteContext(hTLRC) )
     {
+        hTLRC = NULL;
         --context_count;
         LOGD(INIT, "delete context. total context left: %u\n", context_count);
     }
@@ -374,6 +379,7 @@ FxBool MakeCurrent()
             GetClientRect(hWND, &rect);
             RECT wrect;
             GetWindowRect(hWND, &wrect);
+            
             if(full_screen == 2)
             {
                 if(wrect.left != 0 || wrect.top != 0 || wrect.right != (int)OpenGL.DesktopWidth || wrect.bottom != (int)OpenGL.DesktopHeight)

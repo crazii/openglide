@@ -280,6 +280,9 @@ grSstWinOpen(   FxU hwnd,
     int resolution = CFG_GetInt("mode.Resolution");
 
     // Initing OpenGL Window
+    OpenGL.WindowWidth = Glide.WindowWidth;
+    OpenGL.WindowHeight = Glide.WindowHeight;
+    
     if ( !InitWindow( hwnd ) )
     {
         return FXFALSE;
@@ -290,8 +293,6 @@ grSstWinOpen(   FxU hwnd,
 	}
 
     GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
-    OpenGL.WindowWidth = Glide.WindowWidth;
-    OpenGL.WindowHeight = Glide.WindowHeight;
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
 	OpenGL.ClipOffsetX = OpenGL.ClipOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
@@ -473,7 +474,7 @@ grSstWinClose( void )
     RenderDrawTriangles( );
 
 
-    LOGD(DONE, "grSstWinClose()\n" );
+    LOGD(INIT, "grSstWinClose()\n" );
 
     if ( ! OpenGL.WinOpen )
     {

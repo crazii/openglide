@@ -49,7 +49,7 @@ public:
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
     inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
 
-    PGTexture( int tmu, TexDB* db );
+    PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();
 
     //Debug
@@ -72,7 +72,7 @@ private:
     void ApplyKeyToPalette( void );
     void GetTexValues( TexValues *tval );
 
-    FxU32           m_tmu;
+    GrChipID_t      m_tmu;
     bool            m_palette_dirty;
     FxU32           m_palette_hash;
     TexDB *         m_db; //not owner
