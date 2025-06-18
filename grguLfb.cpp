@@ -191,19 +191,43 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             ENSURE_GLCONTEXT();
             GLuint old;
             glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
+            GLboolean texenable = 0;
+            glGetBooleanv(GL_TEXTURE_2D, &texenable);
+
+            glEnable( GL_TEXTURE_2D );
+            glBindTexture( GL_TEXTURE_2D, Glide.LFBTexture );
 
             // Draw a textured quad
             if(Glide.DstBuffer.PixelPipeline)
             {
-                //TODO: call grDraw polygon or triangles with Glide.LFBTexture
+                //call grDraw polygon or triangles with Glide.LFBTexture
+                int oldTMUs = OpenGL.ActiveTMUs; //only alter the texture bindings, nothing else changed in the pixel pipline.
+                OpenGL.ActiveTMUs = 1;
+                int w = Glide.WindowWidth;
+                int h = Glide.WindowHeight;
+                float mins = (float)minx/Glide.LFBTextureSize, maxs = maxx/Glide.LFBTextureSize;
+                float mint = 0, maxt = (float)ysize/Glide.LFBTextureSize;
+
+                GrVertex vtx[4] = 
+                {
+                    #ifndef GLIDE3_VERTEX_LAYOUT
+                    {0,0,1,/*xyz*/ 1,1,1, /*rgb*/ 65535.0f, /*ooz*/ 1, /*alpha*/ 1, /*oow*/ {mins,mint,1}, /*GrTmuVertex tmuvtx*/},
+                    {w,0,1,/*xyz*/ 1,1,1, /*rgb*/ 65535.0f, /*ooz*/ 1, /*alpha*/ 1, /*oow*/ {maxs,mint,1}, /*GrTmuVertex tmuvtx*/},
+                    {w,h,1,/*xyz*/ 1,1,1, /*rgb*/ 65535.0f, /*ooz*/ 1, /*alpha*/ 1, /*oow*/ {maxs,maxt,1}, /*GrTmuVertex tmuvtx*/},
+                    {0,h,1,/*xyz*/ 1,1,1, /*rgb*/ 65535.0f, /*ooz*/ 1, /*alpha*/ 1, /*oow*/ {mins,maxt,1}, /*GrTmuVertex tmuvtx*/},
+                    #else
+                    #error not implemented.
+                    #endif
+                };
+                int indices[] = {0, 1, 2, 3,};
+                grDrawPlanarPolygon(4, indices, vtx); //draw applying the pixel pipeline
+                OpenGL.ActiveTMUs = oldTMUs;
             }
             else
             {
                 glPushAttrib( GL_COLOR_BUFFER_BIT|GL_TEXTURE_BIT|GL_DEPTH_BUFFER_BIT );
 
-
                 glDisable( GL_BLEND );
-                glEnable( GL_TEXTURE_2D );
 
                 if ( Glide.DstBuffer.PixelPipeline )
                     glEnable( GL_SCISSOR_TEST );
@@ -218,7 +242,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 glGetIntegerv(GL_DEPTH_TEST, &dt);
                 glDisable( GL_DEPTH_TEST );
 
-                glBindTexture( GL_TEXTURE_2D, Glide.LFBTexture );
+
                 glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
                     GL_UNSIGNED_BYTE, OpenGL.tmpBuf + ( miny * Glide.WindowWidth ) );
 
@@ -261,6 +285,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 glDepthMask( OpenGL.DepthBufferWritting );
             }
             glBindTexture( GL_TEXTURE_2D, old );
+            if(texenable) glEnable(GL_TEXTURE_2D);
+            else glDisable(GL_TEXTURE_2D);
         }
         Glide.DstBuffer.Lock = false;
         return FXTRUE;
