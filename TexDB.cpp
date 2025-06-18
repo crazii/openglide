@@ -51,7 +51,7 @@ TexDB::~TexDB( void )
 }
 
 GrTexInfo * TexDB::Find( FxU32 startAddress, GrTexInfo *info, FxU32 hash, 
-                  GLuint *pTexNum, GLuint *pTex2Num, bool *pal_change )
+                  GLuint *pTexNum, TexMode** ppMode, GLuint *pTex2Num, bool *pal_change )
 {
     Record  * r;
     FxU32   sect = startAddress >> 15; // ( 32 * 1024 );
@@ -61,6 +61,7 @@ GrTexInfo * TexDB::Find( FxU32 startAddress, GrTexInfo *info, FxU32 hash,
         if ( r->Match( startAddress, info, ( pal_change == NULL ) ? hash : 0 ) )
         {
             *pTexNum = r->texNum;
+            *ppMode = &r->mode;
 
             if ( pTex2Num )
             {
@@ -137,7 +138,7 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, FxU32 hash)
     }
 }
 
-void TexDB::Add( FxU32 startAddress, FxU32 endAddress, GrTexInfo *info, FxU32 hash, GLuint *pTexNum, GLuint *pTex2Num )
+void TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info, TexMode** ppmode, FxU32 hash, GLuint *pTexNum, GLuint *pTex2Num )
 {
     Record  *r = new Record( pTex2Num != NULL );
     FxU32   sect;
@@ -148,6 +149,9 @@ void TexDB::Add( FxU32 startAddress, FxU32 endAddress, GrTexInfo *info, FxU32 ha
     r->endAddress = endAddress;
     r->info = *info;
     r->hash = hash;
+    r->tmu = tmu;
+    r->mode = **ppmode;
+    *ppmode = &r->mode;
 
     r->next = m_first[ sect ];
     m_first[ sect ] = r;
@@ -180,6 +184,19 @@ void TexDB::Clear( void )
 
         m_first[ i ] = NULL;
     }
+}
+
+void TexDB::VisitRecords(IRecordVisitor* v)
+{
+    v->prepare();
+    for(unsigned i = 0; i < numberOfTexSections; ++i)
+    {
+        for (Record* r = m_first[ i ]; r != NULL; r = r->next )
+        {
+            v->visit(r);
+        }
+    }
+    v->endvisit();
 }
 
 // TexDB::Record Class implementation
@@ -219,4 +236,28 @@ bool TexDB::Record::Match( FxU32 stt, GrTexInfo *inf, FxU32 h )
             ( inf->aspectRatio == info.aspectRatio ) && 
             ( inf->format == info.format ) && 
             ( ( hash == h ) || ( h == 0 ) ) );
+}
+
+
+//TexDB_FilterClampChanger helper class
+
+void TexDB_FilterClampChanger::prepare()
+{
+    glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&old_binding ); 
+}
+
+void TexDB_FilterClampChanger::visit(const TexDB::Record* record)
+{
+    GrChipID_t tmu = record->tmu;
+    glBindTexture( GL_TEXTURE_2D, record->texNum);
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[tmu] );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[tmu] );
+
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[tmu] );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[tmu] );
+}
+
+void TexDB_FilterClampChanger::endvisit()
+{
+    glBindTexture( GL_TEXTURE_2D, old_binding );
 }

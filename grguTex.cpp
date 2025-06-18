@@ -59,7 +59,7 @@ grTexSource( GrChipID_t tmu,
              GrTexInfo  *info )
 {
 
-    LOGD(DONE, "grTexSource( %d, %d, %d, --- )\n", tmu, startAddress, evenOdd );
+    LOGD(DONE|TEXTURE, "grTexSource( %d, %d, %d, --- )\n", tmu, startAddress, evenOdd );
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
@@ -105,7 +105,7 @@ grTexDownloadMipMap( GrChipID_t tmu,
                      GrTexInfo  *info )
 {
 
-    LOGD(PARTDONE, "grTexDownloadMipMap( %d, %u, %u, --- )\n", tmu, 
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMap( %d, %u, %u, --- )\n", tmu, 
         startAddress, evenOdd );
 
 
@@ -132,7 +132,7 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
                           void              *data )
 {
 
-    LOGD(PARTDONE, "grTexDownloadMipMapLevel( %d, %lu, %d, %d, %d, %d, %d, %lu )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevel( %d, %lu, %d, %d, %d, %d, %d, %lu )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
 
 
@@ -166,7 +166,7 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
                                  int               end )
 {
 
-    LOGD(PARTDONE, "grTexDownloadMipMapLevelPartial( %d, %lu, %d, %d, %d, %d, %d, ---, %d, %d )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevelPartial( %d, %lu, %d, %d, %d, %d, %d, ---, %d, %d )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, start, end );
 
 
@@ -194,7 +194,7 @@ grTexClampMode( GrChipID_t tmu,
                 GrTextureClampMode_t t_clampmode )
 {
 
-    LOGD(DONE, "grTexClampMode( %d, %d, %d )\n",
+    LOGD(DONE|TEXTURE, "grTexClampMode( %d, %d, %d )\n",
         tmu, s_clampmode, t_clampmode );
 
 
@@ -204,6 +204,8 @@ grTexClampMode( GrChipID_t tmu,
     }
 
     RenderDrawTriangles( );
+
+    bool changed = Glide.State.SClampMode[tmu] != s_clampmode || Glide.State.TClampMode[tmu] != t_clampmode;
 
     Glide.State.SClampMode[tmu] = s_clampmode;
     Glide.State.TClampMode[tmu] = t_clampmode;
@@ -218,7 +220,8 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
-
+    if(changed)
+        Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexClampMode" );
 }
 
@@ -231,7 +234,7 @@ grTexFilterMode( GrChipID_t tmu,
                  GrTextureFilterMode_t magfilter_mode )
 {
 
-    LOGD(PARTDONE, "grTexFilterMode( %d, %d, %d )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexFilterMode( %d, %d, %d )\n",
         tmu, minfilter_mode, magfilter_mode );
 
 
@@ -241,6 +244,8 @@ grTexFilterMode( GrChipID_t tmu,
     }
 
     RenderDrawTriangles( );
+
+    bool changed = Glide.State.MinFilterMode[tmu] != minfilter_mode || Glide.State.MagFilterMode[tmu] != magfilter_mode;
 
     Glide.State.MinFilterMode[tmu] = minfilter_mode;
     Glide.State.MagFilterMode[tmu] = magfilter_mode;
@@ -289,7 +294,8 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_POINT_SAMPLED:    OpenGL.MagFilterMode[tmu] = GL_NEAREST;      break;
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
-
+    if(changed)
+        Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexFilterMode" );
 }
 
@@ -302,7 +308,7 @@ grTexMipMapMode( GrChipID_t     tmu,
                  FxBool         lodBlend )
 {
 
-    LOGD(PARTDONE, "grTexMipMapMode( %d, %d, %d )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexMipMapMode( %d, %d, %d )\n",
         tmu, mode, lodBlend );
 
 
@@ -329,7 +335,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
                       GrAspectRatio_t aspect, GrTextureFormat_t fmt )
 {
 
-    LOGD(DONE, "grTexCalcMemRequired( %d, %d, %d, %d )\n",
+    LOGD(DONE|TEXTURE, "grTexCalcMemRequired( %d, %d, %d, %d )\n",
         lodmin, lodmax, aspect, fmt );
 
 
@@ -353,7 +359,7 @@ grTexDownloadTablePartial( GrChipID_t   tmu,
                            int          end )
 {
 
-    LOGD(PARTDONE, "grTexDownloadTablePartial( %d, %d, ---, %d, %d )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadTablePartial( %d, %d, ---, %d, %d )\n",
         tmu, type, start, end );
 
 
@@ -376,7 +382,7 @@ grTexDownloadTable( GrChipID_t   tmu,
                     void         *data )
 {
 
-    LOGD(PARTDONE, "grTexDownloadTable( %d, %d, --- )\n", tmu, type );
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadTable( %d, %d, --- )\n", tmu, type );
 
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
@@ -394,7 +400,7 @@ FX_ENTRY void FX_CALL
 grTexLodBiasValue( GrChipID_t tmu, float bias )
 {
 
-    LOGD(NOTDONE, "grTexLodBiasValue( %d, %d )\n",
+    LOGD(NOTDONE|TEXTURE, "grTexLodBiasValue( %d, %d )\n",
         tmu, bias );
 
 
@@ -415,7 +421,7 @@ grTexCombine( GrChipID_t tmu,
               FxBool alpha_invert )
 {
 
-    LOGD(PARTDONE|COMBINE, "grTexCombine( %d, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(PARTDONE|COMBINE|TEXTURE, "grTexCombine( %d, %d, %d, %d, %d, %d, %d )\n",
         tmu, rgb_function, rgb_factor, alpha_function, alpha_factor, 
         rgb_invert, alpha_invert );
 
@@ -443,7 +449,7 @@ FX_ENTRY void FX_CALL
 grTexNCCTable( GrChipID_t tmu, GrNCCTable_t NCCTable )
 {
 
-    LOGD(DONE, "grTexNCCTable( %d, %u )\n", tmu, NCCTable );
+    LOGD(DONE|TEXTURE, "grTexNCCTable( %d, %u )\n", tmu, NCCTable );
 
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
@@ -462,7 +468,7 @@ grTexDetailControl( GrChipID_t tmu,
                     float detail_max )
 {
 
-    LOGD(NOTDONE, "grTexDetailControl( %d, %d, %d, %-4.2f )\n",
+    LOGD(NOTDONE|TEXTURE, "grTexDetailControl( %d, %d, %d, %-4.2f )\n",
         tmu, lod_bias, detail_scale, detail_max );
 
 }
@@ -473,7 +479,7 @@ grTexMultibase( GrChipID_t tmu,
                 FxBool     enable )
 {
 
-    LOGD(NOTDONE, "grTexMultibase( %d, %d )\n", tmu, enable );
+    LOGD(NOTDONE|TEXTURE, "grTexMultibase( %d, %d )\n", tmu, enable );
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
@@ -490,7 +496,7 @@ grTexMultibaseAddress( GrChipID_t       tmu,
                        GrTexInfo        *info )
 {
 
-    LOGD(NOTDONE, "grTexMultibaseAddress( %d, %d, %lu, %lu, --- )\n",
+    LOGD(NOTDONE|TEXTURE, "grTexMultibaseAddress( %d, %d, %lu, %lu, --- )\n",
         tmu, range, startAddress, evenOdd );
 
 }
@@ -559,7 +565,7 @@ FX_ENTRY FxU32 FX_CALL
 guTexMemQueryAvail( GrChipID_t tmu )
 {
 
-    LOGD(PARTDONE, "guTexMemQueryAvail( %d ) = %u\n", tmu, UTextures.MemQueryAvail( tmu ) );
+    LOGD(PARTDONE|TEXTURE, "guTexMemQueryAvail( %d ) = %u\n", tmu, UTextures.MemQueryAvail( tmu ) );
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
@@ -574,7 +580,7 @@ FX_ENTRY void FX_CALL
 guTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
 {
 
-    LOGD(PARTDONE|COMBINE, "guTexCombineFunction( %d, %d )\n", tmu, func );
+    LOGD(PARTDONE|COMBINE|TEXTURE, "guTexCombineFunction( %d, %d )\n", tmu, func );
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
@@ -631,7 +637,7 @@ FX_ENTRY GrMipMapId_t FX_CALL
 guTexGetCurrentMipMap( GrChipID_t tmu )
 {
 
-    LOGD(DONE, "guTexGetCurrentMipMap( %d ) = %d\n", tmu, UTextures.GetCurrentMipMap( tmu ) );
+    LOGD(DONE|TEXTURE, "guTexGetCurrentMipMap( %d ) = %d\n", tmu, UTextures.GetCurrentMipMap( tmu ) );
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
@@ -655,7 +661,7 @@ guTexChangeAttributes( GrMipMapId_t mmid,
                        GrTextureFilterMode_t magFilterMode )
 {
 
-    LOGD(DONE, "guTexChangeAttributes( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(DONE|TEXTURE, "guTexChangeAttributes( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
         mmid, width, height, fmt, mm_mode, smallest_lod, largest_lod, aspect,
         s_clamp_mode, t_clamp_mode, minFilterMode, magFilterMode );
 
@@ -670,7 +676,7 @@ FX_ENTRY GrMipMapInfo * FX_CALL
 guTexGetMipMapInfo( GrMipMapId_t mmid )
 {
 
-    LOGD(DONE, "guTexGetMipMapInfo( ) = 0x%p\n" );
+    LOGD(DONE|TEXTURE, "guTexGetMipMapInfo( ) = 0x%p\n" );
 
 
     return UTextures.GetMipMapInfo( mmid );
@@ -683,9 +689,8 @@ guTexMemReset( void )
 
     LOGD(PARTDONE, "guTexMemReset( )\n" );
 
-
     UTextures.MemReset( );
-    TDB->Clear( );
+    //TDB->Clear( );
 }
 
 //*************************************************
@@ -693,7 +698,7 @@ FX_ENTRY void FX_CALL
 guTexDownloadMipMapLevel( GrMipMapId_t mmid, GrLOD_t lod, const void **src )
 {
 
-    LOGD(DONE, "guTexDownloadMipMapLevel( %d, %d, 0x%p )\n", mmid, lod, src );
+    LOGD(DONE|TEXTURE, "guTexDownloadMipMapLevel( %d, %d, 0x%p )\n", mmid, lod, src );
 
 
     UTextures.DownloadMipMapLevel( mmid, lod, src );
@@ -704,7 +709,7 @@ FX_ENTRY void FX_CALL
 guTexDownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNccTable *table )
 {
 
-    LOGD(DONE, "guTexDownloadMipMap( %d, 0x%p, 0x%p )\n", mmid, src, table );
+    LOGD(DONE|TEXTURE, "guTexDownloadMipMap( %d, 0x%p, 0x%p )\n", mmid, src, table );
 
 
     UTextures.DownloadMipMap( mmid, src, table );
@@ -727,7 +732,7 @@ guTexAllocateMemory( GrChipID_t tmu,
                      FxBool trilinear )
 {
 
-    LOGD(DONE, "guTexAllocateMemory( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(DONE|TEXTURE, "guTexAllocateMemory( %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d )\n",
         tmu, odd_even_mask, width, height, fmt, mm_mode, smallest_lod, largest_lod, aspect,
         s_clamp_mode, t_clamp_mode, minfilter_mode, magfilter_mode, lod_bias, trilinear );
 
@@ -746,7 +751,7 @@ FX_ENTRY void FX_CALL
 guTexSource( GrMipMapId_t id )
 {
 
-    LOGD(DONE, "guTexSource( %d )\n", id );
+    LOGD(DONE|TEXTURE, "guTexSource( %d )\n", id );
 
 
     RenderDrawTriangles( );
@@ -759,7 +764,7 @@ FX_ENTRY FxU16 * FX_CALL
 guTexCreateColorMipMap( void )
 {
 
-    LOGD(NOTDONE, "guTexCreateColorMipMap( ) = NULL\n" );
+    LOGD(NOTDONE|TEXTURE, "guTexCreateColorMipMap( ) = NULL\n" );
 
 
     return NULL;

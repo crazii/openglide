@@ -128,7 +128,15 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         texVals.lod = 0;
 
         m_db->WipeRange( startAddress, mip_offset, 0 );
-        m_db->Add( startAddress, mip_offset, info, 0, &texNum, NULL);
+
+        TexDB::TexMode mode;
+        mode.glide_sclamp = Glide.State.SClampMode[m_tmu];
+        mode.glide_tclamp = Glide.State.TClampMode[m_tmu];
+        mode.glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+        mode.glide_magfilter = Glide.State.MagFilterMode[m_tmu];
+        TexDB::TexMode* pmode = &mode;
+
+        m_db->Add(m_tmu, startAddress, mip_offset, info, &pmode, 0, &texNum, NULL);
 
         glBindTexture( GL_TEXTURE_2D, texNum );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
@@ -144,7 +152,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     }
     else
     {
-        if ( mip_offset <= m_db->GetMemSize() )
+        if ( mip_offset <= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
         {
             memcpy( m_db->GetMem() + mip_offset - mip_size, info->data, mip_size );
         }
@@ -195,7 +203,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
                                         info->format );
     FxU32 mip_offset = startAddress + TextureMemRequired( evenOdd, info );
  
-    if ( mip_offset <= m_db->GetMemSize() )
+    if ( mip_offset <= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
     {
         int stride = texInfo[ info->aspectRatio ][ info->smallLod ].width;
         if (info->format >= GR_TEXFMT_16BIT)
@@ -205,6 +213,53 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
 
         m_db->WipeRange( startAddress, mip_offset, 0 );
     }
+}
+
+void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed texture bound to this TMU
+{
+    LOGD(TEXTURE, "ApplyClampFilterChanges\n");
+
+    #if 0 //no need to change all, too slow, because client may change the clamp & fiter frequently
+    TexDB_TMUVisitor v;
+    TexDB_FilterClampChanger m;
+    v.tmu = m_tmu;
+    v.impl = &m;
+    m_db->VisitRecords(&v);
+    #else
+    //new sourced tex will be changed to this settings. see MakeReady()
+    //here we just change the sourced one, in case clients source & change fileterclamp
+    GLuint oldbinding;
+    if(m_valid)
+    {
+        assert(m_pmode);
+        glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&oldbinding);
+
+        glBindTexture( GL_TEXTURE_2D, m_texNum);
+
+        if(m_pmode->glide_sclamp != Glide.State.SClampMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+            m_pmode->glide_sclamp = Glide.State.SClampMode[m_tmu];
+        }
+        if(m_pmode->glide_tclamp != Glide.State.TClampMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
+            m_pmode->glide_tclamp = Glide.State.TClampMode[m_tmu];
+        }
+        if(m_pmode->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+            m_pmode->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+        }
+        if(m_pmode->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
+            m_pmode->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
+        }
+
+        glBindTexture( GL_TEXTURE_2D, oldbinding );
+    }
+    #endif
 }
 
 void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
@@ -217,6 +272,7 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
     m_hAspect = texAspects[ info->aspectRatio ].h;
 
     m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
+    //m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_tmu_endaddr );
 }
 
 void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int count )
@@ -333,7 +389,7 @@ bool PGTexture::MakeReady( void )
 
     // See if we already have an OpenGL texture to match this
     if ( m_db->Find( m_startAddress, &m_info, test_hash,
-                     &texNum, use_two_textures ? &tex2Num : NULL,
+                     &texNum, &m_pmode, use_two_textures ? &tex2Num : NULL,
                      pal_change_ptr ) )
     {
         if(m_tmu == 0)
@@ -348,6 +404,27 @@ bool PGTexture::MakeReady( void )
         if ( palette_changed )
         {
             p_glColorTableEXT( GL_TEXTURE_2D, GL_RGBA, 256, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_palette );
+        }
+
+        if(m_pmode->glide_sclamp != Glide.State.SClampMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+            m_pmode->glide_sclamp = Glide.State.SClampMode[m_tmu];
+        }
+        if(m_pmode->glide_tclamp != Glide.State.TClampMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
+            m_pmode->glide_tclamp = Glide.State.TClampMode[m_tmu];
+        }
+        if(m_pmode->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+            m_pmode->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+        }
+        if(m_pmode->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+        {
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
+            m_pmode->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
         }
 
         if ( use_two_textures )
@@ -366,8 +443,15 @@ bool PGTexture::MakeReady( void )
         // of them
         m_db->WipeRange( m_startAddress, m_startAddress + size, wipe_hash );
 
+        TexDB::TexMode mode;
+        mode.glide_sclamp = Glide.State.SClampMode[m_tmu];
+        mode.glide_tclamp = Glide.State.TClampMode[m_tmu];
+        mode.glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+        mode.glide_magfilter = Glide.State.MagFilterMode[m_tmu];
+        m_pmode = &mode;
+
         // Add this new texture to the data base
-        m_db->Add( m_startAddress, m_startAddress + size, &m_info, test_hash,
+        m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info, &m_pmode, test_hash,
                    &texNum, use_two_textures ? &tex2Num : NULL );
 
         if(m_tmu == 0)
@@ -423,7 +507,7 @@ bool PGTexture::MakeReady( void )
             }
             else
             {
-                static bool wrap565 = CFG_GetInt("Wrap565to5551");
+                static int wrap565 = CFG_GetInt("Wrap565to5551");
                 if (wrap565)
                 {
                     Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
@@ -565,12 +649,6 @@ bool PGTexture::MakeReady( void )
             break;
         }
     }
-
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-    
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
     
     if ( use_two_textures )
     {
@@ -589,6 +667,7 @@ bool PGTexture::MakeReady( void )
     if(p_glActiveTextureARB)
         p_glActiveTextureARB( GL_TEXTURE0_ARB);
 
+    m_texNum = texNum;
     return true;
 }
 

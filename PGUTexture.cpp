@@ -87,6 +87,7 @@ GrMipMapId_t PGUTexture::AllocateMemory( GrChipID_t tmu, FxU8 odd_even_mask,
     mm_info[ m_free_id ].valid          = FXTRUE;
 
     mm_start[ m_free_id ] = m_free_mem[tmu];
+    mm_end[ m_free_id ] = mm_start[ m_free_id ] + size;
 
     m_free_mem[tmu] += size;
 
@@ -119,7 +120,7 @@ void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNcc
         }
 
         GrChipID_t tmu = mm_info[mmid].tmu;
-        grTexDownloadMipMap( tmu, mm_start[ mmid ] + + Textures[tmu]->GetTMUStartAddr(), mm_info[ mmid ].odd_even_mask, &info );
+        grTexDownloadMipMap( tmu, mm_start[ mmid ] + Textures[tmu]->GetTMUStartAddr(), mm_info[ mmid ].odd_even_mask, &info );
     }
     else
     {
@@ -129,12 +130,47 @@ void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNcc
 
 void PGUTexture::DownloadMipMapLevel( GrMipMapId_t mmid, GrLOD_t lod, const void **src )
 {
-    LOGD(NOTDONE, "not implemented.");
+    LOGD(UTEX, "DownloadMipMapLevel.\n");
+    if ( !(( mmid >=0 ) && ( mmid < MAX_MM ) && ( mm_info[ mmid ].valid ) && src) )
+    {
+        LOGD(UTEX, "invalid paramters.\n");
+        return;
+    }
+
+    FxU32 w = mm_info[ mmid ].width;
+    FxU32 h = mm_info[ mmid ].height;
+    w = max(w>>lod, 1);
+    h = max(h>>lod, 1);
+
+    FxU32 size = grTexCalcMemRequired(lod, 0, mm_info[ mmid ].aspect_ratio, mm_info[ mmid ].format);
+    if(size == 0 || size > w*h*4)
+    {
+        LOGD(UTEX, "error on get mip level mem size.\n");
+        return;
+    }
+    
+    char* linear = new char[size];
+    int row = size / h;
+
+    for(FxU32 i = 0; i < h; ++i)
+        memcpy(linear+row*i, src[i], row);
+
+    GrChipID_t tmu = mm_info[mmid].tmu;
+    grTexDownloadMipMapLevel(tmu, mm_start[ mmid ] + Textures[tmu]->GetTMUStartAddr(), 
+        lod, mm_info[ mmid ].lod_max, mm_info[mmid].aspect_ratio, mm_info[ mmid ].format, mm_info[ mmid ].odd_even_mask, linear);
+    delete[] linear;
 }
 
 void PGUTexture::MemReset( void )
 {
     LOGD(UTEX, "Reset\n");
+
+    for(GrMipMapId_t id = 0; id < m_free_id; ++id)
+    {
+        GrChipID_t tmu = mm_info[id].tmu;
+        FxU32 tmu_addr = Textures[tmu]->GetTMUStartAddr();
+        TDB->WipeRange(tmu_addr+mm_start[id], tmu_addr+mm_end[id], 0);
+    }
 
     for ( int i = 0; i < MAX_MM; i++ )
     {
@@ -189,7 +225,29 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
                                      GrTextureFilterMode_t minFilterMode, 
                                      GrTextureFilterMode_t magFilterMode )
 {
-    LOGE(NOTDONE, "not implemented.");
+    LOGD(UTEX, "ChangeAttributes.\n");
+    if ( !(( mmid >=0 ) && ( mmid < MAX_MM ) && ( mm_info[ mmid ].valid )) )
+    {
+        LOGD(UTEX, "invalid paramters.\n");
+        return false;
+    }
+    //don't support width/height/fmt/changes
+    if(mm_info[mmid].format != fmt || mm_info[mmid].width != width || mm_info[mmid].height != height)
+        return false;
+    if(mm_info[mmid].lod_min != smallest_lod || mm_info[mmid].lod_max != largest_lod || mm_info[mmid].mipmap_mode != mm_mode )
+        return false;
+
+    TexDB_InfoVisitor v;
+    TexDB_FilterClampChanger m;
+    v.tmu = mm_info[mmid].tmu;
+    v.info.largeLod = mm_info[mmid].lod_max;
+    v.info.smallLod = mm_info[mmid].lod_min;
+    v.info.aspectRatio = mm_info[mmid].aspect_ratio;
+    v.info.format = mm_info[mmid].format;
+    v.impl = &m;
+    TDB->VisitRecords(&v);
+
+    LOGE(NOTDONE|UTEX, "not implemented.");
     return FXFALSE;
 }
 

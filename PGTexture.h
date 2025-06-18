@@ -15,6 +15,7 @@
 
 #include "sdk2_glide.h"
 #include "TexDB.h"
+#include "openglide_config.h" //make this header self contained.
 
 class PGTexture  
 {
@@ -42,6 +43,7 @@ public:
     void Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
+    void ApplyClampFilterChanges(); //apply TMU changes to all existed texture bound to this TMU
 
     inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
@@ -85,6 +87,8 @@ private:
     FxU32           m_startAddress;
     FxU32           m_evenOdd;
     GrTexInfo       m_info;
+    GLuint          m_texNum;
+    TexDB::TexMode* m_pmode;
     FxU32           m_palette[ 256 ];
     GrNCCTable_t    m_ncc_select;
     GuNccTable      m_ncc[2];

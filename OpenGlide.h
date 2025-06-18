@@ -14,7 +14,7 @@
 #define __GLOGL_H__
 
 #include <assert.h>
-
+#include "openglide_config.h"
 #include "platform/platform.h"
 #include "platform/window.h"
 
@@ -22,19 +22,6 @@
 #include "log.h"
 #include "cfg.h"
 
-#define LIBNAME                 "OpenGlide"
-#define LIBVERSION              "0.09"
-#define LOGFILE                 LIBNAME ".log"
-#define CFGFILE                 LIBNAME ".ini"
-
-#define OPENGLIDE_NUM_TMU       4
-
-#define OGL_MIN_FRAME_BUFFER    2
-#define OGL_MAX_FRAME_BUFFER    16
-#define OGL_MIN_TEXTURE_BUFFER  2
-#define OGL_MAX_TEXTURE_BUFFER  32
-
-#define OGL_VER_1_1             101
 
 #define OPENGLBUFFERMEMORY      OpenGL.WindowWidth * OpenGL.WindowHeight
 
