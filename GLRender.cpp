@@ -13,7 +13,7 @@
 #include "GLRender.h"
 #include "GLExtensions.h"
 #include "PGTexture.h"
-#include "platform/Error.h"
+#include "platform/error.h"
 
 //**************************************************************
 // Defines

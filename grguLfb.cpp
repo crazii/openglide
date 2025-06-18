@@ -203,8 +203,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 //call grDraw polygon or triangles with Glide.LFBTexture
                 int oldTMUs = OpenGL.ActiveTMUs; //only alter the texture bindings, nothing else changed in the pixel pipline.
                 OpenGL.ActiveTMUs = 1;
-                int w = Glide.WindowWidth;
-                int h = Glide.WindowHeight;
+                float w = (float)Glide.WindowWidth;
+                float h = (float)Glide.WindowHeight;
                 float mins = (float)minx/Glide.LFBTextureSize, maxs = maxx/Glide.LFBTextureSize;
                 float mint = 0, maxt = (float)ysize/Glide.LFBTextureSize;
 

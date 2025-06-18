@@ -45,10 +45,10 @@ static inline int BSR(int v)
 
 #if SIZEOF_INT_P == 4
 #define BSF __builtin_ctzl
-#define BSF __builtin_clzl
+#define BSR __builtin_clzl
 #else
 #define BSF __builtin_ctzll
-#define BSF __bulltin_clzll
+#define BSR __bulltin_clzll
 #endif
 
 #endif//__GNUC__

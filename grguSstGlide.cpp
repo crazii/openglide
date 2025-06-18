@@ -3,7 +3,7 @@
 #include "GLRender.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
-#include "platform/Error.h"
+#include "platform/error.h"
 
 static bool InterpretScreenResolution(GrScreenResolution_t eResolution, FxU32 &width, FxU32 &height)
 {
