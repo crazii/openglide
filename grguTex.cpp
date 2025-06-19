@@ -74,7 +74,9 @@ grTexSource( GrChipID_t tmu,
     Glide.State.TexSource.EvenOdd = evenOdd;
 
     Textures[tmu]->Source( startAddress, evenOdd, info );
-    TexSourced[tmu] = Textures[tmu]->MakeReady( );
+    //this will cause clamp/min/mag ping-poing, MakeReady will be called on Render.
+    //TexSourced[tmu] = Textures[tmu]->MakeReady( );
+    TexSourced[tmu] = Textures[tmu]->IsValid();
 
     bool enable = TexSourced[tmu] &&
         (Glide.State.TextureCombineCFunction[tmu] != GR_COMBINE_FUNCTION_ZERO ||
@@ -222,9 +224,9 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
-    //we always make it ready on grTexSource, but adding ready check is suited for more cases
-    if(changed && Textures[tmu]->IsReady())
-        Textures[tmu]->ApplyClampFilterChanges();
+    // not need to change instantly because now MakeReady() is called on Render
+    // if(changed && Textures[tmu]->IsReady())
+    //     Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexClampMode" );
 }
 
@@ -297,9 +299,9 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_POINT_SAMPLED:    OpenGL.MagFilterMode[tmu] = GL_NEAREST;      break;
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
-    //we always make it ready on grTexSource, but adding ready check is suited for more cases
-    if(changed && Textures[tmu]->IsReady())
-        Textures[tmu]->ApplyClampFilterChanges();
+    // not need to change instantly because now MakeReady() is called on Render
+    // if(changed && Textures[tmu]->IsReady())
+    //     Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexFilterMode" );
 }
 

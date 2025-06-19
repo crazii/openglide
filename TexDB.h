@@ -40,7 +40,7 @@ public:
 
     private:
         Record();
-        Record(FxU32 addr, GrTexInfo *inf);
+        Record(FxU32 addr);
         ~Record( void );
         friend class TexDB;
     };
@@ -50,13 +50,13 @@ public:
         virtual ~IRecordVisitor() {}
         virtual void prepare() {}
         virtual void endvisit() {}
-        virtual void visit(const Record* record) = 0;
+        virtual bool visit(const Record* record) = 0;
     };
 
     TexDB( unsigned int MemorySize );
     virtual ~TexDB( void );
 
-    const Record * Find( FxU32 startAddress, GrTexInfo *info);
+    const Record * Find( FxU32 startAddress);
     void WipeRange( FxU32 startAddress, FxU32 endAddress);
     const Record * Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info);
     void Clear( void );
@@ -79,10 +79,11 @@ struct TexDB_TMUVisitor : TexDB::IRecordVisitor
     GrChipID_t tmu;
 	TexDB::IRecordVisitor* impl;
     virtual void prepare() {impl->prepare();}
-    virtual void visit(const TexDB::Record* record)
+    virtual bool visit(const TexDB::Record* record)
     {
         if(record->tmu == tmu)
-            impl->visit(record);
+            return impl->visit(record);
+        return false;
     }
     virtual void endvisit() {impl->endvisit();}
 };
@@ -95,7 +96,7 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
     FxU32 end_addr;
     TexDB::IRecordVisitor* impl;
     virtual void prepare() {impl->prepare();}
-    virtual void visit(const TexDB::Record* record)
+    virtual bool visit(const TexDB::Record* record)
     {
         if(record->tmu == tmu && 
             record->info.largeLod == info.largeLod && 
@@ -104,8 +105,9 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
             record->startAddress == start_addr &&
             record->endAddress == end_addr)
         {
-            impl->visit(record);
+            return impl->visit(record);
         }
+        return false;
     }
     virtual void endvisit() {impl->endvisit();}
 };
@@ -114,7 +116,7 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
 struct TexDB_FilterClampChanger : TexDB::IRecordVisitor
 {
     virtual void prepare();
-    virtual void visit(const TexDB::Record* record);
+    virtual bool visit(const TexDB::Record* record);
     virtual void endvisit();
 private:
     unsigned old_binding;

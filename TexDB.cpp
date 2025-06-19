@@ -24,20 +24,8 @@ struct RecordDataCmp
 {
     bool operator()(const TexDB::Record* lhs, const TexDB::Record* rhs) const
     {
-        if(lhs->startAddress < rhs->startAddress)
-            return true;
-        else if(lhs->startAddress > rhs->startAddress)
-            return false;
-        else if(lhs->info.format < rhs->info.format)
-            return true;
-        else if(lhs->info.format > rhs->info.format)
-            return false;
-        else if(lhs->info.largeLod < rhs->info.largeLod)
-            return true;
-        else if(lhs->info.largeLod > rhs->info.largeLod)
-            return false;
-        else
-            return lhs->info.aspectRatio < rhs->info.aspectRatio;
+        //for texture mmeory, only adress should bed used as key
+        return lhs->startAddress < rhs->startAddress;
     }
 };
 
@@ -69,12 +57,12 @@ TexDB::~TexDB( void )
     delete[] memory;
 }
 
-const TexDB::Record * TexDB::Find(FxU32 startAddress, GrTexInfo *info)
+const TexDB::Record * TexDB::Find(FxU32 startAddress)
 {
     FxU32   sect = startAddress >> ADDR_SHIFT;
     const TexDBData& d = m_first[sect];
 
-    TexDB::Record dummy(startAddress, info);
+    TexDB::Record dummy(startAddress);
     
     CIter i = d.find(&dummy);
     if( i != d.end() )
@@ -203,10 +191,9 @@ TexDB::Record::Record( )
    glGenTextures( 1, &texNum );
 }
 
-TexDB::Record::Record(FxU32 addr, GrTexInfo *inf)
+TexDB::Record::Record(FxU32 addr)
 {
     startAddress = addr;
-    info = *inf;
     texNum = 0;
 }
 
@@ -226,7 +213,7 @@ void TexDB_FilterClampChanger::prepare()
     glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&old_binding ); 
 }
 
-void TexDB_FilterClampChanger::visit(const TexDB::Record* record)
+bool TexDB_FilterClampChanger::visit(const TexDB::Record* record)
 {
     GrChipID_t tmu = record->tmu;
     glBindTexture( GL_TEXTURE_2D, record->texNum);
@@ -251,6 +238,7 @@ void TexDB_FilterClampChanger::visit(const TexDB::Record* record)
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[tmu] );
         record->glide_magfilter = Glide.State.MagFilterMode[tmu];
     }
+    return true;
 }
 
 void TexDB_FilterClampChanger::endvisit()

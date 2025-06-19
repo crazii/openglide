@@ -229,13 +229,13 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
     if ( !(( mmid >=0 ) && ( mmid < MAX_MM ) && ( mm_info[ mmid ].valid )) )
     {
         LOGD(UTEX, "invalid paramters.\n");
-        return false;
+        return FXFALSE;
     }
     //don't support width/height/fmt/changes
     if(mm_info[mmid].format != fmt || mm_info[mmid].width != width || mm_info[mmid].height != height)
-        return false;
+        return FXFALSE;
     if(mm_info[mmid].lod_min != smallest_lod || mm_info[mmid].lod_max != largest_lod || mm_info[mmid].mipmap_mode != mm_mode )
-        return false;
+        return FXFALSE;
 
     TexDB_InfoVisitor v;
     TexDB_FilterClampChanger m;
@@ -247,10 +247,15 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
     v.start_addr = mm_start[mmid] + Textures[v.tmu]->GetTMUStartAddr();
     v.end_addr = mm_end[mmid] + Textures[v.tmu]->GetTMUStartAddr();
     v.impl = &m;
-    TexDB_Instance->VisitRecords(&v);
+    //TexDB_Instance->VisitRecords(&v);
+    const TexDB::Record* r = TexDB_Instance->Find(v.start_addr);
+    if(!r)
+        return FALSE;
 
-    LOGE(NOTDONE|UTEX, "not implemented.");
-    return FXFALSE;
+    v.prepare();
+    bool result = v.visit(r);
+    v.endvisit();
+    return result;
 }
 
 GrMipMapId_t PGUTexture::GetCurrentMipMap( GrChipID_t tmu )

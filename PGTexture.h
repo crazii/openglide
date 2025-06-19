@@ -48,7 +48,9 @@ public:
     inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
     inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
+    inline bool IsValid() const {return m_valid;}
     inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL;}
+    inline void Reapply() {TexDB_TMU[m_tmu] = NULL; MakeReady();}
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();

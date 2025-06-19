@@ -246,33 +246,46 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
     //here we just change the sourced one, in case clients source & change filterclamp
     if(m_valid && IsReady())
     {
-        GLuint oldbinding;
-        glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&oldbinding);
+        //skip useless texture binds
+        if(TexDB_TMU[m_tmu]->glide_sclamp != Glide.State.SClampMode[m_tmu] ||
+            TexDB_TMU[m_tmu]->glide_tclamp != Glide.State.TClampMode[m_tmu] ||
+            TexDB_TMU[m_tmu]->glide_minfilter != Glide.State.MinFilterMode[m_tmu] ||
+            TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+        {
+            LOGM(TEXTURE, "chaning texture clamp & filter mode r=%x s=%x:%x t=%x:%x min=%x:%x mag=%x:%x.\n",
+                TexDB_TMU[m_tmu], TexDB_TMU[m_tmu]->glide_sclamp, Glide.State.SClampMode[m_tmu],
+                TexDB_TMU[m_tmu]->glide_tclamp, Glide.State.TClampMode[m_tmu],
+                TexDB_TMU[m_tmu]->glide_minfilter, Glide.State.MinFilterMode[m_tmu],
+                TexDB_TMU[m_tmu]->glide_magfilter,Glide.State.MagFilterMode[m_tmu]);
 
-        glBindTexture( GL_TEXTURE_2D, TexDB_TMU[m_tmu]->texNum);
+            GLuint oldbinding;
+            glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&oldbinding);
 
-        if(TexDB_TMU[m_tmu]->glide_sclamp != Glide.State.SClampMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-            TexDB_TMU[m_tmu]->glide_sclamp = Glide.State.SClampMode[m_tmu];
-        }
-        if(TexDB_TMU[m_tmu]->glide_tclamp != Glide.State.TClampMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-            TexDB_TMU[m_tmu]->glide_tclamp = Glide.State.TClampMode[m_tmu];
-        }
-        if(TexDB_TMU[m_tmu]->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-            TexDB_TMU[m_tmu]->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-        }
-        if(TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-            TexDB_TMU[m_tmu]->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-        }
+            glBindTexture( GL_TEXTURE_2D, TexDB_TMU[m_tmu]->texNum);
 
-        glBindTexture( GL_TEXTURE_2D, oldbinding );
+            if(TexDB_TMU[m_tmu]->glide_sclamp != Glide.State.SClampMode[m_tmu])
+            {
+                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
+                TexDB_TMU[m_tmu]->glide_sclamp = Glide.State.SClampMode[m_tmu];
+            }
+            if(TexDB_TMU[m_tmu]->glide_tclamp != Glide.State.TClampMode[m_tmu])
+            {
+                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
+                TexDB_TMU[m_tmu]->glide_tclamp = Glide.State.TClampMode[m_tmu];
+            }
+            if(TexDB_TMU[m_tmu]->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
+            {
+                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
+                TexDB_TMU[m_tmu]->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+            }
+            if(TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+            {
+                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
+                TexDB_TMU[m_tmu]->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
+            }
+
+            glBindTexture( GL_TEXTURE_2D, oldbinding );
+        }
     }
     #endif
 }
@@ -308,7 +321,7 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
         
         m_table_dirty[GR_TEXTABLE_PALETTE] = true;
         if(IsReady() && (m_info.format == GR_TEXFMT_P_8 || m_info.format == GR_TEXFMT_AP_88))
-            MakeReady(); //re-apply
+            Reapply(); //re-apply
     }
     else
     {
@@ -342,7 +355,7 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
             (m_info.format == GR_TEXFMT_AYIQ_8422))
         )
         {
-            MakeReady(); //re-apply
+            Reapply(); //re-apply
         }
     }
 }
@@ -364,6 +377,12 @@ bool PGTexture::MakeReady( void )
     }
 
     ENSURE_GLCONTEXT();
+
+    if(IsReady()) //last source not changed
+    {
+        ApplyClampFilterChanges();
+        return true;
+    }
 
     data             = m_db->GetMem() + m_startAddress;
     size             = TextureMemRequired( m_evenOdd, &m_info );
@@ -396,9 +415,12 @@ bool PGTexture::MakeReady( void )
         break;
     }
 
-    const TexDB::Record* r = m_db->Find(m_startAddress, &m_info);
+    const TexDB::Record* r = m_db->Find(m_startAddress);
+    if(r && (r->info.format != m_info.format || r->info.largeLod != m_info.largeLod || r->info.aspectRatio != m_info.aspectRatio) )
+        r = NULL; //texture dirty, wipe later
     dirty = (!r);
 
+    //check hash (content) dirty: whether to update content
     if(table_index != -1)
     {
         UpdateTableHash( table_index );
@@ -706,7 +728,7 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
     FxU32   hash;
     int     i;
     //TODO: needs shaders to emulate palette, or we better need a tex cache for each palette in TexDB.
-    static FxBool IgnorePaletteChange = true;//CFG_GetInt("texture.IgnorePaletteChange");
+    static FxBool IgnorePaletteChange = false;//CFG_GetInt("texture.IgnorePaletteChange");
     
     if ( m_table_dirty[type] )
     {
@@ -762,7 +784,7 @@ void PGTexture::NCCTable( GrNCCTable_t tab )
             (m_info.format == GR_TEXFMT_AYIQ_8422))
         )
         {
-            MakeReady();
+            Reapply();
         }
     }
 }

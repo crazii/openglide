@@ -172,6 +172,11 @@ void RenderDrawTriangles( void )
         OGLState::apply_all();
         return;
     }
+
+    {
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            Textures[i]->MakeReady();
+    }
     
     if( !OpenGL.Blend && Glide.State.ChromaKeyMode )
     {
@@ -185,33 +190,42 @@ void RenderDrawTriangles( void )
             glColor3fv( &OGLRender.TColor[ i ].ar );
             p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
             p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
-            glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
-            if(p_glMultiTexCoord4fvARB)
+            if(OpenGL.ActiveTMUs)
             {
-                for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                    p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
+                if(p_glMultiTexCoord4fvARB)
+                {
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
+                }
             }
             glVertex3fv( &OGLRender.TVertex[ i ].ax );
             
             glColor3fv( &OGLRender.TColor[ i ].br );
             p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
             p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
-            glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
-            if(p_glMultiTexCoord4fvARB)
+            if(OpenGL.ActiveTMUs)
             {
-                for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                    p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
+                if(p_glMultiTexCoord4fvARB)
+                {
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
+                }
             }
             glVertex3fv( &OGLRender.TVertex[ i ].bx );
             
             glColor3fv( &OGLRender.TColor[ i ].cr );
             p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
             p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
-            glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
-            if(p_glMultiTexCoord4fvARB)
+            if(OpenGL.ActiveTMUs)
             {
-                for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                    p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
+                if(p_glMultiTexCoord4fvARB)
+                {
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
+                }
             }
             glVertex3fv( &OGLRender.TVertex[ i ].cx );
         }
@@ -239,12 +253,15 @@ void RenderDrawTriangles( void )
                     p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
                 if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
                     p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
-                glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
-                if(p_glMultiTexCoord4fvARB)
+                if(OpenGL.ActiveTMUs)
                 {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
-                }
+                    glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
+                    if(p_glMultiTexCoord4fvARB)
+                    {
+                        for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                            p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
+                    }
+                }                    
                 glVertex3fv( &OGLRender.TVertex[ i ].ax );
                 
                 glColor4fv( &OGLRender.TColor[ i ].br );
@@ -252,11 +269,14 @@ void RenderDrawTriangles( void )
                     p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
                 if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
                     p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
-                glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
-                if(p_glMultiTexCoord4fvARB)
+                if(OpenGL.ActiveTMUs)
                 {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
+                    glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
+                    if(p_glMultiTexCoord4fvARB)
+                    {
+                        for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                            p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
+                    }
                 }
                 glVertex3fv( &OGLRender.TVertex[ i ].bx );
                 
@@ -265,11 +285,14 @@ void RenderDrawTriangles( void )
                     p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
                 if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
                     p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
-                glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
-                if(p_glMultiTexCoord4fvARB)
+                if(OpenGL.ActiveTMUs)
                 {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
+                    glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
+                    if(p_glMultiTexCoord4fvARB)
+                    {
+                        for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                            p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
+                    }
                 }
                 glVertex3fv( &OGLRender.TVertex[ i ].cx );
             }
@@ -1208,6 +1231,9 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     }
 
     ENSURE_GLCONTEXT();
+
+    if(OpenGL.ActiveTMUs)
+        Textures[0]->MakeReady();
     
     glBegin( GL_LINES );
         glColor4fv( &pC->ar );
@@ -1560,6 +1586,9 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
 
     ENSURE_GLCONTEXT();
     
+    if(OpenGL.ActiveTMUs)
+        Textures[0]->MakeReady();
+
     glBegin( GL_POINTS );
         glColor4fv( &pC->ar );
         p_glSecondaryColor3fvEXT( &pC2->ar );
