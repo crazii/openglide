@@ -406,6 +406,8 @@ bool PGTexture::MakeReady( void )
         if(GLExt._GL_EXT_paletted_texture && m_info.format == GR_TEXFMT_P_8 && r) //no need update content, just palette upated
             r->hash = hash;
         dirty = dirty || (r->hash != hash);
+        //if(dirty && r)
+        //    LOGW(TEXTURE, "hash changed: f=%x hash=%x texhash=%x\n", m_info.format, r->hash, hash);
     }
 
     // See if we already have an OpenGL texture to match this
@@ -541,14 +543,14 @@ bool PGTexture::MakeReady( void )
             }
             else
             {
-                LOGW(TEXTURE, "emulating P_8\n");
+                LOGD(TEXTURE, "emulating P_8\n");
                 ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
             }
             break;
             
         case GR_TEXFMT_AP_88:
-            LOGW(TEXTURE, "emulating AP_88\n");
+            LOGD(TEXTURE, "emulating AP_88\n");
             ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
             OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
             break;
@@ -703,7 +705,8 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
 {
     FxU32   hash;
     int     i;
-    static FxBool IgnorePaletteChange = false;//CFG_GetInt("texture.IgnorePaletteChange");
+    //TODO: needs shaders to emulate palette, or we better need a tex cache for each palette in TexDB.
+    static FxBool IgnorePaletteChange = true;//CFG_GetInt("texture.IgnorePaletteChange");
     
     if ( m_table_dirty[type] )
     {
@@ -748,12 +751,13 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
 
 void PGTexture::NCCTable( GrNCCTable_t tab )
 {
+    bool update = m_ncc_select != tab;
     switch ( tab )
     {
     case GR_NCCTABLE_NCC0:
     case GR_NCCTABLE_NCC1:
         m_ncc_select = tab;
-        if(IsReady() &&
+        if(update && IsReady() &&
             ((m_info.format == GR_TEXFMT_YIQ_422 ) || 
             (m_info.format == GR_TEXFMT_AYIQ_8422))
         )

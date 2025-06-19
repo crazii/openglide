@@ -16,6 +16,9 @@
 #include "sdk2_glide.h"
 #include "openglide_config.h"
 
+//don't want to expose details
+struct TexDBData;
+
 class TexDB  
 {
 public:
@@ -35,11 +38,11 @@ public:
         mutable FxU8 glide_minfilter;
         mutable FxU8 glide_magfilter;
 
-        Record *next;
-
+    private:
         Record();
+        Record(FxU32 addr, GrTexInfo *inf);
         ~Record( void );
-        bool Match( FxU32 stt, GrTexInfo *inf);
+        friend class TexDB;
     };
 
     struct IRecordVisitor
@@ -65,7 +68,7 @@ private:
     unsigned int numberOfTexSections;
     unsigned int memSize;
     FxU8*        memory;
-    Record ** m_first;
+    TexDBData*   m_first;
 };
 
 extern TexDB* TexDB_Instance;

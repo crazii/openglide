@@ -12,6 +12,43 @@
 
 #include "OpenGlide.h"
 #include "TexDB.h"
+#undef min
+#undef max
+#include <set>
+
+using namespace std;
+
+#define ADDR_SHIFT 19 // ( 4 * 128 * 1024 ) per group, for minimal 4 textures with 256x256x16bit 
+
+struct RecordDataCmp
+{
+    bool operator()(const TexDB::Record* lhs, const TexDB::Record* rhs) const
+    {
+        if(lhs->startAddress < rhs->startAddress)
+            return true;
+        else if(lhs->startAddress > rhs->startAddress)
+            return false;
+        else if(lhs->info.format < rhs->info.format)
+            return true;
+        else if(lhs->info.format > rhs->info.format)
+            return false;
+        else if(lhs->info.largeLod < rhs->info.largeLod)
+            return true;
+        else if(lhs->info.largeLod > rhs->info.largeLod)
+            return false;
+        else
+            return lhs->info.aspectRatio < rhs->info.aspectRatio;
+    }
+};
+
+
+typedef set<TexDB::Record*, RecordDataCmp> RecordData; //needs a pointer to avoid default ctor of Record, which will call glGenTexture
+typedef RecordData::iterator Iter;
+typedef RecordData::const_iterator CIter;
+
+struct TexDBData : public RecordData
+{
+};
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -20,49 +57,28 @@
 TexDB::TexDB( unsigned int MemorySize )
 {
     memSize = MemorySize;
-    numberOfTexSections = MemorySize >> 15; // ( 32 * 1024 );
+    numberOfTexSections = MemorySize >> ADDR_SHIFT; 
     memory = new FxU8[MemorySize];
 
-    m_first = new Record*[ numberOfTexSections ];
-
-    for ( unsigned int i = 0; i < numberOfTexSections; i++ )
-    {
-        m_first[ i ] = NULL;
-    }
+    m_first = new TexDBData[ numberOfTexSections ];
 }
 
 TexDB::~TexDB( void )
 {
-    Record * r;
-
-    for ( unsigned int i = 0; i < numberOfTexSections; i++ )
-    {
-        r = m_first[ i ];
-        
-        while ( r != NULL )
-        {
-            Record * tmp = r;
-            r = r->next;
-            delete tmp;
-        }
-    }
     delete[] m_first;
     delete[] memory;
 }
 
 const TexDB::Record * TexDB::Find(FxU32 startAddress, GrTexInfo *info)
 {
-    Record  * r;
-    FxU32   sect = startAddress >> 15; // ( 32 * 1024 );
+    FxU32   sect = startAddress >> ADDR_SHIFT;
+    const TexDBData& d = m_first[sect];
 
-    for ( r = m_first[ sect ]; r != NULL; r = r->next )
-    {
-        if ( r->Match( startAddress, info) )
-        {
-            LOGD(UTEX,  "Found tex %d\n", r->texNum );
-            return r;
-        }
-    }
+    TexDB::Record dummy(startAddress, info);
+    
+    CIter i = d.find(&dummy);
+    if( i != d.end() )
+        return *i;
 
     LOGD(UTEX,  "Tex not found\n" );
     return NULL;
@@ -70,27 +86,27 @@ const TexDB::Record * TexDB::Find(FxU32 startAddress, GrTexInfo *info)
 
 void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress)
 {
-    Record  ** p;
     FxU32   stt_sect;
     FxU32   end_sect;
 
-    stt_sect = startAddress >> 15; // ( 32 * 1024 );
+    stt_sect = startAddress >> ADDR_SHIFT;
 
    /*
     * Textures can be as large as 128K, so
     * one that starts 3 sections back can
     * extend into this one.
     */
-    if ( stt_sect < 4 )
+    const int span = (128*1024 / ADDR_SHIFT) + 1;
+    if ( stt_sect < span )
     {
         stt_sect = 0;
     }
     else
     {
-        stt_sect -= 4;
+        stt_sect -= span;
     }
  
-    end_sect = endAddress >> 15; // ( 32 * 1024 );
+    end_sect = endAddress >> ADDR_SHIFT;
 
     if ( end_sect >= numberOfTexSections )
     {
@@ -99,16 +115,13 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress)
 
     for ( FxU32 i = stt_sect; i <= end_sect; i++ )
     {
-        p = &( m_first[ i ] );
-        while ( *p != NULL )
+        TexDBData& d = m_first[ i ];
+        for(Iter i = d.begin(); i != d.end(); )
         {
-            Record * r = *p;
-            
+            Record * r = *i;
             if ( ( startAddress < r->endAddress ) && 
                  ( r->startAddress < endAddress ) )
             {
-                *p = r->next;
-
                 LOGD(UTEX,  "Wipe tex %d\n", r->texNum );
 
                 for(int tmu = 0; tmu < OPENGLIDE_NUM_TMU; ++tmu)
@@ -117,30 +130,35 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress)
                         TexDB_TMU[tmu] = NULL;
                 }
                 delete r;
+                i = d.erase(i);
             }
             else
-            {
-                p = &(r->next);
-            }
+                ++i;
         }
     }
 }
 
 const TexDB::Record *  TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info)
 {
-    Record  *r = new Record( );
+
     FxU32   sect;
+    sect = startAddress >> ADDR_SHIFT;
 
-    sect = startAddress >> 15; // 32 * 1024
-
+    Record* r = new Record( );
     r->startAddress = startAddress;
     r->endAddress = endAddress;
     r->info = *info;
     r->hash = 0;
     r->tmu = tmu;
 
-    r->next = m_first[ sect ];
-    m_first[ sect ] = r;
+    pair<Iter,bool> ret = m_first[ sect ].insert(r);
+    if(!ret.second)
+    {
+        LOGE(DEFAULT|TEXTURE, "TexDB::Add: same record exist: tmu=%x a=%x e=%x f=%x l=%x aspect=%x\n", 
+            tmu, startAddress, endAddress, info->format, info->largeLod, info->aspectRatio);
+        delete r;
+        return NULL; //make it crash. should not go to this point.
+    }
 
     LOGD(UTEX, "Add tex %d\n", r->texNum );
 	return r;
@@ -149,20 +167,16 @@ const TexDB::Record *  TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 end
 
 void TexDB::Clear( void )
 {
-    Record  * r;
-
     for ( unsigned int i = 0; i < numberOfTexSections; i++ )
     {
-        r = m_first[ i ];
+        RecordData& d = m_first[ i ];
         
-        while ( r != NULL )
+        while ( !d.empty() )
         {
-            Record *tmp = r;
-            r = r->next;
-            delete tmp;
+            Iter i = d.begin();
+            delete *i;
+            d.erase(i);
         }
-
-        m_first[ i ] = NULL;
     }
 }
 
@@ -171,9 +185,10 @@ void TexDB::VisitRecords(IRecordVisitor* v)
     v->prepare();
     for(unsigned i = 0; i < numberOfTexSections; ++i)
     {
-        for (Record* r = m_first[ i ]; r != NULL; r = r->next )
+        RecordData& d = m_first[ i ];
+        for(Iter it = d.begin(); it != d.end(); ++it)
         {
-            v->visit(r);
+            v->visit(*it);
         }
     }
     v->endvisit();
@@ -188,23 +203,21 @@ TexDB::Record::Record( )
    glGenTextures( 1, &texNum );
 }
 
+TexDB::Record::Record(FxU32 addr, GrTexInfo *inf)
+{
+    startAddress = addr;
+    info = *inf;
+    texNum = 0;
+}
+
 TexDB::Record::~Record( void )
 {
-    ENSURE_GLCONTEXT();
-
-   glDeleteTextures( 1, &texNum );
-
+    if(texNum)
+    {
+        ENSURE_GLCONTEXT();
+        glDeleteTextures( 1, &texNum );
+    }
 }
-
-bool TexDB::Record::Match( FxU32 stt, GrTexInfo *inf)
-{
-   return ( ( startAddress == stt ) && 
-            ( inf->largeLod == info.largeLod ) && 
-            ( inf->aspectRatio == info.aspectRatio ) && 
-            ( inf->format == info.format )
-			);
-}
-
 
 //TexDB_FilterClampChanger helper class
 
