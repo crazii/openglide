@@ -89,7 +89,7 @@ dnl OS flag define test
 osflag=""
 case "$host" in
     *cygwin* | *mingw32*) 
-        CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++ -mwin32 -DWIN32 -I\$(top_srcdir)/platform/windows"
+        CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++ -march=pentium-mmx -mwin32 -DWIN32 -DWINVER=0x0400 -I\$(top_srcdir)/platform/windows"
         LIBS="$LIBS -luser32 -lgdi32 -lopengl32 -lglu32"
         #DLLFLAGS="-avoid-version -Wc,-def -Wc,Glide2x.def"
         ;;

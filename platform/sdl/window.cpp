@@ -107,7 +107,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &height);
     if ( height > 16 ) {
-        CFG_SetInt("PrecisionFix", 0);
+        CFG_SetInt("render.PrecisionFix", 0);
     }
 
     if(SDL_GetGammaRamp(old_ramp.red, old_ramp.green, old_ramp.blue) != -1)

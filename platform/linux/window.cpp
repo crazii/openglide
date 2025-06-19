@@ -215,7 +215,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             aux_buffer = (GLfloat*) malloc (sizeof(*aux_buffer) * width * height * 3/*RGB*/);
     }
 
-    CFG_SetInt("PrecisionFix", 0);
+    CFG_SetInt("render.PrecisionFix", 0);
     return true;
 }
 

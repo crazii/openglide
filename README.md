@@ -9,12 +9,11 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
     - Windowed & Fullscreen mode with scale methods.
     - VSync.
     - Compeleting features and bugfixes (WIP).
-        - glDrawArrays bug
-        - Alpha test bug
-        - Missing triangles/polygons bug
-        - TMU improvements (WIP)
-        - Alpha/Color Combine functions (planned)
+        - glDrawArrays fix and other bugfixes
+        - TMU improvements (2 TMUs to be tested)
         - Optimizations (WIP)
+        - Glide3x (WIP)
+        - Alpha/color/texture Combine functions (planned)
 
 The code still uses OpenGL 1.1 with extensions to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:
@@ -23,7 +22,7 @@ However, the recommended way to build win32 dll is:
 ./configure --host=i686-w64-mingw32
 ``  
 
-The minimal platform of mingw32 build is not tested.  
+The minimal platform of mingw32 build is not tested yet.  
 
 To build the linux library, just use  
 ``

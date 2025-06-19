@@ -69,8 +69,8 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     {
         if(full_screen == 2) //desktop
         {
-            ResetScreenMode();
-            GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, full_screen);
+            //ResetScreenMode();
+            //GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, full_screen);
             SetWindowLong(hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
@@ -87,7 +87,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     }
     else
     {
-        ResetScreenMode();
+        //ResetScreenMode();
         RECT workarea = {0};
         SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
         workarea_w = workarea.right - workarea.left;
@@ -162,7 +162,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     if ( pfd.cDepthBits > 16 )
     {
-        CFG_SetInt("PrecisionFix", FALSE);
+        CFG_SetInt("render.PrecisionFix", FALSE);
     }
 
     HDC pDC = GetDC( NULL );
@@ -201,8 +201,11 @@ void FinaliseOpenGLWindow( void)
     }
 }
 
-void GetDesktopResolution(FxU32& w, FxU32& h, FxBool fullscreen)
+void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
 {
+    if(full_screen == 0 || full_screen == 2) //windowed, or force desktop
+        ResetScreenMode();
+
     if(fullscreen)
     {
         DEVMODE fsmode;
@@ -213,28 +216,29 @@ void GetDesktopResolution(FxU32& w, FxU32& h, FxBool fullscreen)
             w = fsmode.dmPelsWidth;
             h = fsmode.dmPelsHeight;
         }
-        return;
     }
+    else
+    {
+        RECT workarea = {0};
+        SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
+        w = workarea.right - workarea.left;
+        h = workarea.bottom - workarea.top;
 
-    RECT workarea = {0};
-    SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
-    w = workarea.right - workarea.left;
-    h = workarea.bottom - workarea.top;
+        RECT rect;
+        rect.left = 0;
+        rect.right = 800;
+        rect.top = 0;
+        rect.bottom = 600;
 
-    RECT rect;
-    rect.left = 0;
-    rect.right = 800;
-    rect.top = 0;
-    rect.bottom = 600;
+        RECT adj = rect;
+        AdjustWindowRectEx( &adj, 
+                            WS_OVERLAPPED|WS_BORDER|WS_CAPTION,
+                            FALSE,
+                            WS_EX_APPWINDOW);
 
-    RECT adj = rect;
-    AdjustWindowRectEx( &adj, 
-                        WS_OVERLAPPED|WS_BORDER|WS_CAPTION,
-                        FALSE,
-                        WS_EX_APPWINDOW);
-
-    w -= (adj.right-adj.left)-(rect.right-rect.left); //adj.w - rect.w
-    h -= (adj.bottom-adj.top)-(rect.bottom-rect.top); //adj.h - rect.h
+        w -= (adj.right-adj.left)-(rect.right-rect.left); //adj.w - rect.w
+        h -= (adj.bottom-adj.top)-(rect.bottom-rect.top); //adj.h - rect.h
+    }
 }
 
 void SetGamma(float value)

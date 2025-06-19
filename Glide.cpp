@@ -85,31 +85,31 @@ void InitLib( void )
         "0: don't keep aspect, just use desktop resolution, will be stretched for wide screen.\n"
         "1: fit either desktop width or height, but not pixel perfect for wide screen, maybe 1 pixel bias.\n"
         "2: integer scale, no precision loss", 1);
-    CFG_AddInt("PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
+    CFG_AddInt("render.PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
         "Only needed if your desktop color is 16 bit.", 1);
-    CFG_AddInt("GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
+    CFG_AddInt("texture.GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
         "To disable mipmaps, set ext.GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
-    CFG_AddInt("IgnorePaletteChange", "", 0);
-    CFG_AddInt("Wrap565to5551", "", 0);
+    CFG_AddInt("texture.IgnorePaletteChange", "", 0);
+    CFG_AddInt("texture.Wrap565to5551", "", 0);
     snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);
-    CFG_AddInt("MemTexSize", buff, 16 /*OGL_MAX_TEXTURE_BUFFER*/);
+    CFG_AddInt("glide.MemTexSize", buff, 16 /*OGL_MAX_TEXTURE_BUFFER*/);
     snprintf(buff, sizeof(buff)-1, "Framebuffer memory size in MB, range [%d-%d]", OGL_MIN_FRAME_BUFFER, OGL_MAX_FRAME_BUFFER);
-    CFG_AddInt("MemFBSize", buff, 8 /*OGL_MAX_FRAME_BUFFER*/);
-    CFG_AddInt("SkipSplash", "skip 3DFX logo on startup", 0);
+    CFG_AddInt("glide.MemFBSize", buff, 8 /*OGL_MAX_FRAME_BUFFER*/);
+    CFG_AddInt("glide.SkipSplash", "skip 3DFX logo on startup", 0);
 
     //verify existed config
-    int texmem = CFG_GetInt("MemTexSize", OGL_MAX_TEXTURE_BUFFER);
-    int fbmem = CFG_GetInt("MemFBSize", OGL_MAX_FRAME_BUFFER);
+    int texmem = CFG_GetInt("glide.MemTexSize", OGL_MAX_TEXTURE_BUFFER);
+    int fbmem = CFG_GetInt("glide.MemFBSize", OGL_MAX_FRAME_BUFFER);
     
     if ( ( texmem < OGL_MIN_TEXTURE_BUFFER ) || 
          ( texmem > OGL_MAX_TEXTURE_BUFFER ) )
     {
-        CFG_SetInt("MemTexSize", OGL_MAX_TEXTURE_BUFFER);
+        CFG_SetInt("glide.MemTexSize", OGL_MAX_TEXTURE_BUFFER);
     }
 
     if ( ( fbmem < OGL_MIN_FRAME_BUFFER ) || ( fbmem > OGL_MAX_FRAME_BUFFER ) )
     {
-        CFG_SetInt("MemFBSize", OGL_MAX_FRAME_BUFFER);
+        CFG_SetInt("glide.MemFBSize", OGL_MAX_FRAME_BUFFER);
     }
 }
 
@@ -259,16 +259,22 @@ void EnableGLTexture(int tmu, bool enable)
     }
 
     if(enable)
+    {
         glEnable(GL_TEXTURE_2D);
+        LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
+    }
     else
+    {
         glDisable(GL_TEXTURE_2D);
+        LOGD(TEXTURE, "disable texture at tmu: %d\n", tmu);
+    }
 
     //always restore to default slot
     if(p_glActiveTextureARB)
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
 
     OpenGL.ActiveTMUBits[tmu] = enable;
-    //care full about ActiveTMUs as for loop couter, it may change,
+    //careful about ActiveTMUs as for loop couter, it may change,
     //usually it's OK
     for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
     {

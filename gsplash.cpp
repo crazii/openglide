@@ -741,12 +741,12 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
       ((y+h) > Glide.WindowHeight) ) 
     return;
   if ( Glide.WindowWidth == 640 ) {
-    if ( CFG_GetInt("MemFBSize") == 1 ) {
+    if ( CFG_GetInt("glide.MemFBSize") == 1 ) {
       return;
     }
   } else if ( Glide.WindowWidth == 800 ) {
-    if ( ( CFG_GetInt("MemFBSize") == 1 ) ||
-        ( CFG_GetInt("MemFBSize") == 2 ) ) {
+    if ( ( CFG_GetInt("glide.MemFBSize") == 1 ) ||
+        ( CFG_GetInt("glide.MemFBSize") == 2 ) ) {
       return;
     }
   }

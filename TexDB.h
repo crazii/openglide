@@ -90,6 +90,8 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
 {
     GrChipID_t tmu;
     GrTexInfo info;
+    FxU32 start_addr;
+    FxU32 end_addr;
     TexDB::IRecordVisitor* impl;
     virtual void prepare() {impl->prepare();}
     virtual void visit(const TexDB::Record* record)
@@ -97,7 +99,9 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
         if(record->tmu == tmu && 
             record->info.largeLod == info.largeLod && 
             record->info.aspectRatio == info.aspectRatio && 
-            record->info.format == info.format)
+            record->info.format == info.format &&
+            record->startAddress == start_addr &&
+            record->endAddress == end_addr)
         {
             impl->visit(record);
         }

@@ -244,6 +244,8 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
     v.info.smallLod = mm_info[mmid].lod_min;
     v.info.aspectRatio = mm_info[mmid].aspect_ratio;
     v.info.format = mm_info[mmid].format;
+    v.start_addr = mm_start[mmid] + Textures[v.tmu]->GetTMUStartAddr();
+    v.end_addr = mm_end[mmid] + Textures[v.tmu]->GetTMUStartAddr();
     v.impl = &m;
     TDB->VisitRecords(&v);
 

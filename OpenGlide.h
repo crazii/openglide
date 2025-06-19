@@ -255,7 +255,7 @@ struct OpenGLStruct
     bool                    AlphaBuffer;
     bool                    ChromaKey;
     int                     MultiTextureTMUs; //constant
-    FxBool                  ActiveTMUBits[OPENGLIDE_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
+    bool                    ActiveTMUBits[OPENGLIDE_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
@@ -275,15 +275,6 @@ extern FxU32            Frame;
 extern double           Fps;
 extern double           FpsAux;
 
-#define OpenGL_IsAlphaTest_Enable() (OpenGL.AlphaTexture && (OpenGL.AlphaTestFunction != GL_ALWAYS))
-#define OpenGL_EnableTMUs(_enable) do { \
-    int count = 0; \
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) \
-        if( Glide.ValidTMUBits[i] ) count = i+1; /*ignore gaps*/\
-    for(int j = 0; j < count; ++j) \
-        EnableGLTexture(j, (_enable)); \
-} while(0)
-
 // Genral Prototypes
 void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
 void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A );
@@ -294,8 +285,21 @@ void InitOpenGL( void );
 void InitLib( void );   //library setup: logs/configs
 
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ValidTMUBits & ActiveTMUs change here.
+//OpenGL_EnableTMU should be always used.
 void EnableGLTexture(int tmu, bool enable);
 
 int DetectMMX();
+
+#define OpenGL_IsAlphaTest_Enable() (OpenGL.AlphaTexture && (OpenGL.AlphaTestFunction != GL_ALWAYS))
+
+#define OpenGL_EnableTMU(tmu, _enable) do {if(OpenGL.ActiveTMUBits[tmu] != (bool)(_enable)) EnableGLTexture(tmu, (_enable)); } while(0)
+
+#define OpenGL_EnableTMUs(_enable) do { \
+    int count = 0; \
+    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) \
+        if( Glide.ValidTMUBits[i] ) count = i+1; /*ignore gaps*/\
+    for(int j = 0; j < count; ++j) \
+        OpenGL_EnableTMU(j, (_enable)); \
+} while(0)
 
 #endif

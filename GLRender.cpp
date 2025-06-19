@@ -172,11 +172,6 @@ void RenderDrawTriangles( void )
         OGLState::apply_all();
         return;
     }
-
-    if ( OpenGL.Blend )
-        glEnable( GL_BLEND );
-    else
-        glDisable( GL_BLEND );
     
     if( !OpenGL.Blend && Glide.State.ChromaKeyMode )
     {
@@ -331,10 +326,10 @@ void RenderDrawTriangles( void )
             p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
                                     OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
         }
-        if ( OpenGL.Blend )
-            glEnable( GL_BLEND );
-        else
+        if ( !OpenGL.Blend )
             glDisable( GL_BLEND );
+        if(OpenGL.ActiveTMUs)
+            glEnable( GL_TEXTURE_2D );
         if ( Glide.State.DepthBiasLevel )
         {
             glPolygonOffset( 1.0f, OpenGL.DepthBiasLevel );
@@ -610,7 +605,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     }
     else
     {
-        static bool precisionFix = !!CFG_GetInt("PrecisionFix");
+        static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
        /*
         * For silly values of oow, depth buffering doesn't
         * seem to work, so map them to a sensible z.  When
@@ -1113,7 +1108,7 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     }
     else
     {
-        static bool precisionFix = !!CFG_GetInt("PrecisionFix");
+        static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
        /*
         * For silly values of oow, depth buffering doesn't
         * seem to work, so map them to a sensible z.  When
@@ -1493,7 +1488,7 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     }
     else
     {
-        static bool precisionFix = !!CFG_GetInt("PrecisionFix");
+        static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
         // if ( a->oow > 1.0f )
         // {
         //     pV->az = 1.0f;

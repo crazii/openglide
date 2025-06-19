@@ -81,7 +81,7 @@ grTexSource( GrChipID_t tmu,
         Glide.State.TextureCombineAFunction[tmu] != GR_COMBINE_FUNCTION_ZERO);
 
     Glide.ValidTMUBits[tmu] = enable;
-    EnableGLTexture(tmu, enable);
+    OpenGL_EnableTMU(tmu, enable);
 }
 
 //*************************************************
@@ -222,7 +222,8 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
-    if(changed)
+    //we always make it ready on grTexSource, but adding ready check is suited for more cases
+    if(changed && Textures[tmu]->IsReady())
         Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexClampMode" );
 }
@@ -296,7 +297,8 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_POINT_SAMPLED:    OpenGL.MagFilterMode[tmu] = GL_NEAREST;      break;
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
-    if(changed)
+    //we always make it ready on grTexSource, but adding ready check is suited for more cases
+    if(changed && Textures[tmu]->IsReady())
         Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexFilterMode" );
 }
@@ -443,7 +445,7 @@ grTexCombine( GrChipID_t tmu,
 
     Glide.ValidTMUBits[tmu] =  TexSourced[tmu] &&
         ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
-    EnableGLTexture(tmu, Glide.ValidTMUBits[tmu]);
+    OpenGL_EnableTMU(tmu, Glide.ValidTMUBits[tmu]);
 }
 
 //*************************************************

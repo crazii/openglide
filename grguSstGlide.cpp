@@ -112,7 +112,7 @@ grGlideInit( void )
 
     RenderInitialize( );
 
-    Glide.TextureMemory = CFG_GetInt("MemTexSize") * 1024 * 1024;
+    Glide.TextureMemory = CFG_GetInt("glide.MemTexSize") * 1024 * 1024;
 
     TDB = new TexDB(Glide.TextureMemory);
     if ( TDB == NULL || TDB->GetMem() == NULL)
@@ -170,9 +170,7 @@ grGlideSetState( const GrState *state )
 {
     LOGD(PARTDONE, "grGlideSetState( --- )\n" );
 
-    GlideState StateTemp;
-
-    CopyMemory( &StateTemp, state, sizeof( GlideState ) );
+    const GlideState& StateTemp = *(const GlideState*)state;
 
     Glide.State.ColorFormat = StateTemp.ColorFormat;
 
@@ -216,9 +214,7 @@ grGlideSetState( const GrState *state )
 FX_ENTRY void FX_CALL
 grGlideGetState( GrState *state )
 {
-
     LOGD(PARTDONE, "grGlideGetState( --- )\n" );
-
 
     CopyMemory( state, &Glide.State, sizeof( GlideState ) );
 }
@@ -282,17 +278,7 @@ grSstWinOpen(   FxU hwnd,
     // Initing OpenGL Window
     OpenGL.WindowWidth = Glide.WindowWidth;
     OpenGL.WindowHeight = Glide.WindowHeight;
-    
-    if ( !InitWindow( hwnd ) )
-    {
-        return FXFALSE;
-    }
-    {
-		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
-			Textures[i] = new PGTexture( i, TDB );
-	}
-
-    GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
+    ChangeDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
 	OpenGL.ClipOffsetX = OpenGL.ClipOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
@@ -343,6 +329,15 @@ grSstWinOpen(   FxU hwnd,
     LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
         OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY,
         OpenGL.ScaleX, OpenGL.ScaleY);
+    
+    if ( !InitWindow( hwnd ) )
+    {
+        return FXFALSE;
+    }
+    {
+		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
+			Textures[i] = new PGTexture( i, TDB );
+	}
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
@@ -400,9 +395,6 @@ grSstWinOpen(   FxU hwnd,
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
     grSstOrigin( org_loc );
-    grTexClampMode( 0, GR_TEXTURECLAMP_WRAP, GR_TEXTURECLAMP_WRAP );
-    grTexMipMapMode( 0, GR_MIPMAP_DISABLE, FXFALSE );
-    grTexFilterMode( 0, GR_TEXTUREFILTER_BILINEAR, GR_TEXTUREFILTER_BILINEAR );
     grChromakeyMode( GR_CHROMAKEY_DISABLE );
     grFogMode( GR_FOG_DISABLE );
     grCullMode( GR_CULL_DISABLE );
@@ -420,8 +412,13 @@ grSstWinOpen(   FxU hwnd,
                     GR_COMBINE_OTHER_CONSTANT,
                     FXFALSE );
     for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+    {
+        grTexClampMode( GR_TMU0+j, GR_TEXTURECLAMP_WRAP, GR_TEXTURECLAMP_WRAP );
+        grTexMipMapMode( GR_TMU0+j, GR_MIPMAP_DISABLE, FXFALSE );
+        grTexFilterMode( GR_TMU0+j, GR_TEXTUREFILTER_BILINEAR, GR_TEXTUREFILTER_BILINEAR );
         grTexCombine( GR_TMU0+j,GR_COMBINE_FUNCTION_LOCAL, GR_COMBINE_FACTOR_NONE,
                 GR_COMBINE_FUNCTION_LOCAL, GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE );
+    }
     grAlphaControlsITRGBLighting( FXFALSE );
     grAlphaBlendFunction( GR_BLEND_ONE, GR_BLEND_ZERO, GR_BLEND_ONE, GR_BLEND_ZERO );
     grColorMask( FXTRUE, FXFALSE );
@@ -449,7 +446,7 @@ grSstWinOpen(   FxU hwnd,
     glFinish( );
 
     // Show the splash screen? (code copied from the linux driver src)
-    static int SkipSplash = CFG_GetInt("SkipSplash", 0);
+    static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0);
     if (!SkipSplash)
     {
         grSplash(0.0f, 0.0f, 
@@ -545,19 +542,19 @@ FX_ENTRY FxBool FX_CALL
 grSstQueryHardware( GrHwConfiguration *hwconfig )
 {
 
-    LOGD(DONE, "grSstQueryHardware( --- )\n" );
+    LOGD(DONE|INIT, "grSstQueryHardware( --- )\n" );
 
 
     hwconfig->num_sst = 1;
     hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
 //  hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.fbRam = CFG_GetInt("MemFBSize");
+    hwconfig->SSTs[0].sstBoard.VoodooConfig.fbRam = CFG_GetInt("glide.MemFBSize");
     hwconfig->SSTs[0].sstBoard.VoodooConfig.fbiRev = 2;
     hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = 1;
 //  hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = 2;
     hwconfig->SSTs[0].sstBoard.VoodooConfig.sliDetect = FXFALSE;
     hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRev = 1;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRam = CFG_GetInt("MemTexSize");
+    hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRam = CFG_GetInt("glide.MemTexSize");
 
     return FXTRUE;
 }

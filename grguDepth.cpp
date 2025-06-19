@@ -148,7 +148,7 @@ grDepthBiasLevel( FxI16 level )
 
     RenderDrawTriangles( );
 
-    glPolygonOffset(2.0f, OpenGL.DepthBiasLevel*10);
+    glPolygonOffset(1.0f, OpenGL.DepthBiasLevel);
 
     if ( level != 0 )
     {

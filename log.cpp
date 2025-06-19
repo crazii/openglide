@@ -46,9 +46,9 @@ char logfilename[256];
 bool LOG_Init(const char* logfile)
 {
     //override log file
-    CFG_AddString("_LogFile", "Logfile overrides. not actually needed, but can be set to a RAMdisk to improve debugging.\n"
+    CFG_AddString("debug.LogFile", "Logfile overrides. not actually needed, but can be set to a RAMdisk to improve debugging.\n"
         "if running in WINE, the RAMdisk needs to be mounted as a wine drive.", "");
-    const char* overrides = CFG_GetString("_LogFile");
+    const char* overrides = CFG_GetString("debug.LogFile");
     if(*overrides)
         logfile = overrides;
 
@@ -76,18 +76,18 @@ bool LOG_Init(const char* logfile)
     LOGM(INIT, "Time: %s\n", buff);
 	LOGM(INIT, "Log Inited: %s\n", logfilename);
 
-    CFG_AddString("_LogPrefix", "log output switches for prefixes.", DEF_LOG_PREFIX);
+    CFG_AddString("debug.LogPrefix", "log output switches for prefixes.", DEF_LOG_PREFIX);
     int i;
     char* p = buff;
     for(i = 0; i < ARRAYSIZE(DEF_LOG_CHANNEL); ++i)
     {
         p += snprintf(p, sizeof(buff)-1-(p-buff), " %s,", channel_names[BSF(DEF_LOG_CHANNEL[i])]);
     }
-    CFG_AddString("_LogChannel", "log switches for channels. each item should be in the form of \" N,\".\n"
+    CFG_AddString("debug.LogChannel", "log switches for channels. each item should be in the form of \" N,\".\n"
         "The log options are for debug purpose, don't touch them unless you know what you are doing.", buff);
 
-    const char* logprefix = CFG_GetString("_LogPrefix");
-    const char* channels = CFG_GetString("_LogChannel");
+    const char* logprefix = CFG_GetString("debug.LogPrefix");
+    const char* channels = CFG_GetString("debug.LogChannel");
     LOGM(INIT, "Log prefixes: %s\n", logprefix);
     LOGM(INIT, "Log channels: %s\n", channels);
     LOGM(INIT, LOG_SEPARATE);

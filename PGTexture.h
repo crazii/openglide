@@ -48,6 +48,7 @@ public:
     inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
     inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
+    inline bool IsReady() const {return m_texNum != 0;}
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();
@@ -74,6 +75,7 @@ private:
 
     GrChipID_t      m_tmu;
     bool            m_palette_dirty;
+    bool            m_table_dirty;
     FxU32           m_palette_hash;
     TexDB *         m_db; //not owner
     GrChromakeyMode_t m_chromakey_mode;
@@ -87,7 +89,7 @@ private:
     FxU32           m_startAddress;
     FxU32           m_evenOdd;
     GrTexInfo       m_info;
-    GLuint          m_texNum;
+    GLuint          m_texNum; //GL texture name, minimal 1, invalid:0
     TexDB::TexMode* m_pmode;
     FxU32           m_palette[ 256 ];
     GrNCCTable_t    m_ncc_select;

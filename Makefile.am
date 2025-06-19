@@ -38,7 +38,8 @@ glide2x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	cfg.o \
 	./platform/windows/.libs/libwindows.a
 
-	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lwinpthread -dynamic -Wl,--enable-auto-image-base -def Glide2x.def
+	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \
+		-Wl,--subsystem,windows:0x0400 -def Glide2x.def
 
 CLEANFILES = glide2x.dll
 

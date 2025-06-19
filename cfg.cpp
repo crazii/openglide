@@ -1,4 +1,5 @@
 #include "OpenGlide.h"
+#include "platform/error.h"
 #undef min
 #undef max
 #include <string>
@@ -57,13 +58,24 @@ bool CFG_Init(const char* fn, const char* infoheader)
     char buff[1024];
 
     #ifdef __WIN32__
-    snprintf( buff, sizeof(buff)-1, "C:\\Users\\%s\\AppData\\Local\\" LIBNAME, getenv("USERNAME"));
-	CreateDirectory(buff, NULL);
+    const char* user = getenv("USERNAME");
+    const char* userprofile = getenv("USERPROFILE");
+    //defulat location
+    snprintf( buff, sizeof(buff)-1, "%s\\AppData\\Local" /*\\" LIBNAME*/, userprofile); //change: don't use subfolder
+    //4.x
+    if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
+        snprintf( buff, sizeof(buff)-1, "C:\\Windows\\Profiles\\%s" /*\\" LIBNAME*/, user);
+    if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
+    {
+        LOGE(INIT, "cannot determine use profile path.\n");
+        ReportError("cannot determine use profile path.\n");
+        exit(1);
+    }
     int len = strlen(buff);
     buff[len++] = '\\';
     #else
-    snprintf( buff, sizeof(buff)-1, "/home/%s/.config/" LIBNAME, getenv("$HOME"));
-	mkdir(buff, S_IRWXU);
+    snprintf( buff, sizeof(buff)-1, "/home/%s/.config" /*"/" LIBNAME*/, getenv("$HOME")); //change: don't use subfolder
+	//mkdir(buff, S_IRWXU);
     int len = strlen(buff);
     buff[len++] = '/';
     #endif
