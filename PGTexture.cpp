@@ -19,7 +19,6 @@
 #define OGL_LOAD_CREATE_TEXTURE( compnum, compformat, comptype, texdata )   \
     {                                                                       \
         ENSURE_GLCONTEXT();                                                 \
-        static int genmip = CFG_GetInt("texture.GenMipMaps");				\
         glTexImage2D( GL_TEXTURE_2D, texVals.lod, compnum,                  \
                     texVals.width, texVals.height,                          \
                     0, compformat, comptype, texdata );                     \
@@ -32,7 +31,7 @@
     }
 
 
-void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
+static void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
 {
     ENSURE_GLCONTEXT();
 
@@ -78,7 +77,11 @@ PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
 {
     m_tmu = tmu;
     m_db = db;
-    m_palette_dirty = true;
+
+    m_table_dirty[GR_TEXTABLE_NCC0] = 
+    m_table_dirty[GR_TEXTABLE_NCC1] = 
+    m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+
     m_valid = false;
     m_chromakey_mode = GR_CHROMAKEY_DISABLE;
     m_ncc_select = GR_NCCTABLE_NCC0;
@@ -123,7 +126,6 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         // Glidos never defines an extension texture unless it intends to use
         // it, so we can create the OpenGL texture here and not bother to
         // copy anything to the virtual glide texture memory
-        GLuint  texNum;
         TexValues  texVals;
 
         texVals.width = texInfo[ info->aspectRatio ][ info->largeLod ].width;
@@ -131,18 +133,16 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         texVals.nPixels = texInfo[ info->aspectRatio ][ info->largeLod ].numPixels;
         texVals.lod = 0;
 
-        m_db->WipeRange( startAddress, mip_offset, 0 );
+        m_db->WipeRange( startAddress, mip_offset);
 
-        TexDB::TexMode mode;
-        mode.glide_sclamp = Glide.State.SClampMode[m_tmu];
-        mode.glide_tclamp = Glide.State.TClampMode[m_tmu];
-        mode.glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-        mode.glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-        TexDB::TexMode* pmode = &mode;
+        const TexDB::Record* r = m_db->Add(m_tmu, startAddress, mip_offset, info);
 
-        m_db->Add(m_tmu, startAddress, mip_offset, info, &pmode, 0, &texNum, NULL);
+        r->glide_sclamp = Glide.State.SClampMode[m_tmu];
+        r->glide_tclamp = Glide.State.TClampMode[m_tmu];
+        r->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+        r->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
 
-        glBindTexture( GL_TEXTURE_2D, texNum );
+        glBindTexture( GL_TEXTURE_2D, r->texNum );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
     
@@ -152,6 +152,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         if ( GLExt._GL_SGIS_generate_mipmap )
             glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
 
+        static int genmip = CFG_GetInt("texture.GenMipMaps");
         OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA, GL_UNSIGNED_BYTE, info->data );
     }
     else
@@ -167,7 +168,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         
         // Any texture based on memory crossing this range
         // is now out of date
-        m_db->WipeRange( startAddress, mip_offset, 0 );
+        m_db->WipeRange( startAddress, mip_offset);
     }
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
@@ -223,7 +224,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
         FxU8 *mip_memory = m_db->GetMem() + mip_offset - mip_size;
         memcpy( mip_memory + start * stride, info->data, (end - start + 1) * stride );
 
-        m_db->WipeRange( startAddress, mip_offset, 0 );
+        m_db->WipeRange( startAddress, mip_offset);
     }
     else
         LOGE(TEXTURE, "DownloadMipMapPartial: mem out of range: a=%x s=%x e=%x, sr=%x, er=%x fmt=%x aspect=%x, lod=%x tmu=%x,%x\n", 
@@ -243,33 +244,32 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
     #else
     //new sourced tex will be changed to this settings. see MakeReady()
     //here we just change the sourced one, in case clients source & change filterclamp
-    if(m_valid && m_texNum)
+    if(m_valid && IsReady())
     {
         GLuint oldbinding;
-        assert(m_pmode);
         glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&oldbinding);
 
-        glBindTexture( GL_TEXTURE_2D, m_texNum);
+        glBindTexture( GL_TEXTURE_2D, TexDB_TMU[m_tmu]->texNum);
 
-        if(m_pmode->glide_sclamp != Glide.State.SClampMode[m_tmu])
+        if(TexDB_TMU[m_tmu]->glide_sclamp != Glide.State.SClampMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-            m_pmode->glide_sclamp = Glide.State.SClampMode[m_tmu];
+            TexDB_TMU[m_tmu]->glide_sclamp = Glide.State.SClampMode[m_tmu];
         }
-        if(m_pmode->glide_tclamp != Glide.State.TClampMode[m_tmu])
+        if(TexDB_TMU[m_tmu]->glide_tclamp != Glide.State.TClampMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-            m_pmode->glide_tclamp = Glide.State.TClampMode[m_tmu];
+            TexDB_TMU[m_tmu]->glide_tclamp = Glide.State.TClampMode[m_tmu];
         }
-        if(m_pmode->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
+        if(TexDB_TMU[m_tmu]->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-            m_pmode->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+            TexDB_TMU[m_tmu]->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
         }
-        if(m_pmode->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+        if(TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-            m_pmode->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
+            TexDB_TMU[m_tmu]->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
         }
 
         glBindTexture( GL_TEXTURE_2D, oldbinding );
@@ -287,7 +287,7 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
     m_hAspect = texAspects[ info->aspectRatio ].h;
 
     m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
-    m_texNum = 0;
+    TexDB_TMU[m_tmu] = NULL;
     //m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_tmu_endaddr );
     if(!m_valid)
         LOGE(TEXTURE, "invalid texture mem: %x %x, tmu%d:%x\n", startAddress, TextureMemRequired( evenOdd, info ), m_tmu, m_db->GetMemSize());
@@ -295,7 +295,9 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 
 void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int count )
 {
-    //TODO: need update all table textures, not only current used one.
+    //NOTE: the palette texture are lazy updated on each time of MakeReady(), by
+    //comparing the texture palette hash to current palette hash.
+    //same sould be done for NCC tables.
 
     if ( type == GR_TEXTABLE_PALETTE )
     {
@@ -304,9 +306,9 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
               m_palette[ first + i ] = data[ i ]; 
         }
         
-        m_palette_dirty = true;
-        if(m_texNum && (m_info.format == GR_TEXFMT_P_8 || m_info.format == GR_TEXFMT_AP_88))
-            MakeReady();
+        m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+        if(IsReady() && (m_info.format == GR_TEXFMT_P_8 || m_info.format == GR_TEXFMT_AP_88))
+            MakeReady(); //re-apply
     }
     else
     {
@@ -333,31 +335,28 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
                 ncc->qRGB[ i ][ 2 ] |= 0xff00;
         }
 
-        if(m_texNum &&
-            ((m_info.format == GR_TEXFMT_YIQ_422 && type == GR_TEXTABLE_NCC0) || 
-            (m_info.format == GR_TEXFMT_AYIQ_8422 && type == GR_TEXTABLE_NCC1))
+        m_table_dirty[type] = true;
+
+        if(IsReady() && m_ncc_select == type && 
+            ((m_info.format == GR_TEXFMT_YIQ_422 ) || 
+            (m_info.format == GR_TEXFMT_AYIQ_8422))
         )
         {
-            m_table_dirty = true;
-            MakeReady();
+            MakeReady(); //re-apply
         }
     }
 }
 
 bool PGTexture::MakeReady( void )
 {
+    static int genmip = CFG_GetInt("texture.GenMipMaps");
     FxU8        * data;
     TexValues   texVals;
-    GLuint      texNum;
-    GLuint      tex2Num;
     FxU32       size;
-    FxU32       test_hash;
-    FxU32       wipe_hash;
-    bool        palette_changed;
-    bool        * pal_change_ptr;
+    FxU32       hash;
+    int         table_index;
     bool        use_mipmap_ext;
-    bool        use_mipmap_ext2;
-    bool        use_two_textures;
+    bool        dirty;
 
     if( ! m_valid )
     {
@@ -366,25 +365,18 @@ bool PGTexture::MakeReady( void )
 
     ENSURE_GLCONTEXT();
 
-    static int genmip = CFG_GetInt("texture.GenMipMaps");
-    test_hash        = 0;
-    wipe_hash        = 0;
-    palette_changed  = false;
-    use_mipmap_ext   = ( GLExt._GL_SGIS_generate_mipmap || genmip );
-    use_mipmap_ext2  = use_mipmap_ext;
-    use_two_textures = false;
-    pal_change_ptr   = NULL;
-    
     data             = m_db->GetMem() + m_startAddress;
-
     size             = TextureMemRequired( m_evenOdd, &m_info );
+    use_mipmap_ext   = ( GLExt._GL_SGIS_generate_mipmap || genmip );
+    hash = 0;
+    table_index  = -1;
+    dirty = false;
 
     GetTexValues( &texVals );
-    
+
     switch ( m_info.format )
     {
     case GR_TEXFMT_P_8:
-        ApplyKeyToPalette( );
         if ( GLExt._GL_EXT_paletted_texture )
         {
             //
@@ -392,106 +384,86 @@ bool PGTexture::MakeReady( void )
             // to handle paletted textures.
             //
             use_mipmap_ext = false;
-            pal_change_ptr = &palette_changed;
         }
-        else
-        {
-            wipe_hash = m_palette_hash;
-        }
-
-        test_hash = m_palette_hash;
+        table_index = GR_TEXTABLE_PALETTE;
         break;
-
     case GR_TEXFMT_AP_88:
-        ApplyKeyToPalette( );
-        if ( 0 && GLExt._GL_EXT_paletted_texture && GLExt._GL_ARB_multitexture )
-        {
-            use_mipmap_ext   = false;
-            pal_change_ptr   = &palette_changed;
-            use_two_textures = true;
-        }
-        else
-        {
-            wipe_hash = m_palette_hash;
-        }
-
-        test_hash = m_palette_hash;
+        table_index = GR_TEXTABLE_PALETTE;
+        break;
+    case GR_TEXFMT_YIQ_422:
+    case GR_TEXFMT_AYIQ_8422:
+        table_index = m_ncc_select;
         break;
     }
 
+    const TexDB::Record* r = m_db->Find(m_startAddress, &m_info);
+    dirty = (!r);
+
+    if(table_index != -1)
+    {
+        UpdateTableHash( table_index );
+        hash = m_table_hash[table_index];
+        if(GLExt._GL_EXT_paletted_texture && m_info.format == GR_TEXFMT_P_8 && r) //no need update content, just palette upated
+            r->hash = hash;
+        dirty = dirty || (r->hash != hash);
+    }
+
     // See if we already have an OpenGL texture to match this
-    if ( !m_table_dirty && m_db->Find( m_startAddress, &m_info, test_hash,
-                     &texNum, &m_pmode, use_two_textures ? &tex2Num : NULL,
-                     pal_change_ptr ) )
+    if (!dirty)
     {
         if(m_tmu != GR_TMU0)
         {
             assert(p_glActiveTextureARB);
             p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
         }
-        glBindTexture( GL_TEXTURE_2D, texNum );
+        glBindTexture( GL_TEXTURE_2D, r->texNum );
 
-        if ( palette_changed )
-        {
-            p_glColorTableEXT( GL_TEXTURE_2D, GL_RGBA, 256, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_palette );
-        }
-
-        if(m_pmode->glide_sclamp != Glide.State.SClampMode[m_tmu])
+        if(r->glide_sclamp != Glide.State.SClampMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-            LOGD(TEXTURE, "s clamp mode: %x => \n", m_pmode->glide_sclamp, Glide.State.SClampMode[m_tmu]);
-            m_pmode->glide_sclamp = Glide.State.SClampMode[m_tmu];
+            r->glide_sclamp = Glide.State.SClampMode[m_tmu];
         }
-        if(m_pmode->glide_tclamp != Glide.State.TClampMode[m_tmu])
+        if(r->glide_tclamp != Glide.State.TClampMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-            LOGD(TEXTURE, "t clamp mode: %x => \n", m_pmode->glide_sclamp, Glide.State.SClampMode[m_tmu]);
-            m_pmode->glide_tclamp = Glide.State.TClampMode[m_tmu];
+            r->glide_tclamp = Glide.State.TClampMode[m_tmu];
         }
-        if(m_pmode->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
+        if(r->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-            m_pmode->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+            r->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
         }
-        if(m_pmode->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+        if(r->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
         {
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-            m_pmode->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-        }
-
-        if ( use_two_textures )
-        {
-            p_glActiveTextureARB( GL_TEXTURE1_ARB );
-
-            glBindTexture( GL_TEXTURE_2D, tex2Num );
-
-            p_glActiveTextureARB( GL_TEXTURE0_ARB );
+            r->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
         }
     }
     else
     {
-        // Any existing textures crossing this memory range
-        // is unlikely to be used, so remove the OpenGL version
-        // of them
-        m_db->WipeRange( m_startAddress, m_startAddress + size, wipe_hash );
+        if(!r)
+        {
+            // Any existing textures crossing this memory range
+            // is unlikely to be used, so remove the OpenGL version
+            // of them
+            m_db->WipeRange( m_startAddress, m_startAddress + size);
 
-        TexDB::TexMode mode;
-        mode.glide_sclamp = Glide.State.SClampMode[m_tmu];
-        mode.glide_tclamp = Glide.State.TClampMode[m_tmu];
-        mode.glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-        mode.glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-        m_pmode = &mode;
+            // Add this new texture to the data base
+            r = m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info);
+        }
 
-        // Add this new texture to the data base
-        m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info, &m_pmode, test_hash,
-                   &texNum, use_two_textures ? &tex2Num : NULL );
+        r->hash = hash;
+        r->glide_sclamp = Glide.State.SClampMode[m_tmu];
+        r->glide_tclamp = Glide.State.TClampMode[m_tmu];
+        r->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
+        r->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
 
         if(m_tmu != GR_TMU0)
         {
             assert(p_glActiveTextureARB);
             p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
         }
-        glBindTexture( GL_TEXTURE_2D, texNum );
+        glBindTexture( GL_TEXTURE_2D, r->texNum );
 
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
@@ -502,25 +474,6 @@ bool PGTexture::MakeReady( void )
         if( use_mipmap_ext )
         {
             glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
-        }
-
-        if ( use_two_textures )
-        {
-            p_glActiveTextureARB( GL_TEXTURE1_ARB );
-
-            glBindTexture( GL_TEXTURE_2D, tex2Num );
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-        
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-
-            if( use_mipmap_ext2 )
-            {
-                glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
-            }
-            
-            p_glActiveTextureARB( GL_TEXTURE0_ARB );
         }
 
         switch ( m_info.format )
@@ -578,12 +531,10 @@ bool PGTexture::MakeReady( void )
         case GR_TEXFMT_P_8:
             if ( GLExt._GL_EXT_paletted_texture )
             {
-                p_glColorTableEXT( GL_TEXTURE_2D, GL_RGBA, 256, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_palette );
-                
                 glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
                               texVals.width, texVals.height, 0, 
                               GL_COLOR_INDEX, GL_UNSIGNED_BYTE, data );
-                if ( GLExt._GL_SGIS_generate_mipmap )
+                if ( GLExt._GL_SGIS_generate_mipmap || genmip)
                 {
                     genPaletteMipmaps( texVals.width, texVals.height, data );
                 }
@@ -597,34 +548,9 @@ bool PGTexture::MakeReady( void )
             break;
             
         case GR_TEXFMT_AP_88:
-            if ( use_two_textures )
-            {
-                FxU32 *tex_temp2 = m_tex_temp + 256 * 128;
-
-                p_glColorTableEXT( GL_TEXTURE_2D, GL_RGBA, 256, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_palette );
-
-                SplitAP88( (FxU16 *)data, (FxU8 *)m_tex_temp, (FxU8 *)tex_temp2, texVals.nPixels );
-                
-                glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
-                              texVals.width, texVals.height, 0, 
-                              GL_COLOR_INDEX, GL_UNSIGNED_BYTE, m_tex_temp );
-                if ( GLExt._GL_SGIS_generate_mipmap )
-                {
-                    genPaletteMipmaps( texVals.width, texVals.height, (FxU8 *)m_tex_temp );
-                }
-
-                p_glActiveTextureARB( GL_TEXTURE1_ARB );
-
-                OGL_LOAD_CREATE_TEXTURE( GL_ALPHA, GL_ALPHA, GL_UNSIGNED_BYTE, tex_temp2 );
-
-                p_glActiveTextureARB( GL_TEXTURE0_ARB );
-            }
-            else
-            {
-                LOGW(TEXTURE, "emulating AP_88\n");
-                ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
-            }
+            LOGW(TEXTURE, "emulating AP_88\n");
+            ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
+            OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
             break;
             
         case GR_TEXFMT_ALPHA_8:
@@ -682,25 +608,11 @@ bool PGTexture::MakeReady( void )
         }
     }
     
-    if ( use_two_textures )
-    {
-        p_glActiveTextureARB( GL_TEXTURE1_ARB );
-        
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-        
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-        
-        p_glActiveTextureARB( GL_TEXTURE0_ARB );
-    }
-
     //glDisable( GL_TEXTURE_2D );
     if(m_tmu != GR_TMU0 && p_glActiveTextureARB)
         p_glActiveTextureARB( GL_TEXTURE0_ARB);
 
-    m_texNum = texNum;
-    m_table_dirty = false;
+    TexDB_TMU[m_tmu] = r;
     return true;
 }
 
@@ -778,44 +690,59 @@ void PGTexture::ChromakeyValue( GrColor_t value )
     m_chromakey_value_565  = (FxU16)( ( value & 0x00F80000 ) >> 8 |
                                       ( value & 0x0000FC00 ) >> 5 |
                                       ( value & 0x000000F8 ) >> 3 );
-    m_palette_dirty = true;
+    m_table_dirty[GR_TEXTABLE_PALETTE] = true;
 }
 
 void PGTexture::ChromakeyMode( GrChromakeyMode_t mode )
 {
     m_chromakey_mode = mode;
-    m_palette_dirty = true;
+    m_table_dirty[GR_TEXTABLE_PALETTE] = true;
 }
 
-void PGTexture::ApplyKeyToPalette( void )
+void PGTexture::UpdateTableHash( GrTexTable_t type )
 {
     FxU32   hash;
     int     i;
-    static FxBool IgnorePaletteChange = CFG_GetInt("texture.IgnorePaletteChange");
+    static FxBool IgnorePaletteChange = false;//CFG_GetInt("texture.IgnorePaletteChange");
     
-    if ( m_palette_dirty )
+    if ( m_table_dirty[type] )
     {
         hash = 0;
-        for ( i = 0; i < 256; i++ )
+        if(type == GR_TEXTABLE_PALETTE)
         {
-            if ( ( m_chromakey_mode ) && 
-                 ( ( m_palette[i] & 0x00ffffff ) == m_chromakey_value_8888 ) )
+            for ( i = 0; i < 256; i++ )
             {
-                m_palette[i] &= 0x00ffffff;
-            }
-            else
-            {
-                m_palette[i] |= 0xff000000;
+                if ( ( m_chromakey_mode ) && 
+                    ( ( m_palette[i] & 0x00ffffff ) == m_chromakey_value_8888 ) )
+                {
+                    m_palette[i] &= 0x00ffffff;
+                }
+                else
+                {
+                    m_palette[i] |= 0xff000000;
+                }
+                
+                hash = ( ( hash << 5 ) | ( hash >> 27 ) );
+                hash += ( IgnorePaletteChange
+                        ? ( m_palette[ i ] & 0xff000000  )
+                        : m_palette[ i ]);
             }
             
-            hash = ( ( hash << 5 ) | ( hash >> 27 ) );
-            hash += ( IgnorePaletteChange
-                      ? ( m_palette[ i ] & 0xff000000  )
-                      : m_palette[ i ]);
+            if(GLExt._GL_EXT_paletted_texture)
+                p_glColorTableEXT( GL_TEXTURE_2D, GL_RGBA, 256, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_palette );
         }
-        
-        m_palette_hash = hash;
-        m_palette_dirty = false;
+        else
+        {
+            FxU8* bytes = (FxU8*)&m_ncc[type];
+            for(int i = 0; i < sizeof(GuNccTable); ++i)
+            {
+                hash = ( ( hash << 5 ) | ( hash >> 27 ) );
+                hash += bytes[i];
+            }
+        }
+
+        m_table_hash[type] = hash;
+        m_table_dirty[type] = false;
     }
 }
 
@@ -826,5 +753,12 @@ void PGTexture::NCCTable( GrNCCTable_t tab )
     case GR_NCCTABLE_NCC0:
     case GR_NCCTABLE_NCC1:
         m_ncc_select = tab;
+        if(IsReady() &&
+            ((m_info.format == GR_TEXFMT_YIQ_422 ) || 
+            (m_info.format == GR_TEXFMT_AYIQ_8422))
+        )
+        {
+            MakeReady();
+        }
     }
 }

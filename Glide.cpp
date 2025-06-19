@@ -35,7 +35,8 @@ GlideStruct     Glide;
 OpenGLStruct    OpenGL;
 
 // Classes
-TexDB*          TDB;
+TexDB*          TexDB_Instance;
+const TexDB::Record* TexDB_TMU[OPENGLIDE_NUM_TMU];
 PGTexture       *Textures[OPENGLIDE_NUM_TMU];
 PGUTexture       UTextures;
 
@@ -89,7 +90,7 @@ void InitLib( void )
         "Only needed if your desktop color is 16 bit.", 1);
     CFG_AddInt("texture.GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
         "To disable mipmaps, set ext.GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
-    CFG_AddInt("texture.IgnorePaletteChange", "", 0);
+    //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
     CFG_AddInt("texture.Wrap565to5551", "", 0);
     snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);
     CFG_AddInt("glide.MemTexSize", buff, 16 /*OGL_MAX_TEXTURE_BUFFER*/);

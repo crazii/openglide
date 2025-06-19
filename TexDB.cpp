@@ -50,41 +50,25 @@ TexDB::~TexDB( void )
     delete[] memory;
 }
 
-GrTexInfo * TexDB::Find( FxU32 startAddress, GrTexInfo *info, FxU32 hash, 
-                  GLuint *pTexNum, TexMode** ppMode, GLuint *pTex2Num, bool *pal_change )
+const TexDB::Record * TexDB::Find(FxU32 startAddress, GrTexInfo *info)
 {
     Record  * r;
     FxU32   sect = startAddress >> 15; // ( 32 * 1024 );
 
     for ( r = m_first[ sect ]; r != NULL; r = r->next )
     {
-        if ( r->Match( startAddress, info, ( pal_change == NULL ) ? hash : 0 ) )
+        if ( r->Match( startAddress, info) )
         {
-            *pTexNum = r->texNum;
-            *ppMode = &r->mode;
-
-            if ( pTex2Num )
-            {
-                *pTex2Num = r->tex2Num;
-            }
-
-            if ( ( pal_change != NULL ) && ( r->hash != hash ) )
-            {
-                r->hash = hash;
-                *pal_change = true;
-            }
-
             LOGD(UTEX,  "Found tex %d\n", r->texNum );
-            return &r->info;
+            return r;
         }
     }
 
     LOGD(UTEX,  "Tex not found\n" );
-
     return NULL;
 }
 
-void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, FxU32 hash)
+void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress)
 {
     Record  ** p;
     FxU32   stt_sect;
@@ -121,13 +105,17 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, FxU32 hash)
             Record * r = *p;
             
             if ( ( startAddress < r->endAddress ) && 
-                 ( r->startAddress < endAddress ) && 
-                 ( ( hash == 0 ) || ( r->hash == hash ) ) )
+                 ( r->startAddress < endAddress ) )
             {
                 *p = r->next;
 
                 LOGD(UTEX,  "Wipe tex %d\n", r->texNum );
 
+                for(int tmu = 0; tmu < OPENGLIDE_NUM_TMU; ++tmu)
+                {
+                    if(TexDB_TMU[tmu] == r)
+                        TexDB_TMU[tmu] = NULL;
+                }
                 delete r;
             }
             else
@@ -138,9 +126,9 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, FxU32 hash)
     }
 }
 
-void TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info, TexMode** ppmode, FxU32 hash, GLuint *pTexNum, GLuint *pTex2Num )
+const TexDB::Record *  TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info)
 {
-    Record  *r = new Record( pTex2Num != NULL );
+    Record  *r = new Record( );
     FxU32   sect;
 
     sect = startAddress >> 15; // 32 * 1024
@@ -148,22 +136,14 @@ void TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo
     r->startAddress = startAddress;
     r->endAddress = endAddress;
     r->info = *info;
-    r->hash = hash;
+    r->hash = 0;
     r->tmu = tmu;
-    r->mode = **ppmode;
-    *ppmode = &r->mode;
 
     r->next = m_first[ sect ];
     m_first[ sect ] = r;
 
     LOGD(UTEX, "Add tex %d\n", r->texNum );
-
-    *pTexNum = r->texNum;
-
-    if ( pTex2Num )
-    {
-        *pTex2Num = r->tex2Num;
-    }
+	return r;
 }
 
 
@@ -201,20 +181,11 @@ void TexDB::VisitRecords(IRecordVisitor* v)
 
 // TexDB::Record Class implementation
 
-TexDB::Record::Record( bool two_tex )
+TexDB::Record::Record( )
 {
     ENSURE_GLCONTEXT();
 
    glGenTextures( 1, &texNum );
-
-   if ( two_tex )
-   {
-         glGenTextures( 1, &tex2Num );
-   }
-   else
-   {
-         tex2Num = 0;
-   }
 }
 
 TexDB::Record::~Record( void )
@@ -223,19 +194,15 @@ TexDB::Record::~Record( void )
 
    glDeleteTextures( 1, &texNum );
 
-   if ( tex2Num != 0 )
-   {
-         glDeleteTextures( 1, &tex2Num );
-   }
 }
 
-bool TexDB::Record::Match( FxU32 stt, GrTexInfo *inf, FxU32 h )
+bool TexDB::Record::Match( FxU32 stt, GrTexInfo *inf)
 {
    return ( ( startAddress == stt ) && 
             ( inf->largeLod == info.largeLod ) && 
             ( inf->aspectRatio == info.aspectRatio ) && 
-            ( inf->format == info.format ) && 
-            ( ( hash == h ) || ( h == 0 ) ) );
+            ( inf->format == info.format )
+			);
 }
 
 
@@ -250,11 +217,27 @@ void TexDB_FilterClampChanger::visit(const TexDB::Record* record)
 {
     GrChipID_t tmu = record->tmu;
     glBindTexture( GL_TEXTURE_2D, record->texNum);
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[tmu] );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[tmu] );
-
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[tmu] );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[tmu] );
+    
+    if(record->glide_sclamp != Glide.State.SClampMode[tmu])
+    {
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[tmu] );
+        record->glide_sclamp = Glide.State.SClampMode[tmu];
+    }
+    if(record->glide_tclamp != Glide.State.TClampMode[tmu])
+    {
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[tmu] );
+        record->glide_tclamp = Glide.State.TClampMode[tmu];
+    }
+    if(record->glide_minfilter != Glide.State.MinFilterMode[tmu])
+    {
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[tmu] );
+        record->glide_minfilter = Glide.State.MinFilterMode[tmu];
+    }
+    if(record->glide_magfilter != Glide.State.MagFilterMode[tmu])
+    {
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[tmu] );
+        record->glide_magfilter = Glide.State.MagFilterMode[tmu];
+    }
 }
 
 void TexDB_FilterClampChanger::endvisit()

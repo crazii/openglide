@@ -169,7 +169,7 @@ void PGUTexture::MemReset( void )
     {
         GrChipID_t tmu = mm_info[id].tmu;
         FxU32 tmu_addr = Textures[tmu]->GetTMUStartAddr();
-        TDB->WipeRange(tmu_addr+mm_start[id], tmu_addr+mm_end[id], 0);
+        TexDB_Instance->WipeRange(tmu_addr+mm_start[id], tmu_addr+mm_end[id]);
     }
 
     for ( int i = 0; i < MAX_MM; i++ )
@@ -247,7 +247,7 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
     v.start_addr = mm_start[mmid] + Textures[v.tmu]->GetTMUStartAddr();
     v.end_addr = mm_end[mmid] + Textures[v.tmu]->GetTMUStartAddr();
     v.impl = &m;
-    TDB->VisitRecords(&v);
+    TexDB_Instance->VisitRecords(&v);
 
     LOGE(NOTDONE|UTEX, "not implemented.");
     return FXFALSE;

@@ -14,34 +14,32 @@
 #define __TEXDB_H__
 
 #include "sdk2_glide.h"
+#include "openglide_config.h"
 
 class TexDB  
 {
 public:
-    struct TexMode
-    {
-        //NOTE: these are Glide enums, not OpenGL
-        FxU8 glide_sclamp;
-        FxU8 glide_tclamp;
-        FxU8 glide_minfilter;
-        FxU8 glide_magfilter;
-    };
-
     struct Record
     {
+        GrChipID_t tmu;
         FxU32 startAddress;
         FxU32 endAddress;
         GrTexInfo info;
-        FxU32 hash;
         GLuint texNum;
-        GLuint tex2Num;
-        GrChipID_t tmu;
-        TexMode mode;
+
+        //user data, TexDB doesn't care
+        mutable FxU32 hash;
+        //NOTE: these are Glide enums, not OpenGL
+        mutable FxU8 glide_sclamp;
+        mutable FxU8 glide_tclamp;
+        mutable FxU8 glide_minfilter;
+        mutable FxU8 glide_magfilter;
+
         Record *next;
 
-        Record( bool two_tex );
+        Record();
         ~Record( void );
-        bool Match( FxU32 stt, GrTexInfo *inf, FxU32 h );
+        bool Match( FxU32 stt, GrTexInfo *inf);
     };
 
     struct IRecordVisitor
@@ -55,10 +53,9 @@ public:
     TexDB( unsigned int MemorySize );
     virtual ~TexDB( void );
 
-    GrTexInfo * Find( FxU32 startAddress, GrTexInfo *info, FxU32 hash, 
-               GLuint *pTexNum, TexMode** ppMode, GLuint *pTex2Num, bool *pal_change );
-    void WipeRange( FxU32 startAddress, FxU32 endAddress, FxU32 hash );
-    void Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info, TexMode** ppmode, FxU32 hash, GLuint *pTexNum, GLuint *pTex2Num );
+    const Record * Find( FxU32 startAddress, GrTexInfo *info);
+    void WipeRange( FxU32 startAddress, FxU32 endAddress);
+    const Record * Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info);
     void Clear( void );
     void VisitRecords(IRecordVisitor* v);
     inline FxU32 GetMemSize() const {return memSize;}
@@ -71,7 +68,8 @@ private:
     Record ** m_first;
 };
 
-extern TexDB* TDB;
+extern TexDB* TexDB_Instance;
+extern const TexDB::Record* TexDB_TMU[OPENGLIDE_NUM_TMU]; //set by others by maybe cleared to NULL by TexDB
 
 struct TexDB_TMUVisitor : TexDB::IRecordVisitor
 {

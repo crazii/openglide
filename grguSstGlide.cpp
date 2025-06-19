@@ -114,8 +114,8 @@ grGlideInit( void )
 
     Glide.TextureMemory = CFG_GetInt("glide.MemTexSize") * 1024 * 1024;
 
-    TDB = new TexDB(Glide.TextureMemory);
-    if ( TDB == NULL || TDB->GetMem() == NULL)
+    TexDB_Instance = new TexDB(Glide.TextureMemory);
+    if ( TexDB_Instance == NULL || TexDB_Instance->GetMem() == NULL)
     {
         LOGE(INIT, "%s\n", "Cannot allocate enough memory for Texture Buffer." );
         ReportError("Cannot allocate enough memory for Texture Buffer.");
@@ -158,8 +158,8 @@ grGlideShutdown( void )
     grSstWinClose( );
 
     RenderFree( );
-    delete TDB;
-    TDB = NULL;
+    delete TexDB_Instance;
+    TexDB_Instance = NULL;
 }
 
 //*************************************************
@@ -336,7 +336,7 @@ grSstWinOpen(   FxU hwnd,
     }
     {
 		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
-			Textures[i] = new PGTexture( i, TDB );
+			Textures[i] = new PGTexture( i, TexDB_Instance );
 	}
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
@@ -518,7 +518,7 @@ grSstWinClose( void )
     LOGD(INIT, LOG_SEPARATE );
     LOGD(INIT, LOG_SEPARATE );
 
-    TDB->Clear( );
+    TexDB_Instance->Clear( );
 	{
 		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
 		{
