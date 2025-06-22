@@ -75,6 +75,80 @@ extern PFNGLNORMALPOINTEREXTPROC p_glNormalPointerEXT;
 extern PFNGLVERTEXPOINTEREXTPROC p_glVertexPointerEXT;
 extern PFNGLTEXCOORDPOINTEREXTPROC p_glTexCoordPointerEXT;
 
+typedef GLvoid (APIENTRY *GLDEBUGPROCARB)(GLenum source, GLenum type, 
+   GLuint id, GLenum severity, GLsizei length, 
+   const char* message, GLvoid* userParam);
+
+#ifndef DEBUG_OUTPUT_SYNCHRONOUS_ARB
+#define DEBUG_OUTPUT_SYNCHRONOUS_ARB 0x8242
+#endif
+
+#ifndef DEBUG_SEVERITY_HIGH_ARB
+#define DEBUG_SEVERITY_HIGH_ARB 0x9146
+#endif
+#ifndef DEBUG_SEVERITY_MEDIUM_ARB
+#define DEBUG_SEVERITY_MEDIUM_ARB 0x9147
+#endif
+#ifndef DEBUG_SEVERITY_LOW_ARB
+#define DEBUG_SEVERITY_LOW_ARB 0x9148
+#endif
+
+#ifndef DEBUG_SOURCE_API_ARB
+#define DEBUG_SOURCE_API_ARB 0x8246
+#endif
+#ifndef DEBUG_SOURCE_API_ARB
+#define DEBUG_SOURCE_WINDOW_SYSTEM_ARB 0x8247
+#endif
+#ifndef DEBUG_SOURCE_API_ARB
+#define DEBUG_SOURCE_SHADER_COMPILER_ARB 0x8248
+#endif
+#ifndef DEBUG_SOURCE_API_ARB
+#define DEBUG_SOURCE_THIRD_PARTY_ARB 0x8249
+#endif
+#ifndef DEBUG_SOURCE_API_ARB
+#define DEBUG_SOURCE_APPLICATION_ARB 0x824A
+#endif
+#ifndef DEBUG_SOURCE_API_ARB
+#define DEBUG_SOURCE_OTHER_ARB 0x824B
+#endif
+
+#ifndef DEBUG_TYPE_ERROR_ARB
+#define DEBUG_TYPE_ERROR_ARB 0x824C
+#endif
+#ifndef DEBUG_TYPE_DEPRECATED_BEHAVIOR_ARB
+#define DEBUG_TYPE_DEPRECATED_BEHAVIOR_ARB 0x824D
+#endif
+#ifndef DEBUG_TYPE_UNDEFINED_BEHAVIOR_ARB
+#define DEBUG_TYPE_UNDEFINED_BEHAVIOR_ARB 0x824E
+#endif
+#ifndef DEBUG_TYPE_PORTABILITY_ARB
+#define DEBUG_TYPE_PORTABILITY_ARB 0x824F
+#endif
+#ifndef DEBUG_TYPE_PERFORMANCE_ARB
+#define DEBUG_TYPE_PERFORMANCE_ARB 0x8250
+#endif
+#ifndef DEBUG_TYPE_OTHER_ARB
+#define DEBUG_TYPE_OTHER_ARB 0x8251
+#endif
+
+#ifndef WGL_CONTEXT_DEBUG_BIT_ARB
+#define WGL_CONTEXT_DEBUG_BIT_ARB 0x00000001
+#endif
+
+typedef void (APIENTRY *PFNDEBUGMESSAGECALLBACKARB)(GLDEBUGPROCARB callback,
+                                 const void* userParam);
+
+extern PFNDEBUGMESSAGECALLBACKARB p_glDebugMessageCallbackARB;
+
+typedef void (APIENTRY *PFNDEBUGMESSAGECONTROLARB)(GLenum source,
+                                GLenum type,
+                                GLenum severity,
+                                GLsizei count,
+                                const GLuint* ids,
+                                GLboolean enabled);
+
+extern PFNDEBUGMESSAGECONTROLARB p_glDebugMessageControlARB;
+
 void APIENTRY DummyV( const void *a );
 
 #endif

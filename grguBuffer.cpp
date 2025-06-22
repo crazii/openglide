@@ -57,7 +57,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
         glClearDepth( depth * D1OVER65535 );
         Bits |= GL_DEPTH_BUFFER_BIT;
     }
-		
+	
 	glClear( Bits );
 
     LOGD(OPENGL_DEBUG, "grBufferClear" );
@@ -147,3 +147,14 @@ grRenderBuffer( GrBuffer_t dwBuffer )
 
     LOGD(OPENGL_DEBUG, "grRenderBuffer" );
 }
+
+#ifdef GLIDE3
+
+FX_ENTRY void FX_CALL 
+grFinish(void)
+{
+    RenderDrawTriangles( );
+    glFinish();   
+}
+
+#endif

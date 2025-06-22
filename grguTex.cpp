@@ -13,8 +13,11 @@
 #include "OpenGlide.h"
 #include "GLRender.h"
 #include "GLExtensions.h"
+#include "OGLTables.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
+
+#define TEXMEM_ALIGNMENT 16
 
 static bool TexSourced[OPENGLIDE_NUM_TMU];
 
@@ -46,7 +49,7 @@ grTexMaxAddress( GrChipID_t tmu )
         return 0;
     }
     LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
-    #define SAFE_PADDING 0x20 //RTCW write at the end exceeding some bytes, don't know why
+    #define SAFE_PADDING 16 //RTCW write at the end exceeding some bytes, don't know why. update: additional TEXMEM_ALIGNMENT added to texmem
     return Textures[tmu]->GetTMUEndAddr() - SAFE_PADDING;
     #undef SAFE_PADDING
 }
@@ -96,7 +99,7 @@ grTexTextureMemRequired( FxU32 dwEvenOdd, GrTexInfo *texInfo )
     LOGD(DONE, "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
 
 
-    return PGTexture::TextureMemRequired( dwEvenOdd, texInfo );
+    return ALIGN( PGTexture::TextureMemRequired( dwEvenOdd, texInfo ), TEXMEM_ALIGNMENT) + TEXMEM_ALIGNMENT;
 }
 
 //*************************************************
@@ -109,8 +112,8 @@ grTexDownloadMipMap( GrChipID_t tmu,
                      GrTexInfo  *info )
 {
 
-    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMap( %d, %u, %u, --- )\n", tmu, 
-        startAddress, evenOdd );
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMap( %d, a=%x, %u, %d %d--- )\n", tmu, 
+        startAddress, evenOdd, info->largeLod, info->smallLod );
 
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
@@ -120,7 +123,7 @@ grTexDownloadMipMap( GrChipID_t tmu,
 
     RenderDrawTriangles( );
 
-    info->smallLod = info->largeLod;
+    //info->smallLod = info->largeLod;
     Textures[tmu]->DownloadMipMap( startAddress, evenOdd, info );
 }
 
@@ -136,7 +139,7 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
                           void              *data )
 {
 
-    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevel( %d, %lu, %d, %d, %d, %d, %d, %lu )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevel( %d, a=%x, %d, %d, %d, %d, %d, %lu )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
 
 
@@ -153,7 +156,7 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
     info.format         = format;
     info.data           = data;
 
-    Textures[tmu]->DownloadMipMap( startAddress, evenOdd, &info );
+    Textures[tmu]->DownloadMipMapPartial( startAddress, evenOdd, &info, 0, texInfo[ aspectRatio ][ thisLod ].height);
 }
 
 //*************************************************
@@ -170,7 +173,7 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
                                  int               end )
 {
 
-    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevelPartial( %d, %lu, %d, %d, %d, %d, %d, ---, %d, %d )\n",
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevelPartial( %d, a=%x, %d, %d, %d, %d, %d, ---, %d, %d )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, start, end );
 
 
@@ -209,8 +212,6 @@ grTexClampMode( GrChipID_t tmu,
 
     RenderDrawTriangles( );
 
-    bool changed = Glide.State.SClampMode[tmu] != s_clampmode || Glide.State.TClampMode[tmu] != t_clampmode;
-
     Glide.State.SClampMode[tmu] = s_clampmode;
     Glide.State.TClampMode[tmu] = t_clampmode;
 
@@ -224,9 +225,6 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
-    // not need to change instantly because now MakeReady() is called on Render
-    // if(changed && Textures[tmu]->IsReady())
-    //     Textures[tmu]->ApplyClampFilterChanges();
     LOGD(OPENGL_DEBUG, "grTexClampMode" );
 }
 
@@ -242,7 +240,6 @@ grTexFilterMode( GrChipID_t tmu,
     LOGD(PARTDONE|TEXTURE, "grTexFilterMode( %d, %d, %d )\n",
         tmu, minfilter_mode, magfilter_mode );
 
-
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
@@ -250,16 +247,16 @@ grTexFilterMode( GrChipID_t tmu,
 
     RenderDrawTriangles( );
 
-    bool changed = Glide.State.MinFilterMode[tmu] != minfilter_mode || Glide.State.MagFilterMode[tmu] != magfilter_mode;
-
     Glide.State.MinFilterMode[tmu] = minfilter_mode;
     Glide.State.MagFilterMode[tmu] = magfilter_mode;
+
+    static int use_mipmaps = CFG_GetInt("texture.GenMipMaps");
 
     switch ( minfilter_mode )
     {
     case GR_TEXTUREFILTER_POINT_SAMPLED:
         if ( ( Glide.State.MipMapMode != GR_MIPMAP_DISABLE ) && 
-             ( GLExt._GL_SGIS_generate_mipmap ) )
+             ( use_mipmaps ) )
         {
             if ( Glide.State.LodBlend[tmu] )
             {
@@ -277,7 +274,7 @@ grTexFilterMode( GrChipID_t tmu,
         break;
 
     case GR_TEXTUREFILTER_BILINEAR:
-        if ( GLExt._GL_SGIS_generate_mipmap )
+        if ( ( Glide.State.MipMapMode != GR_MIPMAP_DISABLE )  && use_mipmaps )
         {
             if ( Glide.State.LodBlend )
             {
@@ -299,9 +296,7 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_POINT_SAMPLED:    OpenGL.MagFilterMode[tmu] = GL_NEAREST;      break;
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
-    // not need to change instantly because now MakeReady() is called on Render
-    // if(changed && Textures[tmu]->IsReady())
-    //     Textures[tmu]->ApplyClampFilterChanges();
+
     LOGD(OPENGL_DEBUG, "grTexFilterMode" );
 }
 
@@ -351,7 +346,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
     texInfo.largeLod    = lodmax;
     texInfo.smallLod    = lodmin;
 
-    return PGTexture::TextureMemRequired( 0, &texInfo );
+    return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), TEXMEM_ALIGNMENT) + TEXMEM_ALIGNMENT;
 }
 
 //*************************************************

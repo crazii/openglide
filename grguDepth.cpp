@@ -162,3 +162,12 @@ grDepthBiasLevel( FxI16 level )
     LOGD(OPENGL_DEBUG, "grDepthBiasLevel" );
 }
 
+#ifdef GLIDE3
+
+FX_ENTRY void FX_CALL 
+grDepthRange( FxFloat n, FxFloat f )
+{
+    LOGE(DEPTH, "grDepthRange not implemented.");
+}
+
+#endif

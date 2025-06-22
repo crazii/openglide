@@ -43,8 +43,8 @@ bool LOG_Init(const char* logfile);
 
 void LOG_Close();
 
-void LOG_EnableChannel(int channel, bool enable);
-void LOG_EnablePrefix(char prefix, bool enable);
+int LOG_EnableChannel(int mask, bool enable);
+bool LOG_EnablePrefix(char prefix, bool enable);
 
 VARARGDECL(void) Logf(const char prefix, const char* fmt, ...);
 

@@ -1,9 +1,12 @@
 #include <stdio.h>
 #include "OpenGlide.h"
 #include "GLRender.h"
+#include "GLExtensions.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
 #include "platform/error.h"
+
+static int log_init_mask = INIT;
 
 static bool InterpretScreenResolution(GrScreenResolution_t eResolution, FxU32 &width, FxU32 &height)
 {
@@ -57,14 +60,6 @@ static bool InterpretScreenRefresh(GrScreenRefresh_t eRefresh, GLuint &refresh)
     return true;
 }
 
-static FxU32 int_log2 (FxU32 val) {
-    FxU32 log = 0;
-    while ((val >>= 1) != 0)
-        log++;
-    return log;
-}
-
-
 //*************************************************
 //* Returns the current Glide Version
 //*************************************************
@@ -110,9 +105,26 @@ grGlideInit( void )
 
     OpenGL.GlideInit = true;
 
+    static bool testmode = true; //only call once
+    //init window (testing mode) to fully init glext related values, i.e. OpenGL.MultiTextureTMUs
+    //this is because glGetString() only works when a window&context is present.
+    //this also added the related config entry to config file
+    if(testmode)
+    {
+        LOGD(INIT, "firs time testing mode for GL extensions.\n");
+        int mask = LOG_EnableChannel(INIT, false); //silent
+        OpenGL.WindowWidth = OpenGL.WindowHeight = 1;
+        InitWindow(CREATE_WINDOW_TESTINGMODE);
+        FinaliseOpenGLWindow();
+        LOG_EnableChannel(INIT, !!(mask&INIT));
+        LOGD(INIT, "firs time testing mode done.\n");
+        testmode = false;
+    }
+
     RenderInitialize( );
 
     Glide.TextureMemory = CFG_GetInt("glide.MemTexSize") * 1024 * 1024;
+    Glide.FBMemory = CFG_GetInt("glide.MemFBSize") * 1024 * 1024;
 
     TexDB_Instance = new TexDB(Glide.TextureMemory);
     if ( TexDB_Instance == NULL || TexDB_Instance->GetMem() == NULL)
@@ -121,8 +133,10 @@ grGlideInit( void )
         ReportError("Cannot allocate enough memory for Texture Buffer.");
         exit(1);
     }
+    
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
+        Textures[i] = new PGTexture( i, TexDB_Instance );
 
-    Glide.TexMemoryMaxPosition   = (FxU32)Glide.TextureMemory;
     for(int a = 0; a < sizeof(Glide.FogTableData)-64; ++a)
     {
         if( (((FxU)(&Glide.FogTableData[a]))&0x3F) == 0)
@@ -158,6 +172,12 @@ grGlideShutdown( void )
     grSstWinClose( );
 
     RenderFree( );
+    
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+    {
+        delete Textures[i];
+        Textures[i] = NULL;
+    }
     delete TexDB_Instance;
     TexDB_Instance = NULL;
 }
@@ -334,10 +354,6 @@ grSstWinOpen(   FxU hwnd,
     {
         return FXFALSE;
     }
-    {
-		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
-			Textures[i] = new PGTexture( i, TexDB_Instance );
-	}
 
     Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
@@ -355,40 +371,7 @@ grSstWinOpen(   FxU hwnd,
     // Initializing Glide and OpenGL
     InitOpenGL( );
 
-    OpenGL.tmpBuf = new FxU32[ OpenGL.WindowTotalPixels ];
-    Glide.SrcBuffer.Address = new FxU16[ Glide.WindowTotalPixels ];
-    Glide.DstBuffer.Address = new FxU16[ Glide.WindowTotalPixels ];
-    Glide.LFBTextureSize = 2 << int_log2(Glide.WindowWidth > Glide.WindowHeight ? (Glide.WindowWidth-1) : (Glide.WindowHeight-1));
-
-    glGenTextures( 1, &Glide.LFBTexture );
-    glBindTexture( GL_TEXTURE_2D, Glide.LFBTexture );
-    if ( OpenGL.WindowTotalPixels != Glide.WindowTotalPixels ) {
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-    } else {
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
-    }
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
-    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
-    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, Glide.LFBTextureSize, Glide.LFBTextureSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
-    glBindTexture( GL_TEXTURE_2D, 0 );
-
-    // Just checking
-    if ( ( !Glide.SrcBuffer.Address ) || ( !Glide.DstBuffer.Address ) || ( !OpenGL.tmpBuf ) )
-    {
-        LOGE(INIT, "Could NOT allocate sufficient memory for Buffers... Sorry\n" );
-        exit( -1 );
-    }
-
-    ZeroMemory( Glide.SrcBuffer.Address, Glide.WindowTotalPixels * 2 );
-
-#define BLUE_SCREEN     (0x07FF)
-    for( FxU32 i = 0; i < Glide.WindowTotalPixels; i++ )
-    {
-        Glide.DstBuffer.Address[i] = BLUE_SCREEN;
-    }
-
+    LFB_Open();
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
 
@@ -458,6 +441,7 @@ grSstWinOpen(   FxU hwnd,
         // is called, the value must be reset in the user config
         SkipSplash = 1;
     }
+    TexDB_Instance->Clear(); //clear (splash) texture records.
     LOGD(INIT, "grSstWinOpen\n" );
     return FXTRUE;
 }
@@ -470,6 +454,7 @@ grSstWinClose( void )
 {
     RenderDrawTriangles( );
 
+    LOG_EnableChannel(INIT, !!(log_init_mask&INIT));
 
     LOGD(INIT, "grSstWinClose()\n" );
 
@@ -519,20 +504,12 @@ grSstWinClose( void )
     LOGD(INIT, LOG_SEPARATE );
 
     TexDB_Instance->Clear( );
-	{
-		for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-		{
-			delete Textures[i];
-			Textures[i] = NULL;
-		}
-	}
-
-    glDeleteTextures(1, &Glide.LFBTexture);
-    delete[] Glide.SrcBuffer.Address;
-    delete[] Glide.DstBuffer.Address;
-    delete[] OpenGL.tmpBuf;
-
+    LFB_Close();
     FinaliseOpenGLWindow( );
+
+#if INIT_LOGONCE
+    log_init_mask = LOG_EnableChannel(INIT, false);
+#endif
 }
 
 //*************************************************
@@ -544,18 +521,22 @@ grSstQueryHardware( GrHwConfiguration *hwconfig )
 
     LOGD(DONE|INIT, "grSstQueryHardware( --- )\n" );
 
-
     hwconfig->num_sst = 1;
-    hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
-//  hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.fbRam = CFG_GetInt("glide.MemFBSize");
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.fbiRev = 2;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = 1;
-//  hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = 2;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.sliDetect = FXFALSE;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRev = 1;
-    hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[0].tmuRam = CFG_GetInt("glide.MemTexSize");
-
+    // hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
+    hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
+    hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbRam = CFG_GetInt("glide.MemFBSize");
+    hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbiRev = 2;
+    #ifndef GLIDE3
+    hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = OpenGL.MultiTextureTMUs;
+    #else
+    hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = 3;
+    #endif
+    hwconfig->SSTs[0].sstBoard.Voodoo2Config.sliDetect = FXFALSE;
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+    {
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRev = 1;
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRam = CFG_GetInt("glide.MemTexSize")/OpenGL.MultiTextureTMUs;
+    }
     return FXTRUE;
 }
 

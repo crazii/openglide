@@ -415,8 +415,6 @@ typedef FxI32 GrTextureFormat_t;
 #define GR_TEXFMT_ALPHA_INTENSITY_88    0xd
 #define GR_TEXFMT_AP_88                 0xe /* 8-bit alpha 8-bit palette */
 #define GR_TEXFMT_RSVD2                 0xf
-/* Extension format for Glidos. Restricted use */
-#define GR_TEXFMT_BGRA_8888             0x10
 
 typedef FxU32 GrTexTable_t;
 #define GR_TEXTABLE_NCC0    0x0
@@ -562,37 +560,43 @@ typedef struct _GrState_s {
 #define GR_FIFO_FULLNESS                0x03
 #define GR_FOG_TABLE_ENTRIES            0x04
 #define GR_GAMMA_TABLE_ENTRIES          0x05
-#define GR_IS_BUSY                      0x06
-#define GR_LFB_PIXEL_PIPE               0x07
-#define GR_MAX_TEXTURE_SIZE             0x08
-#define GR_MAX_TEXTURE_ASPECT_RATIO     0x09
-#define GR_MEMORY_FB                    0x0a
-#define GR_MEMORY_TMU                   0x0b
-#define GR_MEMORY_UMA                   0x0c
-#define GR_NUM_BOARDS                   0x0d
-#define GR_NUM_POWER_OF_TWO_TEXTURES    0x0e
-#define GR_NUM_FB                       0x0f
-#define GR_NUM_TMU                      0x10
-#define GR_PENDING_BUFFERSWAPS          0x11
-#define GR_REVISION_FB                  0x12
-#define GR_REVISION_TMU                 0x13
-#define GR_STATS_LINES                  0x14  /* grSet/grReset */
-#define GR_STATS_PIXELS_AFUNC_FAIL      0x15
-#define GR_STATS_PIXELS_CHROMA_FAIL     0x16
-#define GR_STATS_PIXELS_DEPTHFUNC_FAIL  0x17
-#define GR_STATS_PIXELS_IN              0x18
-#define GR_STATS_PIXELS_OUT             0x19
-#define GR_STATS_PIXELS                 0x1a  /* grReset */
-#define GR_STATS_POINTS                 0x1b  /* grSet/grReset */
-#define GR_STATS_TRIANGLES_IN           0x1c
-#define GR_STATS_TRIANGLES_OUT          0x1d
-#define GR_STATS_TRIANGLES              0x1e  /* grReset */
-#define GR_SWAP_HISTORY                 0x1f
-#define GR_TEXTURE_ALIGN                0x20
-#define GR_VIDEO_POSITION               0x21
-#define GR_VIEWPORT                     0x22
-#define GR_WDEPTH_MIN_MAX               0x23
-#define GR_ZDEPTH_MIN_MAX               0x24
+#define GR_GLIDE_STATE_SIZE             0x06
+#define GR_GLIDE_VERTEXLAYOUT_SIZE      0x07
+#define GR_IS_BUSY                      0x08
+#define GR_LFB_PIXEL_PIPE               0x09
+#define GR_MAX_TEXTURE_SIZE             0x0a
+#define GR_MAX_TEXTURE_ASPECT_RATIO     0x0b
+#define GR_MEMORY_FB                    0x0c
+#define GR_MEMORY_TMU                   0x0d
+#define GR_MEMORY_UMA                   0x0e
+#define GR_NUM_BOARDS                   0x0f
+#define GR_NON_POWER_OF_TWO_TEXTURES    0x10
+#define GR_NUM_FB                       0x11
+#define GR_NUM_SWAP_HISTORY_BUFFER      0x12
+#define GR_NUM_TMU                      0x13
+#define GR_PENDING_BUFFERSWAPS          0x14
+#define GR_REVISION_FB                  0x15
+#define GR_REVISION_TMU                 0x16
+#define GR_STATS_LINES                  0x17  /* grGet/grReset */
+#define GR_STATS_PIXELS_AFUNC_FAIL      0x18
+#define GR_STATS_PIXELS_CHROMA_FAIL     0x19
+#define GR_STATS_PIXELS_DEPTHFUNC_FAIL  0x1a
+#define GR_STATS_PIXELS_IN              0x1b
+#define GR_STATS_PIXELS_OUT             0x1c
+#define GR_STATS_PIXELS                 0x1d  /* grReset */
+#define GR_STATS_POINTS                 0x1e  /* grGet/grReset */
+#define GR_STATS_TRIANGLES_IN           0x1f
+#define GR_STATS_TRIANGLES_OUT          0x20
+#define GR_STATS_TRIANGLES              0x21  /* grReset */
+#define GR_SWAP_HISTORY                 0x22
+#define GR_SUPPORTS_PASSTHRU            0x23
+#define GR_TEXTURE_ALIGN                0x24
+#define GR_VIDEO_POSITION               0x25
+#define GR_VIEWPORT                     0x26
+#define GR_WDEPTH_MIN_MAX               0x27
+#define GR_ZDEPTH_MIN_MAX               0x28
+#define GR_VERTEX_PARAMETER             0x29
+#define GR_BITS_GAMMA                   0x2a
 
 /* stuff for grGetString */
 #define GR_EXTENSION                    0xa0
@@ -1122,7 +1126,7 @@ FX_ENTRY void FX_CALL
 grSplash(float x, float y, float width, float height, FxU32 frame);
 
 #ifdef GLIDE3
-FX_ENTRY FxBool FX_CALL 
+FX_ENTRY FxI32 FX_CALL 
 grGet( FxU32 pname, FxU32 plength, FxI32 *params );
 
 FX_ENTRY const char * FX_CALL 
@@ -1492,6 +1496,13 @@ grHints(GrHint_t hintType, FxU32 hintMask);
 #endif /* !GLIDE3_ALPHA */
 
 #ifdef GLIDE3
+
+FX_ENTRY void FX_CALL
+grGlideGetVertexLayout( void *layout );
+
+FX_ENTRY void FX_CALL
+grGlideSetVertexLayout( const void *layout );
+
 FX_ENTRY void FX_CALL
 grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode);
 

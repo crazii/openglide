@@ -87,6 +87,9 @@ PFNGLNORMALPOINTEREXTPROC p_glNormalPointerEXT = NULL;
 PFNGLVERTEXPOINTEREXTPROC p_glVertexPointerEXT = NULL;
 PFNGLTEXCOORDPOINTEREXTPROC p_glTexCoordPointerEXT = NULL;
 
+PFNDEBUGMESSAGECALLBACKARB p_glDebugMessageCallbackARB = NULL;
+PFNDEBUGMESSAGECONTROLARB p_glDebugMessageControlARB = NULL;
+
 // Declarations
 void GLEXT_LoadFunctions( void );
 
@@ -355,6 +358,17 @@ void GLEXT_LoadFunctions( void )
         {
             LOGE(INIT, "GL_EXT_vertex_array and GL_EXT_fog_coord present but cannot get glFogCoordPointerEXT.\n");
             GLExt._GL_EXT_vertex_array = 0;
+        }
+    }
+
+    if(GLExt._GL_ARB_debug_output)
+    {
+        p_glDebugMessageCallbackARB = (PFNDEBUGMESSAGECALLBACKARB)OGLGetProcAddress("glDebugMessageCallbackARB");
+        p_glDebugMessageControlARB = (PFNDEBUGMESSAGECONTROLARB)OGLGetProcAddress("glDebugMessageControlARB");
+        if(!p_glDebugMessageCallbackARB || !p_glDebugMessageControlARB)
+        {
+            LOGE(INIT, "GL_ARB_debug_output is supported, but cannot get glDebugMessageCallbackARB/glDebugMessageControlARB.\n");
+            GLExt._GL_ARB_debug_output = 0;
         }
     }
 

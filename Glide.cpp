@@ -88,8 +88,8 @@ void InitLib( void )
         "2: integer scale, no precision loss", 1);
     CFG_AddInt("render.PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
         "Only needed if your desktop color is 16 bit.", 1);
-    CFG_AddInt("texture.GenMipMaps", "Generate mipmaps by glu if HW has no 'GL_SGIS_generate_mipmap'.\n"
-        "To disable mipmaps, set ext.GL_SGIS_generate_mipmap=0 to force disabling HW mipmaps and set GenMipMaps=0.", 1);
+    CFG_AddInt("texture.GenMipMaps", "Generate mipmaps if games don't provide them.\n"
+        "Disabling mipmaps may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
     //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
     CFG_AddInt("texture.Wrap565to5551", "", 0);
     snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);
@@ -97,6 +97,8 @@ void InitLib( void )
     snprintf(buff, sizeof(buff)-1, "Framebuffer memory size in MB, range [%d-%d]", OGL_MIN_FRAME_BUFFER, OGL_MAX_FRAME_BUFFER);
     CFG_AddInt("glide.MemFBSize", buff, 8 /*OGL_MAX_FRAME_BUFFER*/);
     CFG_AddInt("glide.SkipSplash", "skip 3DFX logo on startup", 0);
+    CFG_AddInt("glide.UMA", "(glide3) enable UMA configuration, framebuffer/TMUs memory are in a unified space.", 1);
+    CFG_AddInt("debug.debugOpenGL", "debug OpenGL by adding debug message callbacks.", 0);
 
     //verify existed config
     int texmem = CFG_GetInt("glide.MemTexSize", OGL_MAX_TEXTURE_BUFFER);
@@ -132,6 +134,8 @@ bool InitWindow( FxU hWnd )
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OPENGLIDE_NUM_TMU));
     #endif
 
+    ////////////////////////////////////////////////////////////////////////////////////
+    //pure logs
     LOGM(INIT, LOG_SEPARATE );
     LOGM(INIT, " Setting in Use: \n" );
     LOGM(INIT, LOG_SEPARATE );
@@ -157,11 +161,27 @@ bool InitWindow( FxU hWnd )
     return true;
 }
 
+GLvoid APIENTRY OpenGlide_GLDebug(GLenum source, GLenum type, 
+   GLuint id, GLenum severity, GLsizei length, 
+   const char* message, GLvoid* userParam)
+{
+    LOGE(OPENGL_DEBUG, "[OpenGL]: %s\n", message);
+}
+
 //*************************************************
 //* Initializes OpenGL
 //*************************************************
 void InitOpenGL( void )
 {
+    if(GLExt._GL_ARB_debug_output && CFG_GetInt("debug.debugOpenGL"))
+    {
+        LOGD(INIT, "set OpenGL debug message callback.\n");
+        glEnable(DEBUG_OUTPUT_SYNCHRONOUS_ARB);
+        p_glDebugMessageCallbackARB(OpenGlide_GLDebug, NULL/*userparam*/);
+        //by default SEVERITY LOW is not enabled, enable them
+        p_glDebugMessageControlARB(GL_DONT_CARE/*DEBUG_SOURCE_API_ARB*/, GL_DONT_CARE/*DEBUG_TYPE_ERROR_ARB*/, DEBUG_SEVERITY_LOW_ARB, 0, NULL, GL_TRUE);
+    }
+
     glShadeModel( GL_SMOOTH );
 
     OpenGL.ZNear = ZBUFFERNEAR;
@@ -184,8 +204,13 @@ void InitOpenGL( void )
 
     glPixelStorei( GL_PACK_ALIGNMENT, 2);
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
-    //always enable scissor test because now we have aspect correction with possible blank borders
-    glEnable(GL_SCISSOR_TEST);
+    //enable scissor test if we have aspect correction with blank borders
+    int fs = CFG_GetInt("mode.FullScreen");
+    int res = CFG_GetInt("mode.Resolution");
+    int scale = CFG_GetInt("mode.Scale");
+    //desktop mode, original resolution or not full screen scale.
+    if(fs == 2 && (res == 0 || (res == 1 && scale != 0)) )
+        glEnable(GL_SCISSOR_TEST);
 
     //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
     //InitOpenGL will be called in CreateContext.
@@ -193,13 +218,15 @@ void InitOpenGL( void )
     {
         glEnable(GL_COLOR_SUM_EXT);
         if(GLExt._GL_EXT_vertex_array)
-            glEnable(GL_SECONDARY_COLOR_ARRAY_EXT);
+            glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
     }
+
     if(GLExt._GL_EXT_vertex_array)
     {
         glEnable(GL_VERTEX_ARRAY_EXT);
         glEnable(GL_COLOR_ARRAY_EXT);
     }
+        
     if (GLExt._GL_EXT_fog_coord)
     {
         //this will make GL calc fog factor as: fog_factor=(1-z)*color + z*fog_color
@@ -249,6 +276,10 @@ void InitOpenGL( void )
     glGetIntegerv(GL_POLYGON_OFFSET_UNITS, &v);
     OpenGL.DepthBiasLevel = v; //GL_POLYGON_OFFSET_UNITS = 0
     OGLState::apply_all();
+
+    //clear textures: after context switch, texture names are reset, and there will be conflicts, i.e.
+    //removing existing tex record later will erase newly created client textures!
+    TexDB_Instance->Clear();
 }
 
 void EnableGLTexture(int tmu, bool enable)
@@ -271,15 +302,17 @@ void EnableGLTexture(int tmu, bool enable)
     }
 
     //always restore to default slot
-    if(p_glActiveTextureARB)
+    if(tmu != 0)
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
 
     OpenGL.ActiveTMUBits[tmu] = enable;
-    //careful about ActiveTMUs as for loop couter, it may change,
+    //careful about ActiveTMUs as for loop ending couter, it may change,
     //usually it's OK
+    OpenGL.ActiveTMUs = 0;
     for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
     {
         if(OpenGL.ActiveTMUBits[i])
             OpenGL.ActiveTMUs = i+1; //ignore gaps
     }
+    LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }

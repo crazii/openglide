@@ -7,6 +7,7 @@
 #define CFGFILE                 LIBNAME ".ini"
 
 #define OPENGLIDE_NUM_TMU       4
+#define INIT_LOGONCE            1 //if client call grSstWinOpen multiple times, log INIT message only once
 
 #define OGL_MIN_FRAME_BUFFER    2
 #define OGL_MAX_FRAME_BUFFER    16

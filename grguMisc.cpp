@@ -295,3 +295,18 @@ guMovieSetName( const char *name )
 
 }
 
+#ifdef GLIDE3
+
+FX_ENTRY void FX_CALL 
+grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
+{
+    LOGE(MISC, "grViewport not implemented");
+}
+
+FX_ENTRY void FX_CALL 
+grCoordinateSpace( GrCoordinateSpaceMode_t mode )
+{
+    LOGE(MISC, "grCoordinateSpace not implemented");   
+}
+
+#endif

@@ -120,7 +120,7 @@ void PGUTexture::DownloadMipMap( GrMipMapId_t mmid, const void *src, const GuNcc
         }
 
         GrChipID_t tmu = mm_info[mmid].tmu;
-        grTexDownloadMipMap( tmu, mm_start[ mmid ] + Textures[tmu]->GetTMUStartAddr(), mm_info[ mmid ].odd_even_mask, &info );
+        grTexDownloadMipMap( tmu, mm_start[ mmid ] - Textures[tmu]->GetTMUStartAddr(), mm_info[ mmid ].odd_even_mask, &info );
     }
     else
     {
@@ -156,7 +156,7 @@ void PGUTexture::DownloadMipMapLevel( GrMipMapId_t mmid, GrLOD_t lod, const void
         memcpy(linear+row*i, src[i], row);
 
     GrChipID_t tmu = mm_info[mmid].tmu;
-    grTexDownloadMipMapLevel(tmu, mm_start[ mmid ] + Textures[tmu]->GetTMUStartAddr(), 
+    grTexDownloadMipMapLevel(tmu, mm_start[ mmid ] - Textures[tmu]->GetTMUStartAddr(), 
         lod, mm_info[ mmid ].lod_max, mm_info[mmid].aspect_ratio, mm_info[ mmid ].format, mm_info[ mmid ].odd_even_mask, linear);
     delete[] linear;
 }
@@ -168,8 +168,7 @@ void PGUTexture::MemReset( void )
     for(GrMipMapId_t id = 0; id < m_free_id; ++id)
     {
         GrChipID_t tmu = mm_info[id].tmu;
-        FxU32 tmu_addr = Textures[tmu]->GetTMUStartAddr();
-        TexDB_Instance->WipeRange(tmu_addr+mm_start[id], tmu_addr+mm_end[id]);
+        TexDB_Instance->WipeRange(mm_start[id], mm_end[id], NULL);
     }
 
     for ( int i = 0; i < MAX_MM; i++ )
@@ -197,7 +196,7 @@ void PGUTexture::Source( GrMipMapId_t id )
         info.largeLod    = mm_info[ id ].lod_max;
         info.smallLod    = mm_info[ id ].lod_min;
 
-        grTexSource( tmu, mm_start[ id ] + Textures[tmu]->GetTMUStartAddr(), mm_info[ id ].odd_even_mask, &info );
+        grTexSource( tmu, mm_start[ id ] - Textures[tmu]->GetTMUStartAddr(), mm_info[ id ].odd_even_mask, &info );
         grTexFilterMode( tmu, mm_info[ id ].minfilter_mode, mm_info[ id ].magfilter_mode );
         grTexMipMapMode( tmu, mm_info[ id ].mipmap_mode, mm_info[ id ].trilinear );
         grTexClampMode( tmu, mm_info[ id ].s_clamp_mode, mm_info[ id ].t_clamp_mode );
@@ -244,8 +243,8 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
     v.info.smallLod = mm_info[mmid].lod_min;
     v.info.aspectRatio = mm_info[mmid].aspect_ratio;
     v.info.format = mm_info[mmid].format;
-    v.start_addr = mm_start[mmid] + Textures[v.tmu]->GetTMUStartAddr();
-    v.end_addr = mm_end[mmid] + Textures[v.tmu]->GetTMUStartAddr();
+    v.start_addr = mm_start[mmid] - Textures[v.tmu]->GetTMUStartAddr();
+    v.end_addr = mm_end[mmid] - Textures[v.tmu]->GetTMUStartAddr();
     v.impl = &m;
     //TexDB_Instance->VisitRecords(&v);
     const TexDB::Record* r = TexDB_Instance->Find(v.start_addr);

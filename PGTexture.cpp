@@ -22,9 +22,7 @@
         glTexImage2D( GL_TEXTURE_2D, texVals.lod, compnum,                  \
                     texVals.width, texVals.height,                          \
                     0, compformat, comptype, texdata );                     \
-        if ( GLExt._GL_SGIS_generate_mipmap )                               \
-            glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, 1 );   \
-        else if(genmip)														\
+        if(auto_mipmap && !GLExt._GL_SGIS_generate_mipmap)                  \
             gluBuild2DMipmaps( GL_TEXTURE_2D, compnum,                      \
                                texVals.width, texVals.height,               \
                                compformat, comptype, texdata );             \
@@ -87,7 +85,7 @@ PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
     m_ncc_select = GR_NCCTABLE_NCC0;
     FxU32 size = db->GetMemSize()/OpenGL.MultiTextureTMUs;
     m_tmu_startaddr = tmu*size;
-    m_tmu_endaddr = (tmu+1)*size-1;
+    m_tmu_endaddr = (tmu+1)*size;
 
     Num_565_Tex = 0;
     Num_1555_Tex = 0;
@@ -116,59 +114,37 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     if(m_tmu != 0)
         LOGW(TEXTURE, "DownloadMipMap: tmu %d used\n", m_tmu);
     
-    FxU32 mip_size = MipMapMemRequired( info->smallLod, 
-                                        info->aspectRatio, 
-                                        info->format );
-    FxU32 mip_offset = startAddress + TextureMemRequired( evenOdd, info );
-    
-    if ( info->format == GR_TEXFMT_BGRA_8888 )
+    FxU32 size = TextureMemRequired( evenOdd, info );
+    FxU32 end = startAddress+size;
+
+    //some clients assumed unified texture memroy space,
+    //they will sumup the spaces of each TMU, and use tmu0 to access the whole space
+    if ( end > m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
     {
-        // Glidos never defines an extension texture unless it intends to use
-        // it, so we can create the OpenGL texture here and not bother to
-        // copy anything to the virtual glide texture memory
-        TexValues  texVals;
+        LOGE(TEXTURE, "DownloadMipMap: mem out of range: a=%x s=%x e=%x f=%x w=%d h=%d tmu=%x,%x\n", 
+            startAddress, size, end, info->format,
+            texInfo[info->aspectRatio][info->largeLod].width, texInfo[info->aspectRatio][info->largeLod].height,
+            m_tmu_startaddr, m_tmu_endaddr);
+        size = min(size, m_db->GetMemSize()-startAddress);
+    }
 
-        texVals.width = texInfo[ info->aspectRatio ][ info->largeLod ].width;
-        texVals.height = texInfo[ info->aspectRatio ][ info->largeLod ].height;
-        texVals.nPixels = texInfo[ info->aspectRatio ][ info->largeLod ].numPixels;
-        texVals.lod = 0;
-
-        m_db->WipeRange( startAddress, mip_offset);
-
-        const TexDB::Record* r = m_db->Add(m_tmu, startAddress, mip_offset, info);
-
-        r->glide_sclamp = Glide.State.SClampMode[m_tmu];
-        r->glide_tclamp = Glide.State.TClampMode[m_tmu];
-        r->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-        r->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-
-        glBindTexture( GL_TEXTURE_2D, r->texNum );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
+    memcpy( m_db->GetMem() + startAddress, info->data, size );
     
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-
-        if ( GLExt._GL_SGIS_generate_mipmap )
-            glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
-
-        static int genmip = CFG_GetInt("texture.GenMipMaps");
-        OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA, GL_UNSIGNED_BYTE, info->data );
+    // Any texture based on memory crossing this range
+    // is now out of date
+    const TexDB::Record* r = m_db->Find(startAddress);
+    if(r && r->endAddress == end && r->info.format == info->format &&
+        r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
+    {
+        r->mip_dirty_mask = ((1<<(r->info.smallLod+1))-1) & ~((1<<(r->info.largeLod))-1);
     }
     else
     {
-        //some clients assumed unified texture memroy space,
-        //they will sumup the spaces of each TMU, and use tmu0 to access the whole space
-        if ( mip_offset <= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
-        {
-            memcpy( m_db->GetMem() + mip_offset - mip_size, info->data, mip_size );
-        }
-        else
-            LOGE(TEXTURE, "DownloadMipMap: mem out of range: a=%x s=%x e=%x, tmu=%x,%x\n", startAddress, mip_size, mip_offset, m_tmu_startaddr, m_tmu_endaddr);
-        
-        // Any texture based on memory crossing this range
-        // is now out of date
-        m_db->WipeRange( startAddress, mip_offset);
+        if(r)
+            LOGW(TEXTURE, "wipe unmatched mipmap: a=%x, e=%x:%x, f=%x:%x, llod=%x:%x, aspect=%x:%x w=%d h=%d\n", startAddress,
+                r->endAddress, end, r->info.format, info->format, r->info.largeLod, info->largeLod, r->info.aspectRatio, info->aspectRatio,
+                texInfo[info->aspectRatio][info->largeLod].width, texInfo[info->aspectRatio][info->largeLod].height);
+        m_db->WipeRange( startAddress, end, r );
     }
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
@@ -201,34 +177,44 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
 void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end )
 {
     if(m_tmu != 0)
-        LOGW(TEXTURE, "DownloadMipMap: tmu %d used\n", m_tmu);
-
-    // Glidos has different handling of grTexDownload, so keep it
-    if ( info->format == GR_TEXFMT_BGRA_8888 )
-    {
-        DownloadMipMap( startAddress, evenOdd, info );
-        return;
-    }
+        LOGW(TEXTURE, "DownloadMipMapPartial: tmu %d used\n", m_tmu);
 
     FxU32 mip_size = MipMapMemRequired( info->smallLod, 
                                         info->aspectRatio, 
                                         info->format );
-    FxU32 mip_offset = startAddress + TextureMemRequired( evenOdd, info );
 
- 
-    if ( mip_offset <= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
+    FxU32 mip_offset = startAddress + LodOffset(evenOdd, info->smallLod, info);
+    FxU32 mip_end = mip_offset+mip_size;
+
+    if(mip_end > m_db->GetMemSize())
     {
-        int stride = texInfo[ info->aspectRatio ][ info->smallLod ].width;
-        if (info->format >= GR_TEXFMT_16BIT)
-            stride *= 2;
-        FxU8 *mip_memory = m_db->GetMem() + mip_offset - mip_size;
-        memcpy( mip_memory + start * stride, info->data, (end - start + 1) * stride );
+        LOGE(TEXTURE, "DownloadMipMapPartial: mem out of range: a=%x s=%x ma=%x, sr=%x, er=%x fmt=%x aspect=%x, lod=%x tmu=%x,%x\n", 
+            startAddress, mip_size, mip_offset, start, end, info->format, info->aspectRatio, info->smallLod, m_tmu_startaddr, m_tmu_endaddr);
+        mip_size = min(mip_size, m_db->GetMemSize() - mip_offset);
+    }
 
-        m_db->WipeRange( startAddress, mip_offset);
+    int stride = texInfo[ info->aspectRatio ][ info->smallLod ].width;
+    if (info->format >= GR_TEXFMT_16BIT)
+        stride *= 2;
+    FxU8 *mip_memory = m_db->GetMem() + mip_offset;
+    memcpy( mip_memory + start * stride, info->data, min(mip_size, (FxU32)(end - start + 1) * stride) );
+
+    const TexDB::Record* r = m_db->Find(startAddress);
+    if(r && r->endAddress == mip_end  && r->info.format == info->format && r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
+    {
+        r->mip_dirty_mask |= (1<<info->smallLod);
     }
     else
-        LOGE(TEXTURE, "DownloadMipMapPartial: mem out of range: a=%x s=%x e=%x, sr=%x, er=%x fmt=%x aspect=%x, lod=%x tmu=%x,%x\n", 
-            startAddress, mip_size, mip_offset, start, end, info->format, info->aspectRatio, info->smallLod, m_tmu_startaddr, m_tmu_endaddr);
+    {
+        LOGW(TEXTURE, "DownloadMipMapPartial: previous mipmap not exist or not match: "
+            "a=%x:%x, e=%x:%x f=%x:%x, llod=%x:%x, a=%x:%x\n",
+            r ? r->startAddress : 0, startAddress,
+            r ? r->endAddress : 0, mip_end,
+            r ? r->info.format : 0, info->format,
+            r ? r->info.largeLod : 0, info->largeLod,
+            r ? r->info.aspectRatio : 0,info->aspectRatio);
+        m_db->WipeRange( startAddress, mip_end, r);
+    }
 }
 
 void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed texture bound to this TMU
@@ -246,11 +232,13 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
     //here we just change the sourced one, in case clients source & change filterclamp
     if(m_valid && IsReady())
     {
-        //skip useless texture binds
+        //skip useless state calls
         if(TexDB_TMU[m_tmu]->glide_sclamp != Glide.State.SClampMode[m_tmu] ||
             TexDB_TMU[m_tmu]->glide_tclamp != Glide.State.TClampMode[m_tmu] ||
             TexDB_TMU[m_tmu]->glide_minfilter != Glide.State.MinFilterMode[m_tmu] ||
-            TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
+            TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu] ||
+            TexDB_TMU[m_tmu]->glide_mipmap_mode != Glide.State.MipMapMode[m_tmu] ||
+            TexDB_TMU[m_tmu]->glide_lodblend != Glide.State.LodBlend[m_tmu])
         {
             LOGM(TEXTURE, "chaning texture clamp & filter mode r=%x s=%x:%x t=%x:%x min=%x:%x mag=%x:%x.\n",
                 TexDB_TMU[m_tmu], TexDB_TMU[m_tmu]->glide_sclamp, Glide.State.SClampMode[m_tmu],
@@ -258,33 +246,12 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
                 TexDB_TMU[m_tmu]->glide_minfilter, Glide.State.MinFilterMode[m_tmu],
                 TexDB_TMU[m_tmu]->glide_magfilter,Glide.State.MagFilterMode[m_tmu]);
 
-            GLuint oldbinding;
-            glGetIntegerv( GL_TEXTURE_BINDING_2D, (GLint*)&oldbinding);
-
+            if(m_tmu != 0)
+                p_glActiveTextureARB(GL_TEXTURE0_ARB+m_tmu);
             glBindTexture( GL_TEXTURE_2D, TexDB_TMU[m_tmu]->texNum);
-
-            if(TexDB_TMU[m_tmu]->glide_sclamp != Glide.State.SClampMode[m_tmu])
-            {
-                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-                TexDB_TMU[m_tmu]->glide_sclamp = Glide.State.SClampMode[m_tmu];
-            }
-            if(TexDB_TMU[m_tmu]->glide_tclamp != Glide.State.TClampMode[m_tmu])
-            {
-                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-                TexDB_TMU[m_tmu]->glide_tclamp = Glide.State.TClampMode[m_tmu];
-            }
-            if(TexDB_TMU[m_tmu]->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
-            {
-                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-                TexDB_TMU[m_tmu]->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-            }
-            if(TexDB_TMU[m_tmu]->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
-            {
-                glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-                TexDB_TMU[m_tmu]->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-            }
-
-            glBindTexture( GL_TEXTURE_2D, oldbinding );
+            TexDB_FilterClampChanger::setClampAndFilter(m_tmu, TexDB_TMU[m_tmu]);
+            if(m_tmu != 0)
+                p_glActiveTextureARB(GL_TEXTURE0_ARB);
         }
     }
     #endif
@@ -292,18 +259,17 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
 
 void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
-    m_startAddress = startAddress;
+    m_startAddress = m_tmu_startaddr + startAddress; //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
     m_evenOdd = evenOdd;
     m_info = *info;
+    TexDB_TMU[m_tmu] = NULL;
 
     m_wAspect = texAspects[ info->aspectRatio ].w;
     m_hAspect = texAspects[ info->aspectRatio ].h;
-
-    m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
-    TexDB_TMU[m_tmu] = NULL;
+    m_valid = ( ( m_startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
     //m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_tmu_endaddr );
     if(!m_valid)
-        LOGE(TEXTURE, "invalid texture mem: %x %x, tmu%d:%x\n", startAddress, TextureMemRequired( evenOdd, info ), m_tmu, m_db->GetMemSize());
+        LOGE(TEXTURE, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, m_startAddress + TextureMemRequired( evenOdd, info ), m_tmu, m_tmu_startaddr, m_db->GetMemSize());
 }
 
 void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int count )
@@ -355,6 +321,7 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
             (m_info.format == GR_TEXFMT_AYIQ_8422))
         )
         {
+            //LOGD(TEXTURE, "ncc update t=%x, sel=%x f=%x\n", type, m_ncc_select, m_info.format);
             Reapply(); //re-apply
         }
     }
@@ -362,13 +329,14 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
 
 bool PGTexture::MakeReady( void )
 {
-    static int genmip = CFG_GetInt("texture.GenMipMaps");
+    static bool genmip = !!CFG_GetInt("texture.GenMipMaps");
+
     FxU8        * data;
     TexValues   texVals;
     FxU32       size;
     FxU32       hash;
     int         table_index;
-    bool        use_mipmap_ext;
+    bool        auto_mipmap;
     bool        dirty;
 
     if( ! m_valid )
@@ -384,9 +352,9 @@ bool PGTexture::MakeReady( void )
         return true;
     }
 
-    data             = m_db->GetMem() + m_startAddress;
-    size             = TextureMemRequired( m_evenOdd, &m_info );
-    use_mipmap_ext   = ( GLExt._GL_SGIS_generate_mipmap || genmip );
+    data            = m_db->GetMem() + m_startAddress;
+    size            = TextureMemRequired( m_evenOdd, &m_info );
+    auto_mipmap     = genmip && (m_info.smallLod == m_info.largeLod || texInfo[ m_info.aspectRatio ][ m_info.smallLod ].numPixels != 1);
     hash = 0;
     table_index  = -1;
     dirty = false;
@@ -402,12 +370,15 @@ bool PGTexture::MakeReady( void )
             // OpenGL's mipmap generation doesn't seem
             // to handle paletted textures.
             //
-            use_mipmap_ext = false;
+            auto_mipmap = false;
         }
+        else
+            auto_mipmap = genmip;
         table_index = GR_TEXTABLE_PALETTE;
         break;
     case GR_TEXFMT_AP_88:
         table_index = GR_TEXTABLE_PALETTE;
+        auto_mipmap = genmip;
         break;
     case GR_TEXFMT_YIQ_422:
     case GR_TEXFMT_AYIQ_8422:
@@ -417,8 +388,18 @@ bool PGTexture::MakeReady( void )
 
     const TexDB::Record* r = m_db->Find(m_startAddress);
     if(r && (r->info.format != m_info.format || r->info.largeLod != m_info.largeLod || r->info.aspectRatio != m_info.aspectRatio) )
-        r = NULL; //texture dirty, wipe later
-    dirty = (!r);
+    {
+        LOGD(TEXTURE|DEFAULT, "going to wipe texture %d, f=%x:%x, l=%x:%x, a=%x:%d\n", r->texNum,
+            r->info.format, m_info.format, r->info.largeLod, m_info.largeLod, r->info.aspectRatio, m_info.aspectRatio);
+
+        // Any existing textures crossing this memory range
+        // is unlikely to be used, so remove the OpenGL version
+        // of them
+        m_db->WipeRange( m_startAddress, m_startAddress + size, r);
+
+        r = NULL;
+    }
+    dirty = (!r) || r->mip_dirty_mask; //mip_dirty_mask is set if download mipmap called with the same info: only update content by teximage2d
 
     //check hash (content) dirty: whether to update content
     if(table_index != -1)
@@ -428,230 +409,238 @@ bool PGTexture::MakeReady( void )
         if(GLExt._GL_EXT_paletted_texture && m_info.format == GR_TEXFMT_P_8 && r) //no need update content, just palette upated
             r->hash = hash;
         dirty = dirty || (r->hash != hash);
-        //if(dirty && r)
-        //    LOGW(TEXTURE, "hash changed: f=%x hash=%x texhash=%x\n", m_info.format, r->hash, hash);
+        if(dirty && r && !r->mip_dirty_mask)
+        {
+            r->mip_dirty_mask = ((1 << (m_info.smallLod+1))-1) & ~((1<<(m_info.largeLod))-1);;
+            LOGD(TEXTURE, "hash changed: f=%x hash=%x newhash=%x\n", m_info.format, r->hash, hash);
+        }
     }
 
-    // See if we already have an OpenGL texture to match this
-    if (!dirty)
+    if(m_tmu != GR_TMU0)
+        p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
+
+    if(!r)
     {
-        if(m_tmu != GR_TMU0)
-        {
-            assert(p_glActiveTextureARB);
-            p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
-        }
+        // Add this new texture to the data base
+        r = m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info);
+        r->mip_dirty_mask = ((1 << (m_info.smallLod+1))-1) & ~((1<<(m_info.largeLod))-1);
+        r->glide_mipmap_mode = 0xFF;
+        r->glide_lodblend = 0xFF;
+        r->glide_sclamp = 0xFF;
+        r->glide_tclamp = 0xFF;
+        r->glide_minfilter = 0xFF;
+        r->glide_magfilter = 0xFF;
+        
         glBindTexture( GL_TEXTURE_2D, r->texNum );
 
-        if(r->glide_sclamp != Glide.State.SClampMode[m_tmu])
+        if(auto_mipmap && GLExt._GL_SGIS_generate_mipmap )
         {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-            r->glide_sclamp = Glide.State.SClampMode[m_tmu];
+            LOGD(TEXTURE, "autogenmip: GL_GENERATE_MIPMAP_SGIS\n");
+            glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, GL_TRUE);
+            r->mip_dirty_mask = 1 << m_info.largeLod; //is this needed?
         }
-        if(r->glide_tclamp != Glide.State.TClampMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-            r->glide_tclamp = Glide.State.TClampMode[m_tmu];
-        }
-        if(r->glide_minfilter != Glide.State.MinFilterMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-            r->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-        }
-        if(r->glide_magfilter != Glide.State.MagFilterMode[m_tmu])
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-            r->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-        }
+        else if(genmip)
+            LOGD(TEXTURE, "skip auto mipmap for texture %d, a=%x llod=%d slod=%x\n", r->texNum, m_startAddress, r->info.largeLod, r->info.smallLod);
     }
     else
-    {
-        if(!r)
-        {
-            // Any existing textures crossing this memory range
-            // is unlikely to be used, so remove the OpenGL version
-            // of them
-            m_db->WipeRange( m_startAddress, m_startAddress + size);
-
-            // Add this new texture to the data base
-            r = m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info);
-        }
-
-        r->hash = hash;
-        r->glide_sclamp = Glide.State.SClampMode[m_tmu];
-        r->glide_tclamp = Glide.State.TClampMode[m_tmu];
-        r->glide_minfilter = Glide.State.MinFilterMode[m_tmu];
-        r->glide_magfilter = Glide.State.MagFilterMode[m_tmu];
-
-        if(m_tmu != GR_TMU0)
-        {
-            assert(p_glActiveTextureARB);
-            p_glActiveTextureARB( GL_TEXTURE0_ARB + m_tmu);
-        }
         glBindTexture( GL_TEXTURE_2D, r->texNum );
 
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
-    
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[m_tmu] );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[m_tmu] );
-    
-        if( use_mipmap_ext )
-        {
-            glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, true );
-        }
+    TexDB_FilterClampChanger::setClampAndFilter(m_tmu, r);
 
-        switch ( m_info.format )
+    if (dirty)
+    {
+        r->hash = hash;
+
+        LOGD(TEXTURE, "update lod: addr=%x f=%x mask=%x, llod=%d slod=%d\n", m_startAddress, m_info.format, r->mip_dirty_mask, m_info.largeLod, m_info.smallLod);
+
+        int lastpixels = 0;
+        for(int lod = m_info.largeLod; lod <= m_info.smallLod; ++lod)
         {
-        case GR_TEXFMT_RGB_565:
-            if ( m_chromakey_mode )
+            if(!(r->mip_dirty_mask&(1<<lod)))
+                continue;
+            if((m_evenOdd == GR_MIPMAPLEVELMASK_EVEN) && (lod&0x01) )
+                continue;
+            if((m_evenOdd == GR_MIPMAPLEVELMASK_ODD) && !(lod&0x01) )
+                continue;
+
+            LOGD(TEXTURE, "update lod %d, gl_lod %d w=%d h=%d\n", lod, texVals.lod, texVals.width, texVals.height);
+
+            switch ( m_info.format )
             {
-                Convert565Kto8888( (FxU16*)data, m_chromakey_value_565, m_tex_temp, texVals.nPixels );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-            }
-            else if ( GLExt.OGLVersion > OGL_VER_1_1 )
-            {
-                OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, data );
-            }
-            else
-            {
-                static int wrap565 = CFG_GetInt("texture.Wrap565to5551");
-                if (wrap565)
+            case GR_TEXFMT_RGB_565:
+                if ( m_chromakey_mode )
                 {
-                    Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
+                    Convert565Kto8888( (FxU16*)data, m_chromakey_value_565, m_tex_temp, texVals.nPixels );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                }
+                else if ( GLExt.OGLVersion > OGL_VER_1_1 )
+                {
+                    OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, data );
                 }
                 else
                 {
-                    Convert565to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    static int wrap565 = CFG_GetInt("texture.Wrap565to5551");
+                    if (wrap565)
+                    {
+                        Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
+                    }
+                    else
+                    {
+                        Convert565to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    }
                 }
-            }
-            break;
-            
-        case GR_TEXFMT_ARGB_4444:
-            if ( GLExt.OGLVersion > OGL_VER_1_1 )
-            {
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4_REV, data );
-            }
-            else
-            {
-                Convert4444to4444special( (FxU32*)data, m_tex_temp, texVals.nPixels );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4_EXT, m_tex_temp );
-            }
-            break;
-            
-        case GR_TEXFMT_ARGB_1555:
-            if ( GLExt.OGLVersion > OGL_VER_1_1 )
-            {
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_1_5_5_5_REV, data );
-            }
-            else
-            {
-                Convert1555to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
-            }
-            break;
-            
-        case GR_TEXFMT_P_8:
-            if ( GLExt._GL_EXT_paletted_texture )
-            {
-                glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
-                              texVals.width, texVals.height, 0, 
-                              GL_COLOR_INDEX, GL_UNSIGNED_BYTE, data );
-                if ( GLExt._GL_SGIS_generate_mipmap || genmip)
+                break;
+                
+            case GR_TEXFMT_ARGB_4444:
+                if ( GLExt.OGLVersion > OGL_VER_1_1 )
                 {
-                    genPaletteMipmaps( texVals.width, texVals.height, data );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4_REV, data );
                 }
-            }
-            else
-            {
-                LOGD(TEXTURE, "emulating P_8\n");
-                ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
+                else
+                {
+                    Convert4444to4444special( (FxU32*)data, m_tex_temp, texVals.nPixels );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4_EXT, m_tex_temp );
+                }
+                break;
+                
+            case GR_TEXFMT_ARGB_1555:
+                if ( GLExt.OGLVersion > OGL_VER_1_1 )
+                {
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_1_5_5_5_REV, data );
+                }
+                else
+                {
+                    Convert1555to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
+                }
+                break;
+                
+            case GR_TEXFMT_P_8:
+                if ( GLExt._GL_EXT_paletted_texture )
+                {
+                    glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
+                                texVals.width, texVals.height, 0, 
+                                GL_COLOR_INDEX, GL_UNSIGNED_BYTE, data );
+                    assert(!auto_mipmap);
+                    if (genmip)
+                    {
+                        r->mip_dirty_mask = 0; // only load first level, other level uses genPaletteMipmaps
+                        genPaletteMipmaps( texVals.width, texVals.height, data );
+                    }
+                }
+                else
+                {
+                    LOGD(TEXTURE, "emulating P_8\n");
+                    ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
+                    assert(auto_mipmap == genmip);
+                    r->mip_dirty_mask = 0; // only load first level, other level uses auto gen
+                }
+                break;
+                
+            case GR_TEXFMT_AP_88:
+                LOGD(TEXTURE, "emulating AP_88\n");
+                ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
+                assert(auto_mipmap == genmip);
+                r->mip_dirty_mask = 0; //only load first level, other level uses auto gen
+                break;
+                
+            case GR_TEXFMT_ALPHA_8:
+                ConvertA8toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
+                OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
+                break;
+                
+            case GR_TEXFMT_ALPHA_INTENSITY_88:
+                OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
+                break;
+                
+            case GR_TEXFMT_INTENSITY_8:
+                OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, data );
+                break;
+                
+            case GR_TEXFMT_ALPHA_INTENSITY_44:
+    #if 0
+                OGL_LOAD_CREATE_TEXTURE( GL_LUMINANCE4_ALPHA4, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
+    #else
+                ConvertAI44toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
+                glTexImage2D( GL_TEXTURE_2D, texVals.lod, 2, texVals.width, texVals.height, 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
+                if ( genmip && !GLExt._GL_SGIS_generate_mipmap )
+                {
+                    gluBuild2DMipmaps( GL_TEXTURE_2D, 2, texVals.width, texVals.height, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
+                }
+    #endif
+                break;
+                
+            case GR_TEXFMT_8BIT: //GR_TEXFMT_RGB_332
+                OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_BYTE_3_3_2_EXT, data );
+                break;
+                
+            case GR_TEXFMT_16BIT: //GR_TEXFMT_ARGB_8332:
+                Convert8332to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
+                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                break;
+                
+            case GR_TEXFMT_YIQ_422:
+                ConvertYIQto8888( (FxU8*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
+                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                break;
+                
+            case GR_TEXFMT_AYIQ_8422:
+                ConvertAYIQto8888( (FxU16*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
+                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                break;
+                
+            case GR_TEXFMT_RSVD0:
+            case GR_TEXFMT_RSVD1:
+            case GR_TEXFMT_RSVD2:
+                LOGE(TEXTURE, "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
+                memset( m_tex_temp, 255, texVals.nPixels * 2 );
+                OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, m_tex_temp );
+                break;
             }
-            break;
+
+            data += MipMapMemRequired(lod, m_info.aspectRatio, m_info.format);
+            ++texVals.lod;
+            texVals.width = max(1, texVals.width/2);
+            texVals.height = max(1, texVals.height/2);
+            lastpixels = texVals.nPixels;
+            texVals.nPixels = texVals.width * texVals.height;
+            r->mip_dirty_mask &= ~(1<<lod);
             
-        case GR_TEXFMT_AP_88:
-            LOGD(TEXTURE, "emulating AP_88\n");
-            ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
-            OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
-            break;
-            
-        case GR_TEXFMT_ALPHA_8:
-            ConvertA8toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
-            OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-            break;
-            
-        case GR_TEXFMT_ALPHA_INTENSITY_88:
-            OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
-            break;
-            
-        case GR_TEXFMT_INTENSITY_8:
-            OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, data );
-            break;
-            
-        case GR_TEXFMT_ALPHA_INTENSITY_44:
-#if 0
-            OGL_LOAD_CREATE_TEXTURE( GL_LUMINANCE4_ALPHA4, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
-#else
-            ConvertAI44toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
-            glTexImage2D( GL_TEXTURE_2D, texVals.lod, 2, texVals.width, texVals.height, 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-            if ( !GLExt._GL_SGIS_generate_mipmap && genmip )
-            {
-                gluBuild2DMipmaps( GL_TEXTURE_2D, 2, texVals.width, texVals.height, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-            }
-#endif
-            break;
-            
-        case GR_TEXFMT_8BIT: //GR_TEXFMT_RGB_332
-            OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_BYTE_3_3_2_EXT, data );
-            break;
-            
-        case GR_TEXFMT_16BIT: //GR_TEXFMT_ARGB_8332:
-            Convert8332to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
-            OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-            break;
-            
-        case GR_TEXFMT_YIQ_422:
-            ConvertYIQto8888( (FxU8*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
-            OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-            break;
-            
-        case GR_TEXFMT_AYIQ_8422:
-            ConvertAYIQto8888( (FxU16*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
-            OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-            break;
-            
-        case GR_TEXFMT_RSVD0:
-        case GR_TEXFMT_RSVD1:
-        case GR_TEXFMT_RSVD2:
-            LOGE(TEXTURE, "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
-            memset( m_tex_temp, 255, texVals.nPixels * 2 );
-            OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, m_tex_temp );
-            break;
-        }
-    }
-    
+        }//for each lod
+        
+        //r->mip_dirty_mask = 0; //for even/odd mode, needs MakeReady of two TMUs to fully clear the mip_dirty_mask
+        if(lastpixels != 1 && !genmip && GLExt._GL_SGIS_texture_lod)
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL_SGIS, texVals.lod-1);
+
+    }//dirty
+
+    glEnable( GL_TEXTURE_2D );
     //glDisable( GL_TEXTURE_2D );
-    if(m_tmu != GR_TMU0 && p_glActiveTextureARB)
-        p_glActiveTextureARB( GL_TEXTURE0_ARB);
+    if(m_tmu != GR_TMU0)
+        p_glActiveTextureARB( GL_TEXTURE0_ARB );
 
     TexDB_TMU[m_tmu] = r;
     return true;
 }
 
-FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrTexInfo *info )
+FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
 {
     FxU32   total = 0;
     GrLOD_t i;
 
-    for( i = info->largeLod; i < info->smallLod; i++ )
+    for( i = info->largeLod; i < thisLod; i++ )
     {
-        total += MipMapMemRequired( i, info->aspectRatio, info->format );
+        if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
+            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+        if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
+            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
     }
 
-    total = ( total + 7 ) & ~7;
-
+    LOGD(TEXTURE|DEFAULT, "lodoffset: eo=%x llod=%x lod=%x, sz=%x\n", evenOdd, info->largeLod, thisLod, total);
     return total;
 }
 
@@ -663,13 +652,18 @@ FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
     // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
     // Reduces the size by 2
     //
-    
-    // The extension format doesn't use Glide texture memory, but its
-    // convenient to pretend it does because of the way TexDB works.
-    if( info->format == GR_TEXFMT_BGRA_8888)
-        return 2048;
-
-    return nSquareTexLod[ info->format <= GR_TEXFMT_RSVD1 ][ info->aspectRatio ][ info->largeLod ][ info->smallLod ];
+    //return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ info->aspectRatio ][ info->largeLod ][ info->smallLod ];
+    FxU32 size = 0;
+    for(int i = info->largeLod; i <= info->smallLod; i++ )
+    {
+        if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
+            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+        if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
+            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+    }
+    //LOGE(TEXTURE|DEFAULT, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
+    //size = (size+0xF) & (~0xF);
+    return size;
 }
 
 FxU32 PGTexture::MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, GrTextureFormat_t format )
@@ -681,12 +675,7 @@ FxU32 PGTexture::MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, Gr
     // Reduces the size by 2
     //
 
-    // The extension format doesn't use Glide texture memory, but its
-    // convenient to pretend it does because of the way TexDB works.
-    if( format == GR_TEXFMT_BGRA_8888)
-        return 2048;
-
-    return nSquareLod[ format > GR_TEXFMT_RSVD1 ][ aspectRatio ][ lod ];
+    return nSquareLod[ format >= GR_TEXFMT_16BIT ][ aspectRatio ][ lod ];
 }
 
 void PGTexture::GetTexValues( TexValues * tval )

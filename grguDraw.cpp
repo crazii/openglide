@@ -270,3 +270,61 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     }
 }
 
+#ifdef GLIDE3
+
+FX_ENTRY void FX_CALL
+grGlideGetVertexLayout( void *layout )
+{
+    
+}
+
+FX_ENTRY void FX_CALL
+grGlideSetVertexLayout( const void *layout )
+{
+
+}
+
+FX_ENTRY void FX_CALL
+grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
+{
+
+}
+
+FX_ENTRY void FX_CALL 
+grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers)
+{
+
+}
+
+FX_ENTRY void FX_CALL 
+grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride)
+{
+
+}
+
+FX_ENTRY void FX_CALL 
+grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride)
+{
+
+}
+
+FX_ENTRY void FX_CALL
+grDrawPoint( void *pt )
+{
+
+}
+
+FX_ENTRY void FX_CALL
+grDrawLine( void *v1, void *v2 )
+{
+
+}
+
+FX_ENTRY void FX_CALL
+grDrawTriangle( void *a, void *b, void *c )
+{
+
+}
+
+
+#endif

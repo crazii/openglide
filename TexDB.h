@@ -33,10 +33,13 @@ public:
         //user data, TexDB doesn't care
         mutable FxU32 hash;
         //NOTE: these are Glide enums, not OpenGL
+        mutable FxU8 glide_mipmap_mode; //mipmap mode will affect the filtering
+        mutable FxU8 glide_lodblend; //lod blend will affect the filtering
         mutable FxU8 glide_sclamp;
         mutable FxU8 glide_tclamp;
         mutable FxU8 glide_minfilter;
         mutable FxU8 glide_magfilter;
+        mutable FxU32 mip_dirty_mask;
 
     private:
         Record();
@@ -57,7 +60,7 @@ public:
     virtual ~TexDB( void );
 
     const Record * Find( FxU32 startAddress);
-    void WipeRange( FxU32 startAddress, FxU32 endAddress);
+    void WipeRange( FxU32 startAddress, FxU32 endAddress, const Record* ref);
     const Record * Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info);
     void Clear( void );
     void VisitRecords(IRecordVisitor* v);
@@ -72,7 +75,8 @@ private:
 };
 
 extern TexDB* TexDB_Instance;
-extern const TexDB::Record* TexDB_TMU[OPENGLIDE_NUM_TMU]; //set by others by maybe cleared to NULL by TexDB
+//currently sourced & ready record for each tmu. set from outside but may be cleared to NULL by TexDB on wipe
+extern const TexDB::Record* TexDB_TMU[OPENGLIDE_NUM_TMU];
 
 struct TexDB_TMUVisitor : TexDB::IRecordVisitor
 {
@@ -115,6 +119,9 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
 //change texture's filter & clamp
 struct TexDB_FilterClampChanger : TexDB::IRecordVisitor
 {
+    //assume r->texNum is already bound
+    static void setClampAndFilter(int tmu, const TexDB::Record* r);
+
     virtual void prepare();
     virtual bool visit(const TexDB::Record* record);
     virtual void endvisit();

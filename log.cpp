@@ -101,7 +101,7 @@ bool LOG_Init(const char* logfile)
     for(i = 0; i < LOG_COUNT; ++i)
     {
         snprintf(buff, sizeof(buff)-1, " %s,", channel_names[i]);
-        LOG_EnableChannel(i, all || strstr(channels, buff) != NULL);
+        LOG_EnableChannel(1<<i, all || strstr(channels, buff) != NULL);
     }
 	return true;
 }
@@ -116,23 +116,25 @@ void LOG_Close()
     LOGM(INIT, LOG_SEPARATE);
 }
 
-void LOG_EnableChannel(int channel, bool enable)
+int LOG_EnableChannel(int mask, bool enable)
 {
-    if(channel < sizeof(channel_mask)*8)
-    {
-        if(enable)
-            channel_mask |= 1 << channel;
-        else
-            channel_mask &= ~(1 << channel);
-    }
+    int old_enable = channel_mask;
+    if(enable)
+        channel_mask |= mask;
+    else
+        channel_mask &= ~mask;
+    return old_enable;
 }
 
-void LOG_EnablePrefix(char prefix, bool enable)
+bool LOG_EnablePrefix(char prefix, bool enable)
 {
+    bool old_enable = false;
     if(prefix < sizeof(prefix_mask))
     {
+        old_enable = !!prefix_mask[prefix-'A'];
         prefix_mask[prefix-'A'] = enable ? 1 : 0;
     }
+    return old_enable;
 }
 
 VARARGDECL(void) Logf(const char prefix, const char* fmt, ...)

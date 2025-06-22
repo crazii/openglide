@@ -20,8 +20,18 @@
 #include <stdio.h>
 
 #include "OpenGlide.h"
-
+#include "GLExtensions.h"
 #include "platform/window.h"
+#include "platform/openglext.h"
+
+#define WGL_CONTEXT_FLAGS_ARB 0x2094 
+typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARB)(HDC dc, HGLRC share, const GLint *attribs);
+static PFNWGLCREATECONTEXTATTRIBSARB p_wglCreateContextAttribsARB = NULL;
+
+//don't create window for CREATE_WINDOW_TESTINGMODE, tested that it is not needed, but
+//need test on more games
+#define CREATE_WINDOW 0
+
 
 ThreadLocal HGLRC hTLRC;
 static HGLRC hCurrentRC;
@@ -43,6 +53,13 @@ static int full_screen = 0;
 static int workarea_w;
 static int workarea_h;
 
+#if CREATE_WINDOW
+static const char testmode_classname[] = "openglide windows";
+static WNDCLASS testmode_cls;
+static HWND testmode_wnd;
+static ATOM testmode_clsreg;
+#endif
+
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
     PIXELFORMATDESCRIPTOR   pfd;
@@ -51,6 +68,44 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     HWND                    hwnd = (HWND) wnd;
 
     bool fullscrenn = (hwnd == NULL);
+    bool testing = wnd == CREATE_WINDOW_TESTINGMODE;
+    #if CREATE_WINDOW
+    if(testing)
+    {
+        if(!testmode_clsreg)
+        {
+            testmode_cls.lpfnWndProc = DefWindowProc;
+            testmode_cls.hInstance = GetModuleHandle(NULL);
+            testmode_cls.lpszClassName = testmode_classname;
+            testmode_clsreg = RegisterClass(&testmode_cls);
+        }
+        if(!testmode_clsreg)
+            return false;
+
+        if(!testmode_wnd)
+        {
+            testmode_wnd = CreateWindowEx(
+                0,                              // Optional window styles
+                testmode_classname,             // Window class name
+                "OpenGlide",                    // Window title
+                WS_OVERLAPPEDWINDOW,            // Window style
+                CW_USEDEFAULT, CW_USEDEFAULT,   // X, Y position
+                1, 1,                           // Width, Height
+                NULL,                           // Parent window handle
+                NULL,                           // Menu handle
+                testmode_cls.hInstance,         // Instance handle
+                NULL                            // Additional application data
+            );
+        }
+        if(!testmode_wnd)
+            return false;
+        
+        hwnd = testmode_wnd;
+    }
+    #else
+        hwnd = NULL;
+    #endif
+
     if( hwnd == NULL )
     {
         hwnd = GetActiveWindow();
@@ -65,7 +120,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     mode_changed = false;
 
     full_screen = CFG_GetInt("mode.FullScreen");
-    if (full_screen)
+    if (full_screen && !testing)
     {
         if(full_screen == 2) //desktop
         {
@@ -160,6 +215,9 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     LOGM(INIT, "ColorBits	= %d\n", pfd.cColorBits );
     LOGM(INIT, "DepthBits	= %d\n", pfd.cDepthBits );
 
+    Glide.ColorBits = pfd.cColorBits;
+    Glide.DepthBits = pfd.cDepthBits;
+
     if ( pfd.cDepthBits > 16 )
     {
         CFG_SetInt("render.PrecisionFix", FALSE);
@@ -199,6 +257,16 @@ void FinaliseOpenGLWindow( void)
     {
         ResetScreenMode( );
     }
+
+#if CREATE_WINDOW
+    if(hWND == testmode_wnd)
+    {
+        DestroyWindow(testmode_wnd);
+        UnregisterClass(testmode_classname, testmode_cls.hInstance);
+        testmode_clsreg = 0;
+    }
+#endif
+    hWND = NULL;
 }
 
 void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
@@ -322,10 +390,45 @@ void* CreateContext()
     }
 
     hTLRC = wglCreateContext( hDC );
+
     if(hTLRC == NULL)
     {
         MessageBox(hWND, "wglCreateContext failed", "error", MB_OK);
         exit (1);
+    }
+
+    //NOTE: OGLGetProcAddress needs a context, 
+    //we create a normal context, make it current, then get proc addr, and create another debug context,
+    //and delete the initial context
+    int debugOGL = CFG_GetInt("debug.debugOpenGL");
+    if(debugOGL && GLExt._GL_ARB_debug_output) //GLExt._GL_ARB_debug_output will be inited after initial testing mode
+    {
+        HGLRC hglrc = NULL;
+        LOGD(INIT, "create debug GL context.\n");
+
+        MakeCurrent();
+        
+        if(!p_wglCreateContextAttribsARB)
+            p_wglCreateContextAttribsARB = (PFNWGLCREATECONTEXTATTRIBSARB)OGLGetProcAddress("wglCreateContextAttribsARB");
+
+        if(p_wglCreateContextAttribsARB)
+        {
+            GLint attribs[] = {WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_DEBUG_BIT_ARB, 0, 0};
+            hglrc = p_wglCreateContextAttribsARB(hDC, NULL, attribs);
+        }
+        else
+            LOGE(INIT, "wglCreateContextAttribsARB does not exist.\n");
+        
+        if(!hglrc)
+        {
+            LOGE(INIT, "wglCreateContextAttribsARB falied.\n");
+        }
+        else
+        {
+            DeleteContext();
+            hTLRC = hglrc;
+            LOGD(INIT, "debug context created.\n");
+        }
     }
 
     ++context_count;

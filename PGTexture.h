@@ -30,7 +30,7 @@ class PGTexture
 public:
 	void NCCTable( GrNCCTable_t tab );
 
-    static FxU32 LodOffset( FxU32 evenOdd, GrTexInfo *info );
+    static FxU32 LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info );
     static FxU32 MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, 
                                     GrTextureFormat_t format );
     void ChromakeyMode( GrChromakeyMode_t mode );
@@ -43,14 +43,14 @@ public:
     void Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
-    void ApplyClampFilterChanges(); //apply TMU changes to all existed texture bound to this TMU
+    void ApplyClampFilterChanges(); //apply Glide state changes to current texture,
 
     inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
     inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
     inline bool IsValid() const {return m_valid;}
     inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL;}
-    inline void Reapply() {TexDB_TMU[m_tmu] = NULL; MakeReady();}
+    inline void Reapply() {if(!IsReady()) return; TexDB_TMU[m_tmu] = NULL; MakeReady();}
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();

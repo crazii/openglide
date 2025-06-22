@@ -191,17 +191,15 @@ struct GlideStruct
     FxU8                    FogTableData[GR_FOG_TABLE_SIZE*2]; //hack for vc6, lacks __declspec(align)
     // States and Constants
     FxU8*                   FogTable;
-    FxU32                   TexMemoryMaxPosition;
     bool                    CLocal;
     bool                    COther;
     bool                    ALocal;
     bool                    AOther;
     GlideState              State;
-    BufferStruct            SrcBuffer;
-    BufferStruct            DstBuffer;
-    GLuint                  LFBTexture;
-    FxU32                   LFBTextureSize;
+    FxU32                   ColorBits;
+    FxU32                   DepthBits;
     int                     TextureMemory;
+    int                     FBMemory;
     bool                    ValidTMUBits[OPENGLIDE_NUM_TMU];    //TMU with valid source and combine function, optimize for TMU iteration
                                                                 //Only changed by grTex functions
 };
@@ -254,12 +252,11 @@ struct OpenGLStruct
     OGLStateT<bool>         Blend;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
-    int                     MultiTextureTMUs; //constant
+    FxI32                   MultiTextureTMUs; //constant
     bool                    ActiveTMUBits[OPENGLIDE_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
-    FxU32                   *tmpBuf;
 };
 
 // Extern variables
@@ -283,8 +280,10 @@ GrColor_t ConvertConstantColor( float R, float G, float B, float A );
 bool InitWindow( FxU hWnd );
 void InitOpenGL( void );
 void InitLib( void );   //library setup: logs/configs
+void LFB_Open();
+void LFB_Close();
 
-//enable texture for sampling by calling glEnable(GL_TEXTURE2D). ValidTMUBits & ActiveTMUs change here.
+//enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.
 void EnableGLTexture(int tmu, bool enable);
 

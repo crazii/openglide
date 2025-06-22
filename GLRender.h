@@ -78,7 +78,7 @@ struct RenderStruct
 	TTextureStruct	*TTexture[OPENGLIDE_NUM_TMU];
 	TVertexStruct	*TVertex;
 	TFogStruct		*TFog;
-	long NumberOfTriangles;
+	FxI32 NumberOfTriangles;
 
 
 	//debug
