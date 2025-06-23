@@ -71,7 +71,7 @@ public:
     int Num_AYIQ_Tex;
     int Num_Other_Tex;
 
-private:
+protected:
     void UpdateTableHash( GrTexTable_t type );
     void GetTexValues( TexValues *tval );
 

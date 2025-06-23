@@ -164,7 +164,6 @@ struct GlideState
     FxU8                    TextureCombineRGBInvert[OPENGLIDE_NUM_TMU]; //FxBool
     FxU8                    TextureCombineAInvert[OPENGLIDE_NUM_TMU]; //FxBool
     GrOriginLocation_t      OriginInformation;
-    TexSourceStruct         TexSource;
     GrAlphaBlendFnc_t       AlphaBlendRgbSf;
     GrAlphaBlendFnc_t       AlphaBlendRgbDf;
     GrAlphaBlendFnc_t       AlphaBlendAlphaSf;

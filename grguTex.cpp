@@ -73,9 +73,6 @@ grTexSource( GrChipID_t tmu,
 
     RenderDrawTriangles( );
 
-    Glide.State.TexSource.StartAddress = startAddress;
-    Glide.State.TexSource.EvenOdd = evenOdd;
-
     Textures[tmu]->Source( startAddress, evenOdd, info );
     //this will cause clamp/min/mag ping-poing, MakeReady will be called on Render.
     //TexSourced[tmu] = Textures[tmu]->MakeReady( );

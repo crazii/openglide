@@ -28,9 +28,9 @@
 typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARB)(HDC dc, HGLRC share, const GLint *attribs);
 static PFNWGLCREATECONTEXTATTRIBSARB p_wglCreateContextAttribsARB = NULL;
 
-//don't create window for CREATE_WINDOW_TESTINGMODE, tested that it is not needed, but
-//need test on more games
-#define CREATE_WINDOW 0
+//create window for CREATE_WINDOW_TESTINGMODE
+//otherwise might crash on client quaility settings switching.
+#define CREATE_WINDOW 1
 
 
 ThreadLocal HGLRC hTLRC;

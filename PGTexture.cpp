@@ -147,6 +147,8 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         m_db->WipeRange( startAddress, end, r );
     }
 
+    //LOGM(TEXTURE, "download mipmap: a=%x\n", startAddress);
+
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         if ( info->smallLod == info->largeLod )
@@ -240,11 +242,13 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
             TexDB_TMU[m_tmu]->glide_mipmap_mode != Glide.State.MipMapMode[m_tmu] ||
             TexDB_TMU[m_tmu]->glide_lodblend != Glide.State.LodBlend[m_tmu])
         {
-            LOGM(TEXTURE, "chaning texture clamp & filter mode r=%x s=%x:%x t=%x:%x min=%x:%x mag=%x:%x.\n",
+            LOGM(TEXTURE, "changing texture clamp & filter mode r=%x s=%x:%x t=%x:%x min=%x:%x mag=%x:%x mipmode=%x:%x lodblend=%x:%x.\n",
                 TexDB_TMU[m_tmu], TexDB_TMU[m_tmu]->glide_sclamp, Glide.State.SClampMode[m_tmu],
                 TexDB_TMU[m_tmu]->glide_tclamp, Glide.State.TClampMode[m_tmu],
                 TexDB_TMU[m_tmu]->glide_minfilter, Glide.State.MinFilterMode[m_tmu],
-                TexDB_TMU[m_tmu]->glide_magfilter,Glide.State.MagFilterMode[m_tmu]);
+                TexDB_TMU[m_tmu]->glide_magfilter,Glide.State.MagFilterMode[m_tmu],
+                TexDB_TMU[m_tmu]->glide_mipmap_mode, Glide.State.MipMapMode[m_tmu],
+                TexDB_TMU[m_tmu]->glide_lodblend, Glide.State.LodBlend[m_tmu]);
 
             if(m_tmu != 0)
                 p_glActiveTextureARB(GL_TEXTURE0_ARB+m_tmu);
@@ -270,6 +274,8 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
     //m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_tmu_endaddr );
     if(!m_valid)
         LOGE(TEXTURE, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, m_startAddress + TextureMemRequired( evenOdd, info ), m_tmu, m_tmu_startaddr, m_db->GetMemSize());
+
+    //if( m_tmu == 1) LOGM(TEXTURE, "source tmu 1 a=%x\n", m_startAddress);
 }
 
 void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int count )
@@ -406,12 +412,13 @@ bool PGTexture::MakeReady( void )
     {
         UpdateTableHash( table_index );
         hash = m_table_hash[table_index];
+        //LOGD(TEXTURE, "table hash: t=%x h=%x:%x dirtymask=%x\n", table_index, hash, r?r->hash:0, r?r->mip_dirty_mask:0);
         if(GLExt._GL_EXT_paletted_texture && m_info.format == GR_TEXFMT_P_8 && r) //no need update content, just palette upated
             r->hash = hash;
         dirty = dirty || (r->hash != hash);
         if(dirty && r && !r->mip_dirty_mask)
         {
-            r->mip_dirty_mask = ((1 << (m_info.smallLod+1))-1) & ~((1<<(m_info.largeLod))-1);;
+            r->mip_dirty_mask = ((1 << (m_info.smallLod+1))-1) & ~((1<<(m_info.largeLod))-1);
             LOGD(TEXTURE, "hash changed: f=%x hash=%x newhash=%x\n", m_info.format, r->hash, hash);
         }
     }
@@ -640,7 +647,7 @@ FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
             total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
     }
 
-    LOGD(TEXTURE|DEFAULT, "lodoffset: eo=%x llod=%x lod=%x, sz=%x\n", evenOdd, info->largeLod, thisLod, total);
+    LOGD(TEXTURE, "lodoffset: eo=%x llod=%x lod=%x, sz=%x\n", evenOdd, info->largeLod, thisLod, total);
     return total;
 }
 
@@ -661,8 +668,7 @@ FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
             size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
     }
-    //LOGE(TEXTURE|DEFAULT, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
-    //size = (size+0xF) & (~0xF);
+    //LOGD(TEXTURE|DEFAULT, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
     return size;
 }
 
@@ -755,6 +761,7 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
             }
         }
 
+        //LOGD(TEXTURE, "hash: t=%d, %x=>%x\n", type, m_table_hash[type], hash);
         m_table_hash[type] = hash;
         m_table_dirty[type] = false;
     }
