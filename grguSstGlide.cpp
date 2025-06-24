@@ -597,16 +597,24 @@ grSstOrigin( GrOriginLocation_t  origin )
     case GR_ORIGIN_LOWER_LEFT:
         glMatrixMode( GL_PROJECTION );
         glLoadIdentity( );
-        glOrtho( 0, Glide.WindowWidth, 0, Glide.WindowHeight, OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
+        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
+                 OpenGL.ZNear, OpenGL.ZFar );
+        glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
+                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
         glMatrixMode( GL_MODELVIEW );
         break;
 
     case GR_ORIGIN_UPPER_LEFT:
         glMatrixMode( GL_PROJECTION );
         glLoadIdentity( );
-        glOrtho( 0, Glide.WindowWidth, Glide.WindowHeight, 0, OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
+        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX, 
+                 Glide.State.ClipMaxY, Glide.State.ClipMinY, 
+                 OpenGL.ZNear, OpenGL.ZFar );
+        glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
         glMatrixMode( GL_MODELVIEW );
         break;
     }

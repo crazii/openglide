@@ -372,5 +372,5 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
-    LOGM(OPENGL_DEBUG, "GLExtensions\n" );
+    LOGM(INIT, "GLExtensions\n" );
 }

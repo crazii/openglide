@@ -149,11 +149,6 @@ bool InitWindow( FxU hWnd )
     LOGM(INIT, "MMX is %s\n", GLExt.MMXEnable ? "present" : "not present" );
     LOGM(INIT, LOG_SEPARATE );
 
-    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
-    LOGD(GLIDE_DEBUG, "GlideState size = %d\n", sizeof( GlideState ) );
-    LOGD(GLIDE_DEBUG, "GrState size = %d\n", sizeof( GrState ) );
-    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
-
     LOGM(INIT, LOG_SEPARATE );
     LOGM(INIT, "** Glide Calls **\n" );
     LOGM(INIT, LOG_SEPARATE );
@@ -204,13 +199,8 @@ void InitOpenGL( void )
 
     glPixelStorei( GL_PACK_ALIGNMENT, 2);
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
-    //enable scissor test if we have aspect correction with blank borders
-    int fs = CFG_GetInt("mode.FullScreen");
-    int res = CFG_GetInt("mode.Resolution");
-    int scale = CFG_GetInt("mode.Scale");
-    //desktop mode, original resolution or not full screen scale.
-    if(fs == 2 && (res == 0 || (res == 1 && scale != 0)) )
-        glEnable(GL_SCISSOR_TEST);
+    //always enable scissor tests, client may change clip region using grClipWindow
+    glEnable(GL_SCISSOR_TEST);
 
     //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
     //InitOpenGL will be called in CreateContext.

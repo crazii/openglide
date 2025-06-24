@@ -95,6 +95,12 @@ typedef float (*ALPHAFACTORFUNCPROC)( float LocalAlpha, float OtherAlpha );
 typedef void  (FASTCALL *COLORFACTORFUNCPROC)( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
 typedef void  (*COLORFUNCTIONPROC)( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
 
+// Main Render variables
+extern RenderStruct		    OGLRender;
+extern ALPHAFACTORFUNCPROC  AlphaFactorFunc;
+extern COLORFACTORFUNCPROC  ColorFactor3Func;
+extern COLORFUNCTIONPROC    ColorFunctionFunc;
+
 //**************************************************************
 // Function Prototypes
 //**************************************************************
@@ -107,40 +113,5 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap );
 void RenderAddPoint( const GrVertex *a, bool unsnap );
 void RenderDrawTriangles( void );
-
-// Main Render variables
-extern RenderStruct		    OGLRender;
-extern ALPHAFACTORFUNCPROC  AlphaFactorFunc;
-extern COLORFACTORFUNCPROC  ColorFactor3Func;
-extern COLORFUNCTIONPROC    ColorFunctionFunc;
-
-// Prototypes for the color combining
-float AlphaFactorZero( float LocalAlpha, float OtherAlpha );
-float AlphaFactorLocal( float LocalAlpha, float OtherAlpha );
-float AlphaFactorOther( float LocalAlpha, float OtherAlpha );
-float AlphaFactorOneMinusLocal( float LocalAlpha, float OtherAlpha );
-float AlphaFactorOneMinusOther( float LocalAlpha, float OtherAlpha );
-float AlphaFactorOne( float LocalAlpha, float OtherAlpha );
-
-void FASTCALL ColorFactor3Zero( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3Local( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3LocalAlpha( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3OneMinusLocal( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3OneMinusLocalAlpha( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3OtherAlpha( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3OneMinusOtherAlpha( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-void FASTCALL ColorFactor3One( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-
-void ColorFunctionZero( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionScaleOther( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionScaleOtherAddLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionScaleOtherAddLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionScaleOtherMinusLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionScaleOtherMinusLocalAddLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionScaleOtherMinusLocalAddLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionMinusLocalAddLocal( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-void ColorFunctionMinusLocalAddLocalAlpha( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
 
 #endif

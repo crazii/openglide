@@ -58,6 +58,7 @@ static const char testmode_classname[] = "openglide windows";
 static WNDCLASS testmode_cls;
 static HWND testmode_wnd;
 static ATOM testmode_clsreg;
+static HWND oldActiveWnd;
 #endif
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
@@ -70,6 +71,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     bool fullscrenn = (hwnd == NULL);
     bool testing = wnd == CREATE_WINDOW_TESTINGMODE;
     #if CREATE_WINDOW
+    oldActiveWnd = GetActiveWindow();
     if(testing)
     {
         if(!testmode_clsreg)
@@ -265,6 +267,8 @@ void FinaliseOpenGLWindow( void)
         UnregisterClass(testmode_classname, testmode_cls.hInstance);
         testmode_clsreg = 0;
     }
+    SetActiveWindow(oldActiveWnd); //restore active window or may crash on some clients
+    oldActiveWnd = NULL;
 #endif
     hWND = NULL;
 }

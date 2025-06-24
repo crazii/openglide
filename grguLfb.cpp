@@ -55,13 +55,12 @@ void LFB_Open()
 
     glGenTextures( 1, &LFBTexture );
     glBindTexture( GL_TEXTURE_2D, LFBTexture );
-    if ( OpenGL.WindowTotalPixels != Glide.WindowTotalPixels ) {
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-    } else {
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
-    }
+
+    //this texture is a 1:1 content for glide framebuffer, despite of some unused portions if its larger.
+    //so bilinear is not needed, and it will cause lines missing because of interpolation.
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+    glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
     glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, LFBTextureSize, LFBTextureSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
@@ -267,7 +266,6 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             maxx++; maxy++;
             FxU32 ysize = maxy - miny;
 
-            ENSURE_GLCONTEXT();
             RenderDrawTriangles();
 
             GLuint old;
@@ -288,7 +286,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glDrawBuffer( DstBuffer.Buffer == GR_BUFFER_BACKBUFFER
                         ? GL_BACK : GL_FRONT );
 
-            // Draw a textured quad
+            //Note: although the pixel pipline includes color & alpha combine,
+            //when using LFB, the color & alpha combine is NOT applied.
+            //only depth test, alpha test & blend, and fog are applied.
+            //and alpha/test will not be written except there is LFB buffer with alpha and depth.
             if(DstBuffer.PixelPipeline && ENABLE_PIXELPIPELINE)
             {
                 float mins = (float)(minx+0.5f)/LFBTextureSize, maxs = (float)(maxx-0.5f)/LFBTextureSize;
@@ -296,11 +297,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
                 LOGD(LFB, "uv: %f %f %f %f, rect %d %d %d %d\n", mins, maxs, mint, maxt, minx, miny, maxx, maxy);
 
-                //stencil only available in 32 bit depth. TODO: need a shader to discard a magic color for unwritten area.
+                //stencil only available in 32 bit color depth. TODO: need a shader to discard a magic color for unwritten area.
 #if PIXELPIPELINE_STENCIL
                 glEnable(GL_STENCIL_TEST);
                 glStencilMask(0xFF);
-                //MDK snipper mode doesn't work, need more digging.
 
                 //temporarily alter alpha test to write stencil
                 glAlphaFunc( GL_EQUAL, constAlpha * D1OVER255 );
@@ -367,6 +367,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 grDrawPlanarPolygon(4, indices, vtx); //draw applying the pixel pipeline
                 RenderDrawTriangles();
 
+                if ( DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
+                {
+                    glFlush( );
+                }
 #if PIXELPIPELINE_STENCIL
                 glStencilMask(0);
                 glDisable(GL_STENCIL_TEST);
@@ -376,6 +380,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             }
             else
             {
+                // Draw a textured quad
                 glDisable( GL_BLEND );
                 GLboolean scissor;
                 glGetBooleanv(GL_SCISSOR_TEST, &scissor);
@@ -452,7 +457,7 @@ grLfbReadRegion( GrBuffer_t src_buffer,
                  FxU32 src_width, FxU32 src_height,
                  FxU32 dst_stride, void *dst_data )
 {
-    LOGD(NOTDONE|LFB, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
+    LOGE(NOTDONE|LFB, "grLfbReadRegion( %d, %d, %d, %d, %d, %d, --- )\n",
         src_buffer, src_x, src_y, src_width, src_height, dst_stride );
 
     // Copied from the linux sst1 driver src

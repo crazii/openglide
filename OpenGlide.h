@@ -176,7 +176,7 @@ struct GlideState
     FxU32                   STWHint;
     FxBool                  VRetrace;
 };
-static_assert(sizeof(GlideState) <= GLIDE_STATE_PAD_SIZE);
+static_assert(sizeof(GlideState) <= sizeof(GrState));
 
 struct GlideStruct
 {
