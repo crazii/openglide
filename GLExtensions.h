@@ -79,9 +79,9 @@ extern PFNGLNORMALPOINTEREXTPROC p_glNormalPointerEXT;
 extern PFNGLVERTEXPOINTEREXTPROC p_glVertexPointerEXT;
 extern PFNGLTEXCOORDPOINTEREXTPROC p_glTexCoordPointerEXT;
 
-typedef GLvoid (APIENTRY *GLDEBUGPROCARB)(GLenum source, GLenum type, 
+typedef void (APIENTRY *GLDEBUGPROCARB)(GLenum source, GLenum type, 
    GLuint id, GLenum severity, GLsizei length, 
-   const char* message, GLvoid* userParam);
+   const char* message, const void* userParam);
 
 #ifndef DEBUG_OUTPUT_SYNCHRONOUS_ARB
 #define DEBUG_OUTPUT_SYNCHRONOUS_ARB 0x8242

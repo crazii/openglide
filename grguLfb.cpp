@@ -348,10 +348,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 GrVertex vtx[4] = 
                 {
                     #ifndef GLIDE3_VERTEX_LAYOUT
-                    {minx,miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                    {maxx,miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                    {maxx,maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                    {minx,maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
+                    {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
+                    {(float)maxx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
+                    {(float)maxx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
+                    {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
                     #else
                     #error not implemented.
                     #endif

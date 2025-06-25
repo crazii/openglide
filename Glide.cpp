@@ -158,7 +158,7 @@ bool InitWindow( FxU hWnd )
 
 GLvoid APIENTRY OpenGlide_GLDebug(GLenum source, GLenum type, 
    GLuint id, GLenum severity, GLsizei length, 
-   const char* message, GLvoid* userParam)
+   const char* message, const GLvoid* userParam)
 {
     LOGE(OPENGL_DEBUG, "[OpenGL]: %s\n", message);
 }
