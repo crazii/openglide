@@ -62,6 +62,10 @@ PFNGLSECONDARYCOLOR3UBVEXTPROC          p_glSecondaryColor3ubvEXT = NULL;
 PFNGLSECONDARYCOLOR3UBEXTPROC           p_glSecondaryColor3ubEXT = NULL;
 PFNGLSECONDARYCOLOR3FVEXTPROC           p_glSecondaryColor3fvEXT = NULL;
 PFNGLSECONDARYCOLOR3FEXTPROC            p_glSecondaryColor3fEXT = NULL;
+PFNGLSECONDARYCOLOR3BVEXTPROC           p_glSecondaryColor3bvEXT = NULL;
+PFNGLSECONDARYCOLOR3SVEXTPROC           p_glSecondaryColor3svEXT = NULL;
+PFNGLSECONDARYCOLOR3USVEXTPROC          p_glSecondaryColor3usvEXT = NULL;
+PFNGLSECONDARYCOLOR3IVEXTPROC           p_glSecondaryColor3ivEXT = NULL;
 PFNGLSECONDARYCOLORPOINTEREXTPROC       p_glSecondaryColorPointerEXT = NULL;
 
 PFNGLFOGCOORDFEXTPROC                   p_glFogCoordfEXT = NULL;
@@ -279,11 +283,19 @@ void GLEXT_LoadFunctions( void )
         p_glSecondaryColor3ubvEXT     = (PFNGLSECONDARYCOLOR3UBVEXTPROC) OGLGetProcAddress( "glSecondaryColor3ubvEXT" );
         p_glSecondaryColor3ubEXT      = (PFNGLSECONDARYCOLOR3UBEXTPROC) OGLGetProcAddress( "glSecondaryColor3ubEXT" );
         p_glSecondaryColor3fvEXT      = (PFNGLSECONDARYCOLOR3FVEXTPROC) OGLGetProcAddress( "glSecondaryColor3fvEXT" );
+        p_glSecondaryColor3bvEXT      = (PFNGLSECONDARYCOLOR3BVEXTPROC) OGLGetProcAddress("glSecondaryColor3bvEXT");
+        p_glSecondaryColor3svEXT      = (PFNGLSECONDARYCOLOR3SVEXTPROC) OGLGetProcAddress( "glSecondarycolor3svEXT" );
+        p_glSecondaryColor3usvEXT     = (PFNGLSECONDARYCOLOR3USVEXTPROC) OGLGetProcAddress( "glSecondarycolor3usvEXT" );
+        p_glSecondaryColor3ivEXT      = (PFNGLSECONDARYCOLOR3IVEXTPROC) OGLGetProcAddress( "glSecondarycolor3ivEXT" );
         p_glSecondaryColorPointerEXT  = (PFNGLSECONDARYCOLORPOINTEREXTPROC) OGLGetProcAddress( "glSecondaryColorPointerEXT" );
         if ( ( p_glSecondaryColor3ubvEXT == NULL ) || 
              ( p_glSecondaryColor3ubEXT == NULL )  || 
              //( p_glSecondaryColorPointerEXT == NULL ) || 
-             ( p_glSecondaryColor3fvEXT == NULL ) )
+             ( p_glSecondaryColor3fvEXT == NULL ) ||
+             p_glSecondaryColor3bvEXT == NULL ||
+             p_glSecondaryColor3svEXT == NULL ||
+             p_glSecondaryColor3usvEXT == NULL ||
+             p_glSecondaryColor3ivEXT == NULL)
         {
             LOGE(INIT, "Could not get address of function glSecondaryColorEXT.\n" );
             GLExt._GL_EXT_secondary_color = false;

@@ -27,7 +27,7 @@ PGUTexture::PGUTexture( void )
         mm_info[ i ].valid = false;
     }
 
-    for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+    for(int j = 0; j < OG_NUM_TMU; ++j)
     {
         m_free_mem[j] = 0;
         m_current_id[j] = GR_NULL_MIPMAP_HANDLE;
@@ -176,7 +176,7 @@ void PGUTexture::MemReset( void )
         mm_info[ i ].valid = false;
     }
 
-    for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+    for(int j = 0; j < OG_NUM_TMU; ++j)
     {
         m_free_mem[j] = 0;
         m_current_id[j] = GR_NULL_MIPMAP_HANDLE;

@@ -61,10 +61,10 @@ bool CFG_Init(const char* fn, const char* infoheader)
     const char* user = getenv("USERNAME");
     const char* userprofile = getenv("USERPROFILE");
     //defulat location
-    snprintf( buff, sizeof(buff)-1, "%s\\AppData\\Local" /*\\" LIBNAME*/, userprofile); //change: don't use subfolder
+    snprintf( buff, sizeof(buff)-1, "%s\\AppData\\Local" /*\\" OG_LIBNAME*/, userprofile); //change: don't use subfolder
     //4.x
     if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
-        snprintf( buff, sizeof(buff)-1, "C:\\Windows\\Profiles\\%s" /*\\" LIBNAME*/, user);
+        snprintf( buff, sizeof(buff)-1, "C:\\Windows\\Profiles\\%s" /*\\" OG_LIBNAME*/, user);
     if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
     {
         LOGE(INIT, "cannot determine use profile path.\n");
@@ -74,13 +74,13 @@ bool CFG_Init(const char* fn, const char* infoheader)
     int len = strlen(buff);
     buff[len++] = '\\';
     #else
-    snprintf( buff, sizeof(buff)-1, "/home/%s/.config" /*"/" LIBNAME*/, getenv("$HOME")); //change: don't use subfolder
+    snprintf( buff, sizeof(buff)-1, "/home/%s/.config" /*"/" OG_LIBNAME*/, getenv("$HOME")); //change: don't use subfolder
 	//mkdir(buff, S_IRWXU);
     int len = strlen(buff);
     buff[len++] = '/';
     #endif
 
-    assert(len + sizeof(CFGFILE) + 1 < sizeof(buff));
+    assert(len + sizeof(OG_CFGFILE) + 1 < sizeof(buff));
     strncpy(buff+len, fn, sizeof(buff)-len-1);
 
     filename = buff;

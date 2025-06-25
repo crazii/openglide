@@ -84,6 +84,12 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
     {
         LOGD(UTEX,  "Wipe single tex %d a=%x e=%x\n", ref->texNum, ref->startAddress, ref->endAddress);
         m_first[stt_sect].erase( (Record*)ref);
+
+        for(int tmu = 0; tmu < OG_NUM_TMU; ++tmu)
+        {
+            if(TexDB_TMU[tmu] == ref)
+                TexDB_TMU[tmu] = NULL;
+        }
         delete ref;
         return;
     }
@@ -121,7 +127,7 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
             {
                 LOGD(UTEX,  "Wipe tex %d a=%x e=%x\n", r->texNum, r->startAddress, r->endAddress);
 
-                for(int tmu = 0; tmu < OPENGLIDE_NUM_TMU; ++tmu)
+                for(int tmu = 0; tmu < OG_NUM_TMU; ++tmu)
                 {
                     if(TexDB_TMU[tmu] == r)
                         TexDB_TMU[tmu] = NULL;

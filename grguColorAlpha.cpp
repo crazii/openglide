@@ -126,6 +126,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     }
     ColorFunctionFunc = colorCombineTable[ factor ][ function ].func;
     ColorFactor3Func = colorCombineTable[ factor ][ function ].factorfunc;
+    Glide.iteratedRGB = colorCombineIterated[factor][function][local][other];
 
     // Need to verify the statement below because of the factor will only be used if there
     // is need, so we may need not to enable the texture
@@ -448,6 +449,7 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.ALocal = alphaCombineTable[ factor ][ function ].local;
     Glide.AOther = alphaCombineTable[ factor ][ function ].other;
     AlphaFactorFunc = alphaCombineTable[ factor ][ function ].func;
+    Glide.iteratedA = alphaCombineIterated[factor][function][local][other];
 
     OpenGL.AlphaTexture = ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) );
 

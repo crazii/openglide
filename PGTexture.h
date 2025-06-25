@@ -97,6 +97,6 @@ protected:
     FxU32           m_tmu_endaddr;
 };
 
-extern PGTexture *Textures[OPENGLIDE_NUM_TMU];
+extern PGTexture *Textures[OG_NUM_TMU];
 
 #endif

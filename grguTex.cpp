@@ -19,7 +19,7 @@
 
 #define TEXMEM_ALIGNMENT 16
 
-static bool TexSourced[OPENGLIDE_NUM_TMU];
+static bool TexSourced[OG_NUM_TMU];
 
 // Functions
 

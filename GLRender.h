@@ -43,11 +43,26 @@ struct ColorStruct
 	GLfloat r, g, b, a;
 };
 
+#if OG_INTVERTEXCOLOR == 0
+#elif OG_INTVERTEXCOLOR == GL_BYTE
+typedef GLbyte GLicolor;
+#elif OG_INTVERTEXCOLOR == GL_SHORT
+typedef GLshort GLicolor;
+#else
+#error invalid define: OG_INTVERTEXCOLOR
+#endif
+
 struct TColorStruct
 {
+#if OG_INTVERTEXCOLOR
+	GLicolor ar, ag, ab, aa;
+	GLicolor br, bg, bb, ba;
+	GLicolor cr, cg, cb, ca;
+#else
 	GLfloat ar, ag, ab, aa;
 	GLfloat br, bg, bb, ba;
 	GLfloat cr, cg, cb, ca;
+#endif
 };
 
 struct TVertexStruct
@@ -75,7 +90,7 @@ struct RenderStruct
 {
 	TColorStruct	*TColor;
 	TColorStruct	*TColor2;
-	TTextureStruct	*TTexture[OPENGLIDE_NUM_TMU];
+	TTextureStruct	*TTexture[OG_NUM_TMU];
 	TVertexStruct	*TVertex;
 	TFogStruct		*TFog;
 	FxI32 NumberOfTriangles;
@@ -91,15 +106,24 @@ struct RenderStruct
 	long FrameTriangles, MaxTriangles, MaxSequencedTriangles;
 };
 
+#if OG_INTVERTEXCOLOR
+typedef GLicolor (*ALPHAFACTORFUNCPROC)( GLicolor LocalAlpha, GLicolor OtherAlpha );
+#else
 typedef float (*ALPHAFACTORFUNCPROC)( float LocalAlpha, float OtherAlpha );
+#endif
 typedef void  (FASTCALL *COLORFACTORFUNCPROC)( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
 typedef void  (*COLORFUNCTIONPROC)( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
 
-// Main Render variables
-extern RenderStruct		    OGLRender;
 extern ALPHAFACTORFUNCPROC  AlphaFactorFunc;
 extern COLORFACTORFUNCPROC  ColorFactor3Func;
 extern COLORFUNCTIONPROC    ColorFunctionFunc;
+
+extern void ColorAlphaCombine3(TColorStruct* pC, TColorStruct* pC2, TColorStruct* iterated, float z[3]);
+extern void ColorAlphaCombine2(TColorStruct* pC, TColorStruct* pC2, TColorStruct* iterated, float z[2]);
+extern void ColorAlphaCombine1(TColorStruct* pC, TColorStruct* pC2, TColorStruct* iterated, float z);
+
+// Main Render variables
+extern RenderStruct		    OGLRender;
 
 //**************************************************************
 // Function Prototypes
@@ -108,7 +132,6 @@ extern COLORFUNCTIONPROC    ColorFunctionFunc;
 // Main Render functions
 void RenderInitialize( void );
 void RenderFree( void );
-void RenderUpdateArrays( void );
 void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap );
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap );
 void RenderAddPoint( const GrVertex *a, bool unsnap );

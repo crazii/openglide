@@ -36,8 +36,8 @@ OpenGLStruct    OpenGL;
 
 // Classes
 TexDB*          TexDB_Instance;
-const TexDB::Record* TexDB_TMU[OPENGLIDE_NUM_TMU];
-PGTexture       *Textures[OPENGLIDE_NUM_TMU];
+const TexDB::Record* TexDB_TMU[OG_NUM_TMU];
+PGTexture       *Textures[OG_NUM_TMU];
 PGUTexture       UTextures;
 
 // Profiling variables
@@ -61,14 +61,14 @@ void InitLib( void )
     snprintf(buff, sizeof(buff)-1,
         ";Configuration File for %s Version %s\n"
         "[Options]", 
-        LIBNAME, LIBVERSION);
+        OG_LIBNAME, OG_LIBVERSION);
 
-    CFG_Init(CFGFILE, buff);
+    CFG_Init(OG_CFGFILE, buff);
 
-    if(!LOG_Init(LOGFILE))
+    if(!LOG_Init(OG_LOGFILE))
         exit(1);
 
-    LOGM(INIT, "***** %s %s *****\n", LIBNAME, LIBVERSION );
+    LOGM(INIT, "***** %s %s *****\n", OG_LIBNAME, OG_LIBVERSION );
     LOGM(INIT,"Configuration file is %s\n", CFG_GetFullPath());
     ClockFreq = ClockFrequency( );
     LOGM(INIT, "Clock Frequency: %-4.2f Mhz\n", ClockFreq / 1000000.0f );
@@ -92,27 +92,27 @@ void InitLib( void )
         "Disabling mipmaps may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
     //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
     CFG_AddInt("texture.Wrap565to5551", "", 0);
-    snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OGL_MIN_TEXTURE_BUFFER, OGL_MAX_TEXTURE_BUFFER);
-    CFG_AddInt("glide.MemTexSize", buff, 16 /*OGL_MAX_TEXTURE_BUFFER*/);
-    snprintf(buff, sizeof(buff)-1, "Framebuffer memory size in MB, range [%d-%d]", OGL_MIN_FRAME_BUFFER, OGL_MAX_FRAME_BUFFER);
-    CFG_AddInt("glide.MemFBSize", buff, 8 /*OGL_MAX_FRAME_BUFFER*/);
+    snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OG_MIN_TEXTURE_BUFFER, OG_MAX_TEXTURE_BUFFER);
+    CFG_AddInt("glide.MemTexSize", buff, 16 /*OG_MAX_TEXTURE_BUFFER*/);
+    snprintf(buff, sizeof(buff)-1, "Framebuffer memory size in MB, range [%d-%d]", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER);
+    CFG_AddInt("glide.MemFBSize", buff, 8 /*OG_MAX_FRAME_BUFFER*/);
     CFG_AddInt("glide.SkipSplash", "skip 3DFX logo on startup", 0);
     CFG_AddInt("glide.UMA", "(glide3) enable UMA configuration, framebuffer/TMUs memory are in a unified space.", 1);
-    CFG_AddInt("debug.debugOpenGL", "debug OpenGL by adding debug message callbacks.", 0);
+    CFG_AddInt("debug.debugOpenGL", "debug OpenGL by adding debug message callbacks may cause black screens on some games.", 0);
 
     //verify existed config
-    int texmem = CFG_GetInt("glide.MemTexSize", OGL_MAX_TEXTURE_BUFFER);
-    int fbmem = CFG_GetInt("glide.MemFBSize", OGL_MAX_FRAME_BUFFER);
+    int texmem = CFG_GetInt("glide.MemTexSize", OG_MAX_TEXTURE_BUFFER);
+    int fbmem = CFG_GetInt("glide.MemFBSize", OG_MAX_FRAME_BUFFER);
     
-    if ( ( texmem < OGL_MIN_TEXTURE_BUFFER ) || 
-         ( texmem > OGL_MAX_TEXTURE_BUFFER ) )
+    if ( ( texmem < OG_MIN_TEXTURE_BUFFER ) || 
+         ( texmem > OG_MAX_TEXTURE_BUFFER ) )
     {
-        CFG_SetInt("glide.MemTexSize", OGL_MAX_TEXTURE_BUFFER);
+        CFG_SetInt("glide.MemTexSize", OG_MAX_TEXTURE_BUFFER);
     }
 
-    if ( ( fbmem < OGL_MIN_FRAME_BUFFER ) || ( fbmem > OGL_MAX_FRAME_BUFFER ) )
+    if ( ( fbmem < OG_MIN_FRAME_BUFFER ) || ( fbmem > OG_MAX_FRAME_BUFFER ) )
     {
-        CFG_SetInt("glide.MemFBSize", OGL_MAX_FRAME_BUFFER);
+        CFG_SetInt("glide.MemFBSize", OG_MAX_FRAME_BUFFER);
     }
 }
 
@@ -129,9 +129,9 @@ bool InitWindow( FxU hWnd )
     GLEXT_Init();
 
     #ifdef GLIDE3
-    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, OPENGLIDE_NUM_TMU);
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, OG_NUM_TMU);
     #else
-    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OPENGLIDE_NUM_TMU));
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OG_NUM_TMU));
     #endif
 
     ////////////////////////////////////////////////////////////////////////////////////
@@ -192,10 +192,6 @@ void InitOpenGL( void )
     glLoadIdentity( );
 
     glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
-//  glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL );
-//  glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND );
-//  glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD );
-//  glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
 
     glPixelStorei( GL_PACK_ALIGNMENT, 2);
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
@@ -299,7 +295,7 @@ void EnableGLTexture(int tmu, bool enable)
     //careful about ActiveTMUs as for loop ending couter, it may change,
     //usually it's OK
     OpenGL.ActiveTMUs = 0;
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+    for(int i = 0; i < OG_NUM_TMU; ++i)
     {
         if(OpenGL.ActiveTMUBits[i])
             OpenGL.ActiveTMUs = i+1; //ignore gaps

@@ -156,7 +156,7 @@ grGetString( FxU32 pname )
     if(pname == GR_VERSION)
         return "3.0";
     else if(pname == GR_VENDOR)
-        return LIBNAME " " LIBVERSION;
+        return OG_LIBNAME " " OG_LIBVERSION;
     else if(pname == GR_RENDERER)
         return "Glide";
     else if(pname == GR_HARDWARE)

@@ -76,7 +76,7 @@ private:
 
 extern TexDB* TexDB_Instance;
 //currently sourced & ready record for each tmu. set from outside but may be cleared to NULL by TexDB on wipe
-extern const TexDB::Record* TexDB_TMU[OPENGLIDE_NUM_TMU];
+extern const TexDB::Record* TexDB_TMU[OG_NUM_TMU];
 
 struct TexDB_TMUVisitor : TexDB::IRecordVisitor
 {

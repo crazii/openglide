@@ -27,13 +27,13 @@
 
 #define OPENGLFOGTABLESIZE      64 * 1024
 
-#define D1OVER255               0.003921568627451      // 1 / 255
-#define D1OVER65536             0.0000152587890625     // 1 / 65536
-#define D1OVER65535             0.000015259021896696421759365224689097     // 1 / 65535
-#define D1OVER256               0.00390625             // 1 / 256
-#define D2OVER256               0.0078125              // 2 / 256
-#define D4OVER256               0.015625               // 4 / 256
-#define D8OVER256               0.03125                // 8 / 256
+#define D1OVER255               0.003921568627451f      // 1 / 255
+#define D1OVER65536             0.0000152587890625f     // 1 / 65536
+#define D1OVER65535             0.000015259021896696421759365224689097f     // 1 / 65535
+#define D1OVER256               0.00390625f             // 1 / 256
+#define D2OVER256               0.0078125f              // 2 / 256
+#define D4OVER256               0.015625f               // 4 / 256
+#define D8OVER256               0.03125f                // 8 / 256
 
 #define WBUFFERNEAR             -1.0f
 #define WBUFFERFAR               0.0f
@@ -141,12 +141,12 @@ struct GlideState
     GrColor_t               FogColorValue;
     GrFogMode_t             FogMode;
     GrCullMode_t            CullMode;
-    FxU8                    SClampMode[OPENGLIDE_NUM_TMU]; //GrTextureClampMode_t
-    FxU8                    TClampMode[OPENGLIDE_NUM_TMU]; //GrTextureClampMode_t
-    FxU8                    MinFilterMode[OPENGLIDE_NUM_TMU]; //GrTextureFilterMode_t
-    FxU8                    MagFilterMode[OPENGLIDE_NUM_TMU]; //GrTextureFilterMode_t
-    FxU8                    MipMapMode[OPENGLIDE_NUM_TMU]; //GrMipMapMode_t
-    FxU8                    LodBlend[OPENGLIDE_NUM_TMU]; //FxBool
+    FxU8                    SClampMode[OG_NUM_TMU]; //GrTextureClampMode_t
+    FxU8                    TClampMode[OG_NUM_TMU]; //GrTextureClampMode_t
+    FxU8                    MinFilterMode[OG_NUM_TMU]; //GrTextureFilterMode_t
+    FxU8                    MagFilterMode[OG_NUM_TMU]; //GrTextureFilterMode_t
+    FxU8                    MipMapMode[OG_NUM_TMU]; //GrMipMapMode_t
+    FxU8                    LodBlend[OG_NUM_TMU]; //FxBool
     GrCombineFunction_t     ColorCombineFunction;
     GrCombineFactor_t       ColorCombineFactor;
     GrCombineLocal_t        ColorCombineLocal;
@@ -157,12 +157,12 @@ struct GlideState
     GrCombineLocal_t        AlphaLocal;
     GrCombineOther_t        AlphaOther;
     FxBool                  AlphaInvert;
-    FxU8                    TextureCombineCFunction[OPENGLIDE_NUM_TMU]; //GrCombineFunction_t;
-    FxU8                    TextureCombineCFactor[OPENGLIDE_NUM_TMU]; //GrCombineFactor_t
-    FxU8                    TextureCombineAFunction[OPENGLIDE_NUM_TMU]; //GrCombineFunction_t;
-    FxU8                    TextureCombineAFactor[OPENGLIDE_NUM_TMU]; //GrCombineFactor_t
-    FxU8                    TextureCombineRGBInvert[OPENGLIDE_NUM_TMU]; //FxBool
-    FxU8                    TextureCombineAInvert[OPENGLIDE_NUM_TMU]; //FxBool
+    FxU8                    TextureCombineCFunction[OG_NUM_TMU]; //GrCombineFunction_t;
+    FxU8                    TextureCombineCFactor[OG_NUM_TMU]; //GrCombineFactor_t
+    FxU8                    TextureCombineAFunction[OG_NUM_TMU]; //GrCombineFunction_t;
+    FxU8                    TextureCombineAFactor[OG_NUM_TMU]; //GrCombineFactor_t
+    FxU8                    TextureCombineRGBInvert[OG_NUM_TMU]; //FxBool
+    FxU8                    TextureCombineAInvert[OG_NUM_TMU]; //FxBool
     GrOriginLocation_t      OriginInformation;
     GrAlphaBlendFnc_t       AlphaBlendRgbSf;
     GrAlphaBlendFnc_t       AlphaBlendRgbDf;
@@ -194,12 +194,14 @@ struct GlideStruct
     bool                    COther;
     bool                    ALocal;
     bool                    AOther;
+    bool                    iteratedRGB;
+    bool                    iteratedA;
     GlideState              State;
     FxU32                   ColorBits;
     FxU32                   DepthBits;
     int                     TextureMemory;
     int                     FBMemory;
-    bool                    ValidTMUBits[OPENGLIDE_NUM_TMU];    //TMU with valid source and combine function, optimize for TMU iteration
+    bool                    ValidTMUBits[OG_NUM_TMU];    //TMU with valid source and combine function, optimize for TMU iteration
                                                                 //Only changed by grTex functions
 };
 
@@ -219,11 +221,11 @@ struct OpenGLStruct
     OGLStateT<FxU32>        DepthBiasLevel;
     OGLStateT<GLenum>       DepthFunction;
     OGLStateT<GLenum>       RenderBuffer;
-    GLenum                  SClampMode[OPENGLIDE_NUM_TMU];
-    GLenum                  TClampMode[OPENGLIDE_NUM_TMU];
-    GLenum                  MinFilterMode[OPENGLIDE_NUM_TMU];
-    GLenum                  MagFilterMode[OPENGLIDE_NUM_TMU];
-    GLenum                  TextureMode[OPENGLIDE_NUM_TMU];
+    GLenum                  SClampMode[OG_NUM_TMU];
+    GLenum                  TClampMode[OG_NUM_TMU];
+    GLenum                  MinFilterMode[OG_NUM_TMU];
+    GLenum                  MagFilterMode[OG_NUM_TMU];
+    GLenum                  TextureMode[OG_NUM_TMU];
     OGLStateT<GLenum>       SrcBlend;
     OGLStateT<GLenum>       DstBlend;
     OGLStateT<GLenum>       SrcAlphaBlend;
@@ -252,7 +254,7 @@ struct OpenGLStruct
     bool                    AlphaBuffer;
     bool                    ChromaKey;
     FxI32                   MultiTextureTMUs; //constant
-    bool                    ActiveTMUBits[OPENGLIDE_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
+    bool                    ActiveTMUBits[OG_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
@@ -294,7 +296,7 @@ int DetectMMX();
 
 #define OpenGL_EnableTMUs(_enable) do { \
     int count = 0; \
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i) \
+    for(int i = 0; i < OG_NUM_TMU; ++i) \
         if( Glide.ValidTMUBits[i] ) count = i+1; /*ignore gaps*/\
     for(int j = 0; j < count; ++j) \
         OpenGL_EnableTMU(j, (_enable)); \

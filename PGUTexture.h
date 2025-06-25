@@ -52,8 +52,8 @@ private:
     GrMipMapInfo    mm_info[ MAX_MM ];
     FxU32           mm_start[ MAX_MM ];
     FxU32           mm_end[ MAX_MM ];
-    FxU32           m_free_mem[OPENGLIDE_NUM_TMU];
-    GrMipMapId_t    m_current_id[OPENGLIDE_NUM_TMU];
+    FxU32           m_free_mem[OG_NUM_TMU];
+    GrMipMapId_t    m_current_id[OG_NUM_TMU];
     GrMipMapId_t    m_free_id;
 };
 

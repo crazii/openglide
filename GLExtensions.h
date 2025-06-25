@@ -53,6 +53,10 @@ extern PFNGLFOGCOORDFEXTPROC                    p_glFogCoordfEXT;
 extern PFNGLFOGCOORDPOINTEREXTPROC              p_glFogCoordPointerEXT;
 extern PFNGLSECONDARYCOLOR3FVEXTPROC            p_glSecondaryColor3fvEXT;
 extern PFNGLSECONDARYCOLOR3FEXTPROC             p_glSecondaryColor3fEXT;
+extern PFNGLSECONDARYCOLOR3BVEXTPROC            p_glSecondaryColor3bvEXT;
+extern PFNGLSECONDARYCOLOR3SVEXTPROC            p_glSecondaryColor3svEXT;
+extern PFNGLSECONDARYCOLOR3USVEXTPROC           p_glSecondaryColor3usvEXT;
+extern PFNGLSECONDARYCOLOR3IVEXTPROC            p_glSecondaryColor3ivEXT;
 
 extern PFNGLCOLORTABLEEXTPROC                   p_glColorTableEXT;
 extern PFNGLCOLORSUBTABLEEXTPROC                p_glColorSubTableEXT;

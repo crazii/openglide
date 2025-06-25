@@ -23,6 +23,16 @@
     if ( var > maxvar ) maxvar = var;           \
     if ( var < minvar ) minvar = var;
 
+#if OG_INTVERTEXCOLOR == GL_BYTE
+#define glColor4_v glColor4bv
+#define glSecondaryColor3_vEXT p_glSecondaryColor3bvEXT
+#elif OG_INTVERTEXCOLOR == GL_SHORT
+#define glColor4_v glColor4sv
+#define glSecondaryColor3_vEXT p_glSecondaryColor3svEXT
+#else
+#define glColor4_v glColor4fv
+#define glSecondaryColor3_vEXT p_glSecondaryColor3fvEXT
+#endif
 
 static inline FxU8 FogWithTableOnQ(FxFloat q)
 {
@@ -37,6 +47,108 @@ static inline FxU8 FogWithTableOnQ(FxFloat q)
 #else
     return OpenGL.FogTable[(FxU16)(1/q)]; //orignal openglide implementation using 64K table 
  #endif
+}
+
+static inline void Render_Internal_DrawTriangles()
+{
+    if ( GLExt._GL_EXT_vertex_array )
+    {
+        //glEnable(GL_VERTEX_ARRAY_EXT); //statically enabled
+        p_glVertexPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.NumberOfTriangles * 3, OGLRender.TVertex);
+
+        //glEnable(GL_COLOR_ARRAY_EXT); //statically enabled
+        p_glColorPointerEXT(4, OG_INTVERTEXCOLOR ? OG_INTVERTEXCOLOR : GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor);
+
+        if (GLExt._GL_EXT_secondary_color)
+        {
+            //glEnable(GL_SECONDARY_COLOR_ARRAY_EXT); //statically enabled
+            p_glSecondaryColorPointerEXT(3, OG_INTVERTEXCOLOR ? OG_INTVERTEXCOLOR : GL_FLOAT, 4*sizeof(OGLRender.TColor2[0].ar), OGLRender.TColor2);
+        }
+
+        if(OpenGL.ActiveTMUs)
+        {
+            glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
+            if (GLExt._GL_ARB_multitexture)
+            {
+                for(int i = 1; i < OpenGL.ActiveTMUs; ++i)
+                {
+                    p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
+                    p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture[i]);
+                }
+                p_glClientActiveTexture(GL_TEXTURE0_ARB);
+            }
+            p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture[0]);
+        }
+        else
+            glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
+
+        if (GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+        {
+            //glEnable does not work. //https://registry.khronos.org/OpenGL/extensions/EXT/EXT_fog_coord.txt
+            //GL_EXT_fog_coord && glEnableClientState needs OpenGL 1.1
+            glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);//glEnable(GL_FOG_COORDINATE_ARRAY_EXT);
+            p_glFogCoordPointerEXT(GL_FLOAT, sizeof(GLfloat), OGLRender.TFog);
+        }
+        else
+            glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);//glDisable(GL_FOG_COORDINATE_ARRAY_EXT);        
+
+        p_glDrawArraysEXT(GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3);
+    }
+    else
+    {
+        glBegin( GL_TRIANGLES );
+        for ( int i = 0; i < OGLRender.NumberOfTriangles; i++ )
+        {
+            glColor4_v( &OGLRender.TColor[ i ].ar );
+            if(GLExt._GL_EXT_secondary_color)
+                glSecondaryColor3_vEXT( &OGLRender.TColor2[ i ].ar );
+            if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+                p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
+            if(OpenGL.ActiveTMUs)
+            {
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
+                if(p_glMultiTexCoord4fvARB)
+                {
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
+                }
+            }                    
+            glVertex3fv( &OGLRender.TVertex[ i ].ax );
+            
+            glColor4_v( &OGLRender.TColor[ i ].br );
+            if(GLExt._GL_EXT_secondary_color)
+                glSecondaryColor3_vEXT( &OGLRender.TColor2[ i ].br );
+            if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+                p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
+            if(OpenGL.ActiveTMUs)
+            {
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
+                if(p_glMultiTexCoord4fvARB)
+                {
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
+                }
+            }
+            glVertex3fv( &OGLRender.TVertex[ i ].bx );
+            
+            glColor4_v( &OGLRender.TColor[ i ].cr );
+            if(GLExt._GL_EXT_secondary_color)
+                glSecondaryColor3_vEXT( &OGLRender.TColor2[ i ].cr );
+            if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+                p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
+            if(OpenGL.ActiveTMUs)
+            {
+                glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
+                if(p_glMultiTexCoord4fvARB)
+                {
+                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
+                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
+                }
+            }
+            glVertex3fv( &OGLRender.TVertex[ i ].cx );
+        }
+        glEnd( );
+    }
 }
 
 //**************************************************************
@@ -117,55 +229,10 @@ void RenderFree( void )
     delete[] OGLRender.TFog;
 }
 
-void RenderUpdateArrays( void )
-{
-    //glEnable(GL_VERTEX_ARRAY_EXT); //statically enabled
-    p_glVertexPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.NumberOfTriangles * 3, OGLRender.TVertex);
-
-    //glEnable(GL_COLOR_ARRAY_EXT); //statically enabled
-    p_glColorPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor);
-
-    if (GLExt._GL_EXT_secondary_color)
-    {
-        //glEnable(GL_SECONDARY_COLOR_ARRAY_EXT); //statically enabled
-        p_glSecondaryColorPointerEXT(3, GL_FLOAT, 4*sizeof(GLfloat), OGLRender.TColor2);
-    }
-
-    if(OpenGL.ActiveTMUs)
-    {
-        glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
-        if (GLExt._GL_ARB_multitexture)
-        {
-            for(int i = 1; i < OpenGL.ActiveTMUs; ++i)
-            {
-                p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
-                p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture[i]);
-            }
-            p_glClientActiveTexture(GL_TEXTURE0_ARB);
-        }
-        p_glTexCoordPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TTexture[0]);
-    }
-    else
-        glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
-
-    if (GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-    {
-        //glEnable does not work. //https://registry.khronos.org/OpenGL/extensions/EXT/EXT_fog_coord.txt
-        //GL_EXT_fog_coord && glEnableClientState needs OpenGL 1.1
-        glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);//glEnable(GL_FOG_COORDINATE_ARRAY_EXT);
-        p_glFogCoordPointerEXT(GL_FLOAT, sizeof(GLfloat), OGLRender.TFog);
-    }
-    else
-        glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);//glDisable(GL_FOG_COORDINATE_ARRAY_EXT);        
-
-    LOGD(OPENGL_DEBUG, "Render::UpdateArrays" );
-}
-
 // Draw the current saved triangles
 void RenderDrawTriangles( void )
 {
     ENSURE_GLCONTEXT();
-
 
     if ( !OGLRender.NumberOfTriangles )
     {
@@ -177,59 +244,14 @@ void RenderDrawTriangles( void )
         for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
             Textures[i]->MakeReady();
     }
-    
+   
     if( !OpenGL.Blend && Glide.State.ChromaKeyMode )
     {
         glAlphaFunc( GL_GEQUAL, 0.5 );
         if(!OpenGL_IsAlphaTest_Enable())
             glEnable( GL_ALPHA_TEST );
         
-        glBegin( GL_TRIANGLES );
-        for ( int i = 0; i < OGLRender.NumberOfTriangles; i++ )
-        {
-            glColor3fv( &OGLRender.TColor[ i ].ar );
-            p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
-            p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
-            if(OpenGL.ActiveTMUs)
-            {
-                glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
-                if(p_glMultiTexCoord4fvARB)
-                {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
-                }
-            }
-            glVertex3fv( &OGLRender.TVertex[ i ].ax );
-            
-            glColor3fv( &OGLRender.TColor[ i ].br );
-            p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
-            p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
-            if(OpenGL.ActiveTMUs)
-            {
-                glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
-                if(p_glMultiTexCoord4fvARB)
-                {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
-                }
-            }
-            glVertex3fv( &OGLRender.TVertex[ i ].bx );
-            
-            glColor3fv( &OGLRender.TColor[ i ].cr );
-            p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
-            p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
-            if(OpenGL.ActiveTMUs)
-            {
-                glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
-                if(p_glMultiTexCoord4fvARB)
-                {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
-                }
-            }
-            glVertex3fv( &OGLRender.TVertex[ i ].cx );
-        }
-        glEnd( );
+        Render_Internal_DrawTriangles();
         
         //resstore client states
         if(!OpenGL_IsAlphaTest_Enable())
@@ -237,68 +259,7 @@ void RenderDrawTriangles( void )
         glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
     }
     else
-    {
-        if ( GLExt._GL_EXT_vertex_array )
-        {
-            RenderUpdateArrays();
-            p_glDrawArraysEXT(GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3);
-        }
-        else
-        {
-            glBegin( GL_TRIANGLES );
-            for ( int i = 0; i < OGLRender.NumberOfTriangles; i++ )
-            {
-                glColor4fv( &OGLRender.TColor[ i ].ar );
-                if(GLExt._GL_EXT_secondary_color)
-                    p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].ar );
-                if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-                    p_glFogCoordfEXT( OGLRender.TFog[ i ].af );
-                if(OpenGL.ActiveTMUs)
-                {
-                    glTexCoord4fv( &OGLRender.TTexture[0][ i ].as );
-                    if(p_glMultiTexCoord4fvARB)
-                    {
-                        for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                            p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].as );
-                    }
-                }                    
-                glVertex3fv( &OGLRender.TVertex[ i ].ax );
-                
-                glColor4fv( &OGLRender.TColor[ i ].br );
-                if(GLExt._GL_EXT_secondary_color)
-                    p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].br );
-                if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-                    p_glFogCoordfEXT( OGLRender.TFog[ i ].bf );
-                if(OpenGL.ActiveTMUs)
-                {
-                    glTexCoord4fv( &OGLRender.TTexture[0][ i ].bs );
-                    if(p_glMultiTexCoord4fvARB)
-                    {
-                        for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                            p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].bs );
-                    }
-                }
-                glVertex3fv( &OGLRender.TVertex[ i ].bx );
-                
-                glColor4fv( &OGLRender.TColor[ i ].cr );
-                if(GLExt._GL_EXT_secondary_color)
-                    p_glSecondaryColor3fvEXT( &OGLRender.TColor2[ i ].cr );
-                if(GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-                    p_glFogCoordfEXT( OGLRender.TFog[ i ].cf );
-                if(OpenGL.ActiveTMUs)
-                {
-                    glTexCoord4fv( &OGLRender.TTexture[0][ i ].cs );
-                    if(p_glMultiTexCoord4fvARB)
-                    {
-                        for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                            p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TTexture[j][ i ].cs );
-                    }
-                }
-                glVertex3fv( &OGLRender.TVertex[ i ].cx );
-            }
-            glEnd( );
-        }
-    }
+        Render_Internal_DrawTriangles();
   
     if ( !GLExt._GL_EXT_secondary_color )
     {
@@ -307,19 +268,17 @@ void RenderDrawTriangles( void )
         glDisable( GL_TEXTURE_2D );
 
         if ( OpenGL.DepthBufferType == 1)
-        {
             glPolygonOffset( 1.0f, 0.5f );
-        }
         else
-        {
             glPolygonOffset( -1.0f, -0.5f );
-        }
 
         glEnable( GL_POLYGON_OFFSET_FILL );
 
         if (GLExt._GL_EXT_vertex_array )
         {
-            p_glColorPointerEXT(4, GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor2);
+            p_glColorPointerEXT(4, OG_INTVERTEXCOLOR ? OG_INTVERTEXCOLOR : GL_FLOAT, 0, OGLRender.NumberOfTriangles * 3, OGLRender.TColor2);
+            glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
+            glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
             p_glDrawArraysEXT( GL_TRIANGLES, 0, OGLRender.NumberOfTriangles * 3 );
         }
         else
@@ -327,13 +286,13 @@ void RenderDrawTriangles( void )
             glBegin( GL_TRIANGLES );
             for ( int i = 0; i < OGLRender.NumberOfTriangles; i++ )
             {
-                glColor4fv( &OGLRender.TColor2[ i ].ar );
+                glColor4_v( &OGLRender.TColor2[ i ].ar );
                 glVertex3fv( &OGLRender.TVertex[ i ].ax );
 
-                glColor4fv( &OGLRender.TColor2[ i ].br );
+                glColor4_v( &OGLRender.TColor2[ i ].br );
                 glVertex3fv( &OGLRender.TVertex[ i ].bx );
 
-                glColor4fv( &OGLRender.TColor2[ i ].cr );
+                glColor4_v( &OGLRender.TColor2[ i ].cr );
                 glVertex3fv( &OGLRender.TVertex[ i ].cx );
             }
             glEnd( );
@@ -349,18 +308,15 @@ void RenderDrawTriangles( void )
             p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
                                     OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
         }
+
         if ( !OpenGL.Blend )
             glDisable( GL_BLEND );
         if(OpenGL.ActiveTMUs)
             glEnable( GL_TEXTURE_2D );
         if ( Glide.State.DepthBiasLevel )
-        {
             glPolygonOffset( 1.0f, OpenGL.DepthBiasLevel );
-        }
         else
-        {
             glDisable( GL_POLYGON_OFFSET_FILL );
-        }
     }
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
@@ -378,10 +334,9 @@ void RenderDrawTriangles( void )
 
 void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap )
 {
-    TColorStruct     Local, Other;
     TColorStruct     *pC, *pC2;
     TVertexStruct    *pV;
-    TTextureStruct   *pTS[OPENGLIDE_NUM_TMU];
+    TTextureStruct   *pTS[OG_NUM_TMU];
     TFogStruct       *pF;
     float            atmuoow;
     float            btmuoow;
@@ -396,209 +351,12 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
     ZeroMemory( pC2, sizeof( TColorStruct ) );
 
-    if ( ( Glide.State.STWHint & GR_STWHINT_W_DIFF_TMU0 ) == 0 )
-    {
-        atmuoow = a->oow;
-        btmuoow = b->oow;
-        ctmuoow = c->oow;
-    }
-    else
-    {
-        atmuoow = a->tmuvtx[ 0 ].oow;
-        btmuoow = b->tmuvtx[ 0 ].oow;
-        ctmuoow = c->tmuvtx[ 0 ].oow;
-    }
-
-    if ( Glide.ALocal )
-    {
-        switch ( Glide.State.AlphaLocal )
-        {
-        case GR_COMBINE_LOCAL_ITERATED:
-            Local.aa = a->a * D1OVER255;
-            Local.ba = b->a * D1OVER255;
-            Local.ca = c->a * D1OVER255;
-            break;
-
-        case GR_COMBINE_LOCAL_CONSTANT:
-            Local.aa = Local.ba = Local.ca = OpenGL.ConstantColor[ 3 ];
-            break;
-
-        case GR_COMBINE_LOCAL_DEPTH:
-            Local.aa = a->z * D1OVER255;
-            Local.ba = b->z * D1OVER255;
-            Local.ca = c->z * D1OVER255;
-            break;
-        }
-    }
-
-    if ( Glide.AOther )
-    {
-        switch ( Glide.State.AlphaOther )
-        {
-        case GR_COMBINE_OTHER_ITERATED:
-            Other.aa = a->a * D1OVER255;
-            Other.ba = b->a * D1OVER255;
-            Other.ca = c->a * D1OVER255;
-            break;
-
-        case GR_COMBINE_OTHER_CONSTANT:
-            Other.aa = Other.ba = Other.ca = OpenGL.ConstantColor[ 3 ];
-            break;
-
-        case GR_COMBINE_OTHER_TEXTURE:
-            if ( OpenGL.ActiveTMUs )
-            {
-                Other.aa = Other.ba = Other.ca = 1.0f;
-            }
-            else
-            {
-                Other.aa = Other.ba = Other.ca = 0.0f;
-            }
-            break;
-        }
-    }
-
-    if ( Glide.CLocal )
-    {
-        switch ( Glide.State.ColorCombineLocal )
-        {
-        case GR_COMBINE_LOCAL_ITERATED:
-            Local.ar = a->r * D1OVER255;
-            Local.ag = a->g * D1OVER255;
-            Local.ab = a->b * D1OVER255;
-            Local.br = b->r * D1OVER255;
-            Local.bg = b->g * D1OVER255;
-            Local.bb = b->b * D1OVER255;
-            Local.cr = c->r * D1OVER255;
-            Local.cg = c->g * D1OVER255;
-            Local.cb = c->b * D1OVER255;
-            break;
-
-        case GR_COMBINE_LOCAL_CONSTANT:
-            Local.ar = Local.br = Local.cr = OpenGL.ConstantColor[ 0 ];
-            Local.ag = Local.bg = Local.cg = OpenGL.ConstantColor[ 1 ];
-            Local.ab = Local.bb = Local.cb = OpenGL.ConstantColor[ 2 ];
-            break;
-        }
-    }
-
-    if ( Glide.COther )
-    {
-        switch ( Glide.State.ColorCombineOther )
-        {
-        case GR_COMBINE_OTHER_ITERATED:
-            Other.ar = a->r * D1OVER255;
-            Other.ag = a->g * D1OVER255;
-            Other.ab = a->b * D1OVER255;
-            Other.br = b->r * D1OVER255;
-            Other.bg = b->g * D1OVER255;
-            Other.bb = b->b * D1OVER255;
-            Other.cr = c->r * D1OVER255;
-            Other.cg = c->g * D1OVER255;
-            Other.cb = c->b * D1OVER255;
-            break;
-
-        case GR_COMBINE_OTHER_CONSTANT:
-            Other.ar = Other.br = Other.cr = OpenGL.ConstantColor[ 0 ];
-            Other.ag = Other.bg = Other.cg = OpenGL.ConstantColor[ 1 ];
-            Other.ab = Other.bb = Other.cb = OpenGL.ConstantColor[ 2 ];
-            break;
-
-        case GR_COMBINE_OTHER_TEXTURE:
-            if ( OpenGL.ActiveTMUs )
-            {
-                Other.ar = Other.ag = Other.ab = 1.0f;
-                Other.br = Other.bg = Other.bb = 1.0f;
-                Other.cr = Other.cg = Other.cb = 1.0f;
-            }
-            else
-            {
-                Other.ar = Other.ag = Other.ab = 0.0f;
-                Other.br = Other.bg = Other.bb = 0.0f;
-                Other.cr = Other.cg = Other.cb = 0.0f;
-            }
-            break;
-        }
-    }
-
-    ColorFunctionFunc( pC, pC2, &Local, &Other );
-
-    switch ( Glide.State.AlphaFunction )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-        pC->aa = pC->ba = pC->ca = 0.0f;
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL:
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-        pC->aa = Local.aa;
-        pC->ba = Local.ba;
-        pC->ca = Local.ca;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        pC->aa = ( 1.0f - AlphaFactorFunc( Local.aa, Other.aa ) ) * Local.aa;
-        pC->ba = ( 1.0f - AlphaFactorFunc( Local.ba, Other.ba ) ) * Local.ba;
-        pC->ca = ( 1.0f - AlphaFactorFunc( Local.ca, Other.ca ) ) * Local.ca;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-        pC->aa = AlphaFactorFunc( Local.aa, Other.aa ) * Other.aa;
-        pC->ba = AlphaFactorFunc( Local.ba, Other.ba ) * Other.ba;
-        pC->ca = AlphaFactorFunc( Local.ca, Other.ca ) * Other.ca;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-        pC->aa = AlphaFactorFunc( Local.aa, Other.aa ) * Other.aa + Local.aa;
-        pC->ba = AlphaFactorFunc( Local.ba, Other.ba ) * Other.ba + Local.ba;
-        pC->ca = AlphaFactorFunc( Local.ca, Other.ca ) * Other.ca + Local.ca;
-//      pC2->aa =  Local.aa;
-//      pC2->ba =  Local.ba;
-//      pC2->ca =  Local.ca;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-        pC->aa = AlphaFactorFunc( Local.aa, Other.aa ) * ( Other.aa - Local.aa );
-        pC->ba = AlphaFactorFunc( Local.ba, Other.ba ) * ( Other.ba - Local.ba );
-        pC->ca = AlphaFactorFunc( Local.ca, Other.ca ) * ( Other.ca - Local.ca );
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        pC->aa = AlphaFactorFunc( Local.aa, Other.aa ) * ( Other.aa - Local.aa ) + Local.aa;
-        pC->ba = AlphaFactorFunc( Local.ba, Other.ba ) * ( Other.ba - Local.ba ) + Local.ba;
-        pC->ca = AlphaFactorFunc( Local.ca, Other.ca ) * ( Other.ca - Local.ca ) + Local.ca;
-//      pC2->aa =  Local.ba;
-//      pC2->ba =  Local.ba;
-//      pC2->ca =  Local.ca;
-        break;
-    }
-
-    if ( Glide.State.ColorCombineInvert )
-    {
-        pC->ar = 1.0f - pC->ar - pC2->ar;
-        pC->ag = 1.0f - pC->ag - pC2->ag;
-        pC->ab = 1.0f - pC->ab - pC2->ab;
-        pC->br = 1.0f - pC->br - pC2->br;
-        pC->bg = 1.0f - pC->bg - pC2->bg;
-        pC->bb = 1.0f - pC->bb - pC2->bb;
-        pC->cr = 1.0f - pC->cr - pC2->cr;
-        pC->cg = 1.0f - pC->cg - pC2->cg;
-        pC->cb = 1.0f - pC->cb - pC2->cb;
-        pC2->ar = pC2->ag = pC2->ab = 0.0f;
-        pC2->br = pC2->bg = pC2->bb = 0.0f;
-        pC2->cr = pC2->cg = pC2->cb = 0.0f;
-    }
-
-    if ( Glide.State.AlphaInvert )
-    {
-        pC->aa = 1.0f - pC->aa - pC2->aa;
-        pC->ba = 1.0f - pC->ba - pC2->ba;
-        pC->ca = 1.0f - pC->ca - pC2->ca;
-        pC2->aa = pC2->ba = pC2->ca = 0.0f;
-    }
+    TColorStruct i;
+    i.ar = a->r; i.ag = a->g; i.ab = a->b; i.aa = a->a;
+    i.br = b->r; i.bg = b->g; i.bb = b->b; i.ba = b->a;
+    i.cr = c->r; i.cg = c->g; i.cb = c->b; i.ca = c->a;
+    float z[3] = {a->z, b->z, c->z};
+    ColorAlphaCombine3(pC, pC2, &i, z);
     
     // Z-Buffering
     /*
@@ -686,6 +444,19 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
     if ( OpenGL.ActiveTMUs )
     {
+        if ( ( Glide.State.STWHint & GR_STWHINT_W_DIFF_TMU0 ) == 0 )
+        {
+            atmuoow = a->oow;
+            btmuoow = b->oow;
+            ctmuoow = c->oow;
+        }
+        else
+        {
+            atmuoow = a->tmuvtx[ 0 ].oow;
+            btmuoow = b->tmuvtx[ 0 ].oow;
+            ctmuoow = c->tmuvtx[ 0 ].oow;
+        }
+
         maxoow = 1.0f / max( atmuoow, max( btmuoow, ctmuoow ) );
 
         for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -788,7 +559,6 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 {
-    TColorStruct     Local, Other, CFactor;
     TColorStruct     *pC, *pC2;
     TVertexStruct    *pV;
     TTextureStruct   *pTS;
@@ -806,316 +576,11 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     // Color Stuff, need to optimize it
     ZeroMemory( pC2, sizeof( TColorStruct ) );
 
-    if ( ( Glide.State.STWHint & GR_STWHINT_W_DIFF_TMU0 ) == 0 )
-    {
-        atmuoow = a->oow;
-        btmuoow = b->oow;
-    }
-    else
-    {
-        atmuoow = a->tmuvtx[ 0 ].oow;
-        btmuoow = b->tmuvtx[ 0 ].oow;
-    }
-
-    if ( Glide.ALocal )
-    {
-        switch ( Glide.State.AlphaLocal )
-        {
-        case GR_COMBINE_LOCAL_ITERATED:
-            Local.aa = a->a * D1OVER255;
-            Local.ba = b->a * D1OVER255;
-            break;
-
-        case GR_COMBINE_LOCAL_CONSTANT:
-            Local.aa = Local.ba = OpenGL.ConstantColor[3];
-            break;
-
-        case GR_COMBINE_LOCAL_DEPTH:
-            Local.aa = a->z;
-            Local.ba = b->z;
-            break;
-        }
-    }
-
-    if ( Glide.AOther )
-    {
-        switch ( Glide.State.AlphaOther )
-        {
-        case GR_COMBINE_OTHER_ITERATED:
-            Other.aa = a->a * D1OVER255;
-            Other.ba = b->a * D1OVER255;
-            break;
-
-        case GR_COMBINE_OTHER_CONSTANT:
-            Other.aa = Other.ba = OpenGL.ConstantColor[3];
-            break;
-
-        case GR_COMBINE_OTHER_TEXTURE:
-            Other.aa = Other.ba = 1.0f;
-            break;
-        }
-    }
-
-    if ( Glide.CLocal )
-    {
-        switch ( Glide.State.ColorCombineLocal )
-        {
-        case GR_COMBINE_LOCAL_ITERATED:
-            Local.ar = a->r * D1OVER255;
-            Local.ag = a->g * D1OVER255;
-            Local.ab = a->b * D1OVER255;
-            Local.br = b->r * D1OVER255;
-            Local.bg = b->g * D1OVER255;
-            Local.bb = b->b * D1OVER255;
-            break;
-
-        case GR_COMBINE_LOCAL_CONSTANT:
-            Local.ar = Local.br = OpenGL.ConstantColor[0];
-            Local.ag = Local.bg = OpenGL.ConstantColor[1];
-            Local.ab = Local.bb = OpenGL.ConstantColor[2];
-            break;
-        }
-    }
-
-    if ( Glide.COther )
-    {
-        switch ( Glide.State.ColorCombineOther )
-        {
-        case GR_COMBINE_OTHER_ITERATED:
-            Other.ar = a->r * D1OVER255;
-            Other.ag = a->g * D1OVER255;
-            Other.ab = a->b * D1OVER255;
-            Other.br = b->r * D1OVER255;
-            Other.bg = b->g * D1OVER255;
-            Other.bb = b->b * D1OVER255;
-            break;
-
-        case GR_COMBINE_OTHER_CONSTANT:
-            Other.ar = Other.br = OpenGL.ConstantColor[0];
-            Other.ag = Other.bg = OpenGL.ConstantColor[1];
-            Other.ab = Other.bb = OpenGL.ConstantColor[2];
-            break;
-
-        case GR_COMBINE_OTHER_TEXTURE:
-            Other.ar = Other.ag = Other.ab = 1.0f;
-            Other.br = Other.bg = Other.bb = 1.0f;
-            break;
-        }
-    }
-
-    switch ( Glide.State.ColorCombineFunction )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-        pC->ar = pC->ag = pC->ab = 0.0f; 
-        pC->br = pC->bg = pC->bb = 0.0f; 
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL:
-        pC->ar = Local.ar;
-        pC->ag = Local.ag;
-        pC->ab = Local.ab;
-        pC->br = Local.br;
-        pC->bg = Local.bg;
-        pC->bb = Local.bb;
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-        pC->ar = pC->ag = pC->ab = Local.aa;
-        pC->br = pC->bg = pC->bb = Local.ba;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * Other.ar;
-        pC->ag = CFactor.ag * Other.ag;
-        pC->ab = CFactor.ab * Other.ab;
-        pC->br = CFactor.br * Other.br;
-        pC->bg = CFactor.bg * Other.bg;
-        pC->bb = CFactor.bb * Other.bb;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * Other.ar;
-        pC->ag = CFactor.ag * Other.ag;
-        pC->ab = CFactor.ab * Other.ab;
-        pC->br = CFactor.br * Other.br;
-        pC->bg = CFactor.bg * Other.bg;
-        pC->bb = CFactor.bb * Other.bb;
-        pC2->ar = Local.ar;
-        pC2->ag = Local.ag;
-        pC2->ab = Local.ab;
-        pC2->br = Local.br;
-        pC2->bg = Local.bg;
-        pC2->bb = Local.bb;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * Other.ar;
-        pC->ag = CFactor.ag * Other.ag;
-        pC->ab = CFactor.ab * Other.ab;
-        pC->br = CFactor.br * Other.br;
-        pC->bg = CFactor.bg * Other.bg;
-        pC->bb = CFactor.bb * Other.bb;
-        pC2->ar = pC2->ag = pC2->ab = Local.aa;
-        pC2->br = pC2->bg = pC2->bb = Local.ba;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * (Other.ar - Local.ar);
-        pC->ag = CFactor.ag * (Other.ag - Local.ag);
-        pC->ab = CFactor.ab * (Other.ab - Local.ab);
-        pC->br = CFactor.br * (Other.br - Local.br);
-        pC->bg = CFactor.bg * (Other.bg - Local.bg);
-        pC->bb = CFactor.bb * (Other.bb - Local.bb);
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-        if ((( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-            ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_RGB )) &&
-            (  Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
-        {
-            pC->ar = Local.ar;
-            pC->ag = Local.ag;
-            pC->ab = Local.ab;
-            pC->br = Local.br;
-            pC->bg = Local.bg;
-            pC->bb = Local.bb;
-        }
-        else
-        {
-            ColorFactor3Func( &CFactor, &Local, &Other );
-            pC->ar = CFactor.ar * (Other.ar - Local.ar);
-            pC->ag = CFactor.ag * (Other.ag - Local.ag);
-            pC->ab = CFactor.ab * (Other.ab - Local.ab);
-            pC->br = CFactor.br * (Other.br - Local.br);
-            pC->bg = CFactor.bg * (Other.bg - Local.bg);
-            pC->bb = CFactor.bb * (Other.bb - Local.bb);
-            pC2->ar = Local.ar;
-            pC2->ag = Local.ag;
-            pC2->ab = Local.ab;
-            pC2->br = Local.br;
-            pC2->bg = Local.bg;
-            pC2->bb = Local.bb;
-        }
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        if ((( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-            ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_RGB )) &&
-            (  Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
-        {
-            pC->ar = pC->ag = pC->ab = Local.aa;
-            pC->br = pC->bg = pC->bb = Local.ba;
-        }
-        else
-        {
-            ColorFactor3Func( &CFactor, &Local, &Other );
-            pC->ar = CFactor.ar * (Other.ar - Local.ar);
-            pC->ag = CFactor.ag * (Other.ag - Local.ag);
-            pC->ab = CFactor.ab * (Other.ab - Local.ab);
-            pC->br = CFactor.br * (Other.br - Local.br);
-            pC->bg = CFactor.bg * (Other.bg - Local.bg);
-            pC->bb = CFactor.bb * (Other.bb - Local.bb);
-            pC2->ar = pC2->ag = pC2->ab = Local.aa;
-            pC2->br = pC2->bg = pC2->bb = Local.ba;
-        }
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = ( 1.0f - CFactor.ar ) * Local.ar;
-        pC->ag = ( 1.0f - CFactor.ag ) * Local.ag;
-        pC->ab = ( 1.0f - CFactor.ab ) * Local.ab;
-        pC->br = ( 1.0f - CFactor.br ) * Local.br;
-        pC->bg = ( 1.0f - CFactor.bg ) * Local.bg;
-        pC->bb = ( 1.0f - CFactor.bb ) * Local.bb;
-        pC2->ar = Local.ar;
-        pC2->ag = Local.ag;
-        pC2->ab = Local.ab;
-        pC2->br = Local.br;
-        pC2->bg = Local.bg;
-        pC2->bb = Local.bb;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * -Local.ar;
-        pC->ag = CFactor.ag * -Local.ag;
-        pC->ab = CFactor.ab * -Local.ab;
-        pC->br = CFactor.br * -Local.br;
-        pC->bg = CFactor.bg * -Local.bg;
-        pC->bb = CFactor.bb * -Local.bb;
-        pC2->ar = pC2->ag = pC2->ab = Local.aa;
-        pC2->br = pC2->bg = pC2->bb = Local.ba;
-        break;
-    }
-
-    switch ( Glide.State.AlphaFunction )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-        pC->aa = pC->ba = 0.0f;
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL:
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-        pC->aa = Local.aa;
-        pC->ba = Local.ba;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        pC->aa = ((1.0f - AlphaFactorFunc( Local.aa, Other.aa )) * Local.aa);
-        pC->ba = ((1.0f - AlphaFactorFunc( Local.ba, Other.ba )) * Local.ba);
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-        pC->aa = (AlphaFactorFunc( Local.aa, Other.aa ) * Other.aa);
-        pC->ba = (AlphaFactorFunc( Local.ba, Other.ba ) * Other.ba);
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-        pC->aa = (AlphaFactorFunc( Local.aa, Other.aa ) * Other.aa + Local.aa);
-        pC->ba = (AlphaFactorFunc( Local.ba, Other.ba ) * Other.ba + Local.ba);
-//      pC2->aa =  Local.aa;
-//      pC2->ba =  Local.ba;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-        pC->aa = (AlphaFactorFunc( Local.aa, Other.aa ) * ( Other.aa - Local.aa ));
-        pC->ba = (AlphaFactorFunc( Local.ba, Other.ba ) * ( Other.ba - Local.ba ));
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        pC->aa = (AlphaFactorFunc( Local.aa, Other.aa ) * ( Other.aa - Local.aa ) + Local.aa);
-        pC->ba = (AlphaFactorFunc( Local.ba, Other.ba ) * ( Other.ba - Local.ba ) + Local.ba);
-//      pC2->aa =  Local.aa;
-//      pC2->ba =  Local.ba;
-        break;
-    }
-
-    if ( Glide.State.ColorCombineInvert )
-    {
-        pC->ar = 1.0f - pC->ar - pC2->ar;
-        pC->ag = 1.0f - pC->ag - pC2->ag;
-        pC->ab = 1.0f - pC->ab - pC2->ab;
-        pC->br = 1.0f - pC->br - pC2->br;
-        pC->bg = 1.0f - pC->bg - pC2->bg;
-        pC->bb = 1.0f - pC->bb - pC2->bb;
-        pC2->ar = pC2->ag = pC2->ab = 0.0f;
-        pC2->br = pC2->bg = pC2->bb = 0.0f;
-    }
-
-    if ( Glide.State.AlphaInvert )
-    {
-        pC->aa = 1.0f - pC->aa - pC2->aa;
-        pC->ba = 1.0f - pC->ba - pC2->ba;
-        pC2->aa = pC2->ba = 0.0f;
-    }
+    TColorStruct i;
+    i.ar = a->r; i.ag = a->g; i.ab = a->b; i.aa = a->a;
+    i.br = b->r; i.bg = b->g; i.bb = b->b; i.ba = b->a;
+    float z[2] = {a->z, b->z};
+    ColorAlphaCombine2(pC, pC2, &i, z);
     
     // Z-Buffering
     if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
@@ -1176,6 +641,17 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 
     if ( OpenGL.ActiveTMUs )
     {
+        if ( ( Glide.State.STWHint & GR_STWHINT_W_DIFF_TMU0 ) == 0 )
+        {
+            atmuoow = a->oow;
+            btmuoow = b->oow;
+        }
+        else
+        {
+            atmuoow = a->tmuvtx[ 0 ].oow;
+            btmuoow = b->tmuvtx[ 0 ].oow;
+        }
+
         Textures[0]->GetAspect( &hAspect, &wAspect );
 
         pTS->as = a->tmuvtx[0].sow * wAspect; // / a->oow;
@@ -1236,14 +712,16 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         Textures[0]->MakeReady();
     
     glBegin( GL_LINES );
-        glColor4fv( &pC->ar );
-        p_glSecondaryColor3fvEXT( &pC2->ar );
+        glColor4_v( &pC->ar );
+        if(GLExt._GL_EXT_secondary_color)
+            glSecondaryColor3_vEXT( &pC2->ar );
         glTexCoord4fv( &pTS->as );
         p_glFogCoordfEXT( pF->af );
         glVertex3fv( &pV->ax );
 
-        glColor4fv( &pC->br );
-        p_glSecondaryColor3fvEXT( &pC2->br );
+        glColor4_v( &pC->br );
+        if(GLExt._GL_EXT_secondary_color)
+            glSecondaryColor3_vEXT( &pC2->br );
         glTexCoord4fv( &pTS->bs );
         p_glFogCoordfEXT( pF->bf );
         glVertex3fv( &pV->bx );
@@ -1254,7 +732,6 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 
 void RenderAddPoint( const GrVertex *a, bool unsnap )
 {
-    TColorStruct     Local, Other, CFactor;
     TColorStruct     *pC, *pC2;
     TVertexStruct    *pV;
     TTextureStruct   *pTS;
@@ -1270,237 +747,9 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     // Color Stuff, need to optimize it
     ZeroMemory( pC2, sizeof( TColorStruct ) );
 
-    if ( Glide.ALocal )
-    {
-        switch ( Glide.State.AlphaLocal )
-        {
-        case GR_COMBINE_LOCAL_ITERATED:
-            Local.aa = a->a * D1OVER255;
-            break;
-
-        case GR_COMBINE_LOCAL_CONSTANT:
-            Local.aa = OpenGL.ConstantColor[3];
-            break;
-
-        case GR_COMBINE_LOCAL_DEPTH:
-            Local.aa = a->z;
-            break;
-        }
-    }
-
-    if ( Glide.AOther )
-    {
-        switch ( Glide.State.AlphaOther )
-        {
-        case GR_COMBINE_OTHER_ITERATED:
-            Other.aa = a->a * D1OVER255;
-            break;
-
-        case GR_COMBINE_OTHER_CONSTANT:
-            Other.aa = OpenGL.ConstantColor[3];
-            break;
-
-        case GR_COMBINE_OTHER_TEXTURE:
-            Other.aa = 1.0f;
-            break;
-        }
-    }
-
-    if ( Glide.CLocal )
-    {
-        switch ( Glide.State.ColorCombineLocal )
-        {
-        case GR_COMBINE_LOCAL_ITERATED:
-            Local.ar = a->r * D1OVER255;
-            Local.ag = a->g * D1OVER255;
-            Local.ab = a->b * D1OVER255;
-            break;
-
-        case GR_COMBINE_LOCAL_CONSTANT:
-            Local.ar = OpenGL.ConstantColor[0];
-            Local.ag = OpenGL.ConstantColor[1];
-            Local.ab = OpenGL.ConstantColor[2];
-            break;
-        }
-    }
-
-    if ( Glide.COther )
-    {
-        switch ( Glide.State.ColorCombineOther )
-        {
-        case GR_COMBINE_OTHER_ITERATED:
-            Other.ar = a->r * D1OVER255;
-            Other.ag = a->g * D1OVER255;
-            Other.ab = a->b * D1OVER255;
-            break;
-
-        case GR_COMBINE_OTHER_CONSTANT:
-            Other.ar = OpenGL.ConstantColor[0];
-            Other.ag = OpenGL.ConstantColor[1];
-            Other.ab = OpenGL.ConstantColor[2];
-            break;
-
-        case GR_COMBINE_OTHER_TEXTURE:
-            Other.ar = Other.ag = Other.ab = 1.0f;
-            break;
-        }
-    }
-
-    switch ( Glide.State.ColorCombineFunction )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-        pC->ar = pC->ag = pC->ab = 0.0f; 
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL:
-        pC->ar = Local.ar;
-        pC->ag = Local.ag;
-        pC->ab = Local.ab;
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-        pC->ar = pC->ag = pC->ab = Local.aa;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * Other.ar;
-        pC->ag = CFactor.ag * Other.ag;
-        pC->ab = CFactor.ab * Other.ab;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * Other.ar;
-        pC->ag = CFactor.ag * Other.ag;
-        pC->ab = CFactor.ab * Other.ab;
-        pC2->ar = Local.ar;
-        pC2->ag = Local.ag;
-        pC2->ab = Local.ab;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * Other.ar;
-        pC->ag = CFactor.ag * Other.ag;
-        pC->ab = CFactor.ab * Other.ab;
-        pC2->ar = pC2->ag = pC2->ab = Local.aa;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * (Other.ar - Local.ar);
-        pC->ag = CFactor.ag * (Other.ag - Local.ag);
-        pC->ab = CFactor.ab * (Other.ab - Local.ab);
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-        if ((( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-            ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_RGB )) &&
-            (  Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
-        {
-            pC->ar = Local.ar;
-            pC->ag = Local.ag;
-            pC->ab = Local.ab;
-        }
-        else
-        {
-            ColorFactor3Func( &CFactor, &Local, &Other );
-            pC->ar = CFactor.ar * (Other.ar - Local.ar);
-            pC->ag = CFactor.ag * (Other.ag - Local.ag);
-            pC->ab = CFactor.ab * (Other.ab - Local.ab);
-            pC2->ar = Local.ar;
-            pC2->ag = Local.ag;
-            pC2->ab = Local.ab;
-        }
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        if ((( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-            ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_RGB )) &&
-            (  Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
-        {
-            pC->ar = pC->ag = pC->ab = Local.aa;
-        }
-        else
-        {
-            ColorFactor3Func( &CFactor, &Local, &Other );
-            pC->ar = CFactor.ar * (Other.ar - Local.ar);
-            pC->ag = CFactor.ag * (Other.ag - Local.ag);
-            pC->ab = CFactor.ab * (Other.ab - Local.ab);
-            pC2->ar = pC2->ag = pC2->ab = Local.aa;
-        }
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = ( 1.0f - CFactor.ar ) * Local.ar;
-        pC->ag = ( 1.0f - CFactor.ag ) * Local.ag;
-        pC->ab = ( 1.0f - CFactor.ab ) * Local.ab;
-        pC2->ar = Local.ar;
-        pC2->ag = Local.ag;
-        pC2->ab = Local.ab;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        ColorFactor3Func( &CFactor, &Local, &Other );
-        pC->ar = CFactor.ar * -Local.ar;
-        pC->ag = CFactor.ag * -Local.ag;
-        pC->ab = CFactor.ab * -Local.ab;
-        pC2->ar = pC2->ag = pC2->ab = Local.aa;
-        break;
-    }
-
-    switch ( Glide.State.AlphaFunction )
-    {
-    case GR_COMBINE_FUNCTION_ZERO:
-        pC->aa = 0.0f;
-        break;
-
-    case GR_COMBINE_FUNCTION_LOCAL:
-    case GR_COMBINE_FUNCTION_LOCAL_ALPHA:
-        pC->aa = Local.aa;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        pC->aa = ((1.0f - AlphaFactorFunc( Local.aa, Other.aa )) * Local.aa);
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER:
-        pC->aa = (AlphaFactorFunc( Local.aa, Other.aa ) * Other.aa);
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA:
-        pC->aa = AlphaFactorFunc( Local.aa, Other.aa ) * Other.aa + Local.aa;
-//      pC2->aa =  Local.aa;
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL:
-        pC->aa = (AlphaFactorFunc( Local.aa, Other.aa ) * ( Other.aa - Local.aa ));
-        break;
-
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL:
-    case GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA:
-        pC->aa = AlphaFactorFunc( Local.aa, Other.aa ) * ( Other.aa - Local.aa ) + Local.aa;
-//      pC2->aa =  Local.aa;
-        break;
-    }
-
-    if ( Glide.State.ColorCombineInvert )
-    {
-        pC->ar = 1.0f - pC->ar - pC2->ar;
-        pC->ag = 1.0f - pC->ag - pC2->ag;
-        pC->ab = 1.0f - pC->ab - pC2->ab;
-        pC2->ar = pC2->ag = pC2->ab = 0.0f;
-    }
-
-    if ( Glide.State.AlphaInvert )
-    {
-        pC->aa = 1.0f - pC->aa - pC2->aa;
-        pC2->aa = 0.0f;
-    }
+    TColorStruct i;
+    i.ar = a->r; i.ag = a->g; i.ab = a->b; i.aa = a->a;
+    ColorAlphaCombine1(pC, pC2, &i, a->z);
     
     // Z-Buffering
     if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
@@ -1590,8 +839,9 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         Textures[0]->MakeReady();
 
     glBegin( GL_POINTS );
-        glColor4fv( &pC->ar );
-        p_glSecondaryColor3fvEXT( &pC2->ar );
+        glColor4_v( &pC->ar );
+        if(GLExt._GL_EXT_secondary_color)
+            glSecondaryColor3_vEXT( &pC2->ar );
         glTexCoord4fv( &pTS->as );
         p_glFogCoordfEXT( pF->af );
         glVertex3fv( &pV->ax );

@@ -288,7 +288,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
             //Note: although the pixel pipline includes color & alpha combine,
             //when using LFB, the color & alpha combine is NOT applied.
-            //only depth test, alpha test & blend, and fog are applied.
+            //only depth test, alpha test & blend, chroma key and fog are applied.
             //and alpha/test will not be written except there is LFB buffer with alpha and depth.
             if(DstBuffer.PixelPipeline && ENABLE_PIXELPIPELINE)
             {

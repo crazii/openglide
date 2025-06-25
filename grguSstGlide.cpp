@@ -69,7 +69,7 @@ grGlideGetVersion( char version[80] )
 
     LOGD(DONE, "grGlideGetVersion( --- )\n" );
 
-    sprintf( version, "Glide 2.45 - %s %s", LIBNAME, LIBVERSION );
+    sprintf( version, "Glide 2.45 - %s %s", OG_LIBNAME, OG_LIBVERSION );
 }
 
 //*************************************************
@@ -121,6 +121,7 @@ grGlideInit( void )
         testmode = false;
     }
 
+    OGLTables_Init();
     RenderInitialize( );
 
     Glide.TextureMemory = CFG_GetInt("glide.MemTexSize") * 1024 * 1024;
@@ -213,7 +214,7 @@ grGlideSetState( const GrState *state )
                     StateTemp.ColorCombineLocal, StateTemp.ColorCombineOther, StateTemp.ColorCombineInvert );
     grAlphaCombine( StateTemp.AlphaFunction, StateTemp.AlphaFactor, StateTemp.AlphaLocal, StateTemp.AlphaOther, StateTemp.AlphaInvert );
 
-    for(int i = 0; i < OPENGLIDE_NUM_TMU; ++i)
+    for(int i = 0; i < OG_NUM_TMU; ++i)
     {
         grTexClampMode( GR_TMU0+i, StateTemp.SClampMode[i], StateTemp.TClampMode[i] );
         grTexFilterMode( GR_TMU0+i, StateTemp.MinFilterMode[i], StateTemp.MagFilterMode[i] );
@@ -376,7 +377,9 @@ grSstWinOpen(   FxU hwnd,
 
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
-    grSstOrigin( org_loc );
+    //grSstOrigin( org_loc );
+    Glide.State.OriginInformation = org_loc;
+    grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
     grChromakeyMode( GR_CHROMAKEY_DISABLE );
     grFogMode( GR_FOG_DISABLE );
     grCullMode( GR_CULL_DISABLE );
@@ -393,7 +396,7 @@ grSstWinOpen(   FxU hwnd,
                     GR_COMBINE_LOCAL_NONE,
                     GR_COMBINE_OTHER_CONSTANT,
                     FXFALSE );
-    for(int j = 0; j < OPENGLIDE_NUM_TMU; ++j)
+    for(int j = 0; j < OG_NUM_TMU; ++j)
     {
         grTexClampMode( GR_TMU0+j, GR_TEXTURECLAMP_WRAP, GR_TEXTURECLAMP_WRAP );
         grTexMipMapMode( GR_TMU0+j, GR_MIPMAP_DISABLE, FXFALSE );
@@ -506,7 +509,7 @@ grSstWinClose( void )
     LFB_Close();
     FinaliseOpenGLWindow( );
 
-#if INIT_LOGONCE
+#if OG_INIT_LOGONCE
     log_init_mask = LOG_EnableChannel(INIT, false);
 #endif
 }
