@@ -34,7 +34,7 @@
 #define glSecondaryColor3_vEXT p_glSecondaryColor3fvEXT
 #endif
 
-static inline FxU8 FogWithTableOnQ(FxFloat q)
+static inline float FogWithTableOnQ(FxFloat q)
 {
 #if GR_FOG_TABLE_SIZE == 64 && 0 //experimental, a little bit noticeable banding
     FxU w = (FxU16)(1/q) | 0x1;
@@ -43,7 +43,8 @@ static inline FxU8 FogWithTableOnQ(FxFloat q)
 	i4 += (w>>(log2-2))&0x3; //shfiting overflow is OK.
 	FxU32 base = 1<<(log2-2);
 	FxU32 lefts = (base-1)&w;
-	return Glide.FogTable[i4] + (Glide.FogTable[i4+1]-Glide.FogTable[i4])*lefts/base;
+	FxU8 u8 = Glide.FogTable[i4] + (Glide.FogTable[i4+1]-Glide.FogTable[i4])*lefts/base;
+    return (float)u8*D1OVER255;
 #else
     return OpenGL.FogTable[(FxU16)(1/q)]; //orignal openglide implementation using 64K table 
  #endif
@@ -483,9 +484,9 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
 //        if ( Glide.State.FogMode & GR_FOG_WITH_TABLE )
         {
-            pF->af = (float)FogWithTableOnQ(a->oow) * D1OVER255;
-            pF->bf = (float)FogWithTableOnQ(b->oow) * D1OVER255;
-            pF->cf = (float)FogWithTableOnQ(c->oow) * D1OVER255;
+            pF->af = FogWithTableOnQ(a->oow);
+            pF->bf = FogWithTableOnQ(b->oow);
+            pF->cf = FogWithTableOnQ(c->oow);
         }
         else
         {

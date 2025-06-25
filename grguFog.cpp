@@ -44,9 +44,9 @@ grFogTable( const GrFog_t *ft )
         {
             for ( unsigned int j = intStartEnd[ i ]; j < intStartEnd[ i + 1 ]; j++ )
             {
-                OpenGL.FogTable[ j ] = (FxU8)( Glide.FogTable[ i ] + 
+                OpenGL.FogTable[ j ] = ((FxU8)( Glide.FogTable[ i ] + 
                     ( Glide.FogTable[ i + 1 ] - Glide.FogTable[ i ] ) * ( j - intStartEnd[ i ] ) / 
-                    intEndMinusStart[ i ] );
+                    intEndMinusStart[ i ] )) * D1OVER255;
             }
         }
     }
