@@ -47,13 +47,15 @@ static inline void Render_Internal_DrawPrimitives()
     {
         p_glVertexPointerEXT(3, GL_FLOAT, sizeof(Position), OGLRender.VertexCount, OGLRender.Positions);
 
-        if(Glide.vcolorpacked )
+#ifdef GLIDE3
+        if(Glide.v3.vcolorpacked )
         {
             p_glColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.VertexCount, OGLRender.PColor1);
             if (GLExt._GL_EXT_secondary_color)
                 p_glSecondaryColorPointerEXT(3, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor2);
         }
         else
+#endif
         {
             p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color1);
             if (GLExt._GL_EXT_secondary_color)
@@ -95,13 +97,15 @@ static inline void Render_Internal_DrawPrimitives()
         glBegin( OGLRender.Mode );
         for ( int i = 0; i < OGLRender.VertexCount; i++ )
         {
-            if(Glide.vcolorpacked)
+#ifdef GLIDE3
+            if(Glide.v3.vcolorpacked)
             {
                 glColor4ubv( &OGLRender.PColor1[i].r );
                 if(GLExt._GL_EXT_secondary_color)
                     p_glSecondaryColor3ubvEXT( &OGLRender.PColor2[i].r );
             }
             else
+#endif
             {
                 glColor4fv( &OGLRender.Color1[ i ].r );
                 if(GLExt._GL_EXT_secondary_color)
@@ -182,9 +186,7 @@ void RenderInitialize( void )
         OGLRender.MaxR = OGLRender.MaxG = OGLRender.MaxB = OGLRender.MaxA = -99999999.0f;
     }
 
-    memcpy(Glide.vertexLayout, VertexLayout20, sizeof(VertexLayout20));
     OGLRender.Mode = -1;
-    Glide.vcolorpacked = 1;
 }
 
 // Shutdowns the render and frees memory
@@ -217,11 +219,6 @@ void RenderDrawPrimitives( )
         return;
     }
 
-    // if(::GetAsyncKeyState(VK_SPACE))
-    // {
-    //     LOGE(TEXTURE, "cleanup texture.\n");
-    //     TexDB_Instance->WipeRange(0, TexDB_Instance->GetMemSize(), NULL);
-    // }
 
     {
         for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -230,10 +227,14 @@ void RenderDrawPrimitives( )
         }
     }
 
-    if(Glide.vcolorpacked)
+#ifdef GLIDE3
+    if(Glide.v3.vcolorpacked)
         CombinePacked::ColorAlphaCombine(&OGLRender.PColor1[0].r, &OGLRender.PColor2[0].r, &OGLRender.Positions[0].z, OGLRender.VertexCount);
     else
+#endif
+    {
         CombineFloat::ColorAlphaCombine(&OGLRender.Color1[0].r, &OGLRender.Color2[0].r, &OGLRender.Positions[0].z, OGLRender.VertexCount);
+    }
    
     if( !(!OpenGL.Blend && Glide.State.ChromaKeyMode) )
         Render_Internal_DrawPrimitives();
@@ -272,10 +273,14 @@ void RenderDrawPrimitives( )
 
         if (GLExt._GL_EXT_vertex_array )
         {
-            if(Glide.vcolorpacked )
+#ifdef GLIDE3
+            if(Glide.v3.vcolorpacked )
                 p_glColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.VertexCount, OGLRender.PColor2);
             else
+#endif
+            {
                 p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color2);
+            }
             glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
             glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
             p_glDrawArraysEXT( OGLRender.Mode, 0, OGLRender.VertexCount );
@@ -285,10 +290,14 @@ void RenderDrawPrimitives( )
             glBegin( OGLRender.Mode );
             for ( int i = 0; i < OGLRender.VertexCount; i++ )
             {
-                if(Glide.vcolorpacked)
+#ifdef GLIDE3
+                if(Glide.v3.vcolorpacked)
                     glColor4ubv(&OGLRender.PColor2[i].r);
                 else
+#endif
+                {
                     glColor4fv( &OGLRender.Color2[i].r );
+                }
                 glVertex3fv( &OGLRender.Positions[i].x );
             }
             glEnd( );
@@ -344,13 +353,15 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
     OGLRender.VertexCount += 3;
 
-    if(Glide.vcolorpacked)
+#ifdef GLIDE3
+    if(Glide.v3.vcolorpacked)
     {
         pPC_1[0].r = a->r; pPC_1[0].g = a->g; pPC_1[0].b = a->b; pPC_1[0].a = a->a;
         pPC_1[1].r = b->r; pPC_1[1].g = b->g; pPC_1[1].b = b->b; pPC_1[1].a = b->a;
         pPC_1[2].r = c->r; pPC_1[2].g = c->g; pPC_1[2].b = c->b; pPC_1[2].a = c->a;
     }
     else
+#endif
     {
         pC_1[0].r = a->r*D1OVER255; pC_1[0].g = a->g*D1OVER255; pC_1[0].b = a->b*D1OVER255; pC_1[0].a = a->a*D1OVER255;
         pC_1[1].r = b->r*D1OVER255; pC_1[1].g = b->g*D1OVER255; pC_1[1].b = b->b*D1OVER255; pC_1[1].a = b->a*D1OVER255;
@@ -577,12 +588,14 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
     float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
     OGLRender.VertexCount += 2;
 
-    if(Glide.vcolorpacked)
+#ifdef GLIDE3
+    if(Glide.v3.vcolorpacked)
     {
         pPC_1[0].r = a->r; pPC_1[0].g = a->g; pPC_1[0].b = a->b; pPC_1[0].a = a->a;
         pPC_1[1].r = b->r; pPC_1[1].g = b->g; pPC_1[1].b = b->b; pPC_1[1].a = b->a;
     }
     else
+#endif
     {
         pC_1[0].r = a->r*D1OVER255; pC_1[0].g = a->g*D1OVER255; pC_1[0].b = a->b*D1OVER255; pC_1[0].a = a->a*D1OVER255;
         pC_1[1].r = b->r*D1OVER255; pC_1[1].g = b->g*D1OVER255; pC_1[1].b = b->b*D1OVER255; pC_1[1].a = b->a*D1OVER255;
@@ -746,11 +759,13 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
     float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
     ++OGLRender.VertexCount;
 
-    if(Glide.vcolorpacked)
+#ifdef GLIDE3
+    if(Glide.v3.vcolorpacked)
     {
         pPC_1[0].r = a->r; pPC_1[0].g = a->g; pPC_1[0].b = a->b; pPC_1[0].a = a->a;
     }
     else
+#endif
     {
         pC_1[0].r = a->r*D1OVER255; pC_1[0].g = a->g*D1OVER255; pC_1[0].b = a->b*D1OVER255; pC_1[0].a = a->a*D1OVER255;
     }
