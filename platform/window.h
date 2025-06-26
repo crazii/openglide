@@ -45,7 +45,7 @@ void RestoreGamma();
 bool SetScreenMode(int &xsize, int &ysize);
 void ResetScreenMode();
 
-void SwapBuffers();
+void SwapBuffers(int swap_interval);
 
 
 //get context bound to current thread

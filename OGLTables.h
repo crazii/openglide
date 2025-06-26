@@ -18,22 +18,6 @@ typedef struct
     int numPixels;
 } OGLTexInfo;
 
-typedef struct
-{
-    bool                local;
-    bool                other;
-    ALPHAFACTORFUNCPROC func;
-} OGLAlphaTable;
-
-typedef struct
-{
-    bool                local;
-    bool                other;
-    bool                alocal;
-    bool                aother;
-    COLORFACTORFUNCPROC factorfunc;
-    COLORFUNCTIONPROC   func;
-} OGLColorTable;
 
 // OGLTextureTables.cpp
 extern OGLAspect texAspects[ 7 ];
@@ -42,8 +26,71 @@ extern FxU32 nSquareLod[ 2 ][ 7 ][ 9 ];
 extern FxU32 nSquareTexLod[ 2 ][ 7 ][ 9 ][ 9 ];
 
 // OGLColorAlphaTables.cpp
-extern OGLAlphaTable alphaCombineTable[ 14 ][ 17 ];
-extern OGLColorTable colorCombineTable[ 14 ][ 17 ];
+namespace CombineFloat
+{
+    typedef float (*ALPHAFACTORFUNCPROC)( float LocalAlpha, float OtherAlpha );
+    typedef void  (FASTCALL *COLORFACTORFUNCPROC)( float* Result, float* ColorComponent, float* OtherAlpha );
+    typedef void  (*COLORFUNCTIONPROC)( float* Result, float* Result2, float* Local, float* Other);
+    extern ALPHAFACTORFUNCPROC  AlphaFactorFunc;
+    extern COLORFACTORFUNCPROC  ColorFactorFunc;
+    extern COLORFUNCTIONPROC    ColorFunctionFunc;
+
+    typedef struct
+    {
+        bool                local;
+        bool                other;
+        ALPHAFACTORFUNCPROC func;
+    } OGLAlphaTable;
+
+    typedef struct
+    {
+        bool                local;
+        bool                other;
+        bool                alocal;
+        bool                aother;
+        COLORFACTORFUNCPROC factorfunc;
+        COLORFUNCTIONPROC   func;
+    } OGLColorTable;
+
+    extern OGLAlphaTable alphaCombineTable[ 14 ][ 17 ];
+    extern OGLColorTable colorCombineTable[ 14 ][ 17 ];
+
+    void ColorAlphaCombine(float* pC, float* pC2, float* z, int n);
+}
+
+namespace CombinePacked
+{
+
+    typedef GLubyte (*ALPHAFACTORFUNCPROC)( GLubyte LocalAlpha, GLubyte OtherAlpha );
+    typedef void  (FASTCALL *COLORFACTORFUNCPROC)( GLubyte* Result, GLubyte* ColorComponent, GLubyte* OtherAlpha );
+    typedef void  (*COLORFUNCTIONPROC)( GLubyte* Result, GLubyte* Result2, GLubyte* Local, GLubyte* Other);
+    extern ALPHAFACTORFUNCPROC  AlphaFactorFunc;
+    extern COLORFACTORFUNCPROC  ColorFactorFunc;
+    extern COLORFUNCTIONPROC    ColorFunctionFunc;
+
+    typedef struct
+    {
+        bool                local;
+        bool                other;
+        ALPHAFACTORFUNCPROC func;
+    } OGLAlphaTable;
+
+    typedef struct
+    {
+        bool                local;
+        bool                other;
+        bool                alocal;
+        bool                aother;
+        COLORFACTORFUNCPROC factorfunc;
+        COLORFUNCTIONPROC   func;
+    } OGLColorTable;
+
+    extern OGLAlphaTable alphaCombineTable[ 14 ][ 17 ];
+    extern OGLColorTable colorCombineTable[ 14 ][ 17 ];
+
+    void ColorAlphaCombine(GLubyte* pC, GLubyte* pC2, float* z, int n);
+}
+
 extern bool alphaCombineIterated[14][17][3][3];
 extern bool colorCombineIterated[14][17][3][3];
 

@@ -39,7 +39,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
     
     Bits = 0;
     
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
     
     if ( OpenGL.ColorMask )
     {
@@ -71,7 +71,7 @@ grBufferSwap( int swap_interval )
 {
     LOGD(PARTDONE|BUFFER, "grBufferSwap( %d )\n", swap_interval );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
     glFlush( );
 
     static float Temp = 1.0f;
@@ -84,13 +84,7 @@ grBufferSwap( int swap_interval )
         OGLRender.FrameTriangles = 0;
     }
 
-    if(p_wglSwapIntervalEXT && GLExt._WGL_EXT_swap_control)
-        p_wglSwapIntervalEXT(swap_interval);
-
-    SwapBuffers();
-
-    // if(p_wglSwapIntervalEXT) //no need to restore
-    //     p_wglSwapIntervalEXT(GLExt._WGL_EXT_swap_control?1:0);        
+    SwapBuffers(swap_interval);
 
     #if 0 //bug been fixed, not needed.
     //clear regions outside glide window
@@ -107,10 +101,10 @@ grBufferSwap( int swap_interval )
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         RDTSC( FinalTick );
-            Temp = (float)(FinalTick - InitialTick);
+        Temp = (float)(FinalTick - InitialTick);
         FpsAux += Temp;
         Frame++;
-            RDTSC( InitialTick );
+        RDTSC( InitialTick );
     }
     LOGD(OPENGL_DEBUG, "grBufferSwap" );
 }
@@ -142,7 +136,7 @@ grRenderBuffer( GrBuffer_t dwBuffer )
     if(!OpenGL.RenderBuffer.changed())
        return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
     glDrawBuffer( OpenGL.RenderBuffer );
 
     LOGD(OPENGL_DEBUG, "grRenderBuffer" );
@@ -153,7 +147,7 @@ grRenderBuffer( GrBuffer_t dwBuffer )
 FX_ENTRY void FX_CALL 
 grFinish(void)
 {
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
     glFinish();   
 }
 

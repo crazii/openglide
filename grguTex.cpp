@@ -71,7 +71,7 @@ grTexSource( GrChipID_t tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Textures[tmu]->Source( startAddress, evenOdd, info );
     //this will cause clamp/min/mag ping-poing, MakeReady will be called on Render.
@@ -118,7 +118,7 @@ grTexDownloadMipMap( GrChipID_t tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     //info->smallLod = info->largeLod;
     Textures[tmu]->DownloadMipMap( startAddress, evenOdd, info );
@@ -207,7 +207,7 @@ grTexClampMode( GrChipID_t tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.SClampMode[tmu] = s_clampmode;
     Glide.State.TClampMode[tmu] = t_clampmode;
@@ -242,7 +242,7 @@ grTexFilterMode( GrChipID_t tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.MinFilterMode[tmu] = minfilter_mode;
     Glide.State.MagFilterMode[tmu] = magfilter_mode;
@@ -366,7 +366,7 @@ grTexDownloadTablePartial( GrChipID_t   tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Textures[tmu]->DownloadTable( type, (FxU32*)data, start, end + 1 - start );
 }
@@ -388,7 +388,7 @@ grTexDownloadTable( GrChipID_t   tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Textures[tmu]->DownloadTable( type, (FxU32*)data, 0, 256 );
 }
@@ -428,7 +428,7 @@ grTexCombine( GrChipID_t tmu,
         return;
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.TextureCombineCFunction[tmu] = rgb_function;
     Glide.State.TextureCombineCFactor[tmu]   = rgb_factor;
@@ -752,7 +752,7 @@ guTexSource( GrMipMapId_t id )
     LOGD(DONE|TEXTURE, "guTexSource( %d )\n", id );
 
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     UTextures.Source( id );
 }

@@ -360,7 +360,7 @@ void ResetScreenMode()
         free (aux_buffer);
 }
 
-void SwapBuffers()
+void SwapBuffers(int swap_interval)
 {
     if (buffer_method == bmExchange)
     {

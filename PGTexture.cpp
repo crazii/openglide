@@ -144,36 +144,36 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
             LOGW(TEXTURE, "wipe unmatched mipmap: a=%x, e=%x:%x, f=%x:%x, llod=%x:%x, aspect=%x:%x w=%d h=%d\n", startAddress,
                 r->endAddress, end, r->info.format, info->format, r->info.largeLod, info->largeLod, r->info.aspectRatio, info->aspectRatio,
                 texInfo[info->aspectRatio][info->largeLod].width, texInfo[info->aspectRatio][info->largeLod].height);
+                
+        else if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
+        {
+            //if ( info->smallLod == info->largeLod )
+            {
+                switch ( info->format )
+                {
+                case GR_TEXFMT_RGB_332:             Num_332_Tex++;                  break;
+                case GR_TEXFMT_YIQ_422:             Num_YIQ_Tex++;                  break;
+                case GR_TEXFMT_ALPHA_8:             Num_Alpha_Tex++;                break;
+                case GR_TEXFMT_INTENSITY_8:         Num_Intensity_Tex++;            break;
+                case GR_TEXFMT_ALPHA_INTENSITY_44:  Num_AlphaIntensity44_Tex++;     break;
+                case GR_TEXFMT_P_8:                 Num_565_Tex++;                  break;
+                case GR_TEXFMT_ARGB_8332:           Num_8332_Tex++;                 break;
+                case GR_TEXFMT_AYIQ_8422:           Num_AYIQ_Tex++;                 break;
+                case GR_TEXFMT_RGB_565:             Num_565_Tex++;                  break;
+                case GR_TEXFMT_ARGB_1555:           Num_1555_Tex++;                 break;
+                case GR_TEXFMT_ARGB_4444:           Num_4444_Tex++;                 break;
+                case GR_TEXFMT_ALPHA_INTENSITY_88:  Num_AlphaIntensity88_Tex++;     break;
+                case GR_TEXFMT_AP_88:               Num_AlphaPalette_Tex++;         break;
+                case GR_TEXFMT_RSVD0:
+                case GR_TEXFMT_RSVD1:
+                case GR_TEXFMT_RSVD2:               Num_Other_Tex++;                break;
+                }
+            }
+        }
         m_db->WipeRange( startAddress, end, r );
     }
 
     //LOGM(TEXTURE, "download mipmap: a=%x\n", startAddress);
-
-    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-    {
-        if ( info->smallLod == info->largeLod )
-        {
-            switch ( info->format )
-            {
-            case GR_TEXFMT_RGB_332:             Num_332_Tex++;                  break;
-            case GR_TEXFMT_YIQ_422:             Num_YIQ_Tex++;                  break;
-            case GR_TEXFMT_ALPHA_8:             Num_Alpha_Tex++;                break;
-            case GR_TEXFMT_INTENSITY_8:         Num_Intensity_Tex++;            break;
-            case GR_TEXFMT_ALPHA_INTENSITY_44:  Num_AlphaIntensity44_Tex++;     break;
-            case GR_TEXFMT_P_8:                 Num_565_Tex++;                  break;
-            case GR_TEXFMT_ARGB_8332:           Num_8332_Tex++;                 break;
-            case GR_TEXFMT_AYIQ_8422:           Num_AYIQ_Tex++;                 break;
-            case GR_TEXFMT_RGB_565:             Num_565_Tex++;                  break;
-            case GR_TEXFMT_ARGB_1555:           Num_1555_Tex++;                 break;
-            case GR_TEXFMT_ARGB_4444:           Num_4444_Tex++;                 break;
-            case GR_TEXFMT_ALPHA_INTENSITY_88:  Num_AlphaIntensity88_Tex++;     break;
-            case GR_TEXFMT_AP_88:               Num_AlphaPalette_Tex++;         break;
-            case GR_TEXFMT_RSVD0:
-            case GR_TEXFMT_RSVD1:
-            case GR_TEXFMT_RSVD2:               Num_Other_Tex++;                break;
-            }
-        }
-    }
 }
 
 void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end )

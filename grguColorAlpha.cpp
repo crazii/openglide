@@ -29,7 +29,7 @@ grDitherMode( GrDitherMode_t mode )
 {
     LOGD(DONE, "grDitherMode( %d )\n", mode );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.DitherMode = mode;
 
@@ -54,6 +54,8 @@ grConstantColorValue( GrColor_t value )
 {
     LOGD(DONE, "grConstantColorValue( 0x%X )\n", value );
 
+    RenderDrawPrimitives();
+
     Glide.State.ConstantColorValue = value;
     ConvertColorF( value, 
                    OpenGL.ConstantColor[ 0 ], 
@@ -71,6 +73,8 @@ grConstantColorValue4( float a, float r, float g, float b )
 {
     LOGD(DONE, "grConstantColorValue4( %f, %f, %f, %f )\n", a, r, g, b );
 
+    RenderDrawPrimitives();
+
     Glide.State.ConstantColorValue = ConvertConstantColor( r, g, b, a );
     OpenGL.ConstantColor[ 0 ] = r * D1OVER255;
     OpenGL.ConstantColor[ 1 ] = g * D1OVER255;
@@ -87,7 +91,7 @@ grColorMask( FxBool rgb, FxBool a )
     LOGD(DONE, "grColorMask( %s, %s )\n", 
         rgb ? "TRUE" : "FALSE", a  ? "TRUE" : "FALSE" );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.ColorMask = rgb;
     Glide.State.AlphaMask = a;
@@ -106,7 +110,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     LOGD(PARTDONE|COMBINE, "grColorCombine( %d, %d, %d, %d, %s )\n",
         function, factor, local, other, invert ? "TRUE" : "FALSE" );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.ColorCombineFunction    = function;
     Glide.State.ColorCombineFactor      = factor;
@@ -114,19 +118,21 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.State.ColorCombineOther       = other;
     Glide.State.ColorCombineInvert      = invert;
     
-    Glide.CLocal = colorCombineTable[ factor ][ function ].local;
-    Glide.COther = colorCombineTable[ factor ][ function ].other;
-    if ( colorCombineTable[ factor ][ function ].alocal )
+    Glide.CLocal = CombineFloat::colorCombineTable[ factor ][ function ].local;
+    Glide.COther = CombineFloat::colorCombineTable[ factor ][ function ].other;
+    if ( CombineFloat::colorCombineTable[ factor ][ function ].alocal )
     {
         Glide.ALocal = true;
     }
-    if ( colorCombineTable[ factor ][ function ].aother )
+    if ( CombineFloat::colorCombineTable[ factor ][ function ].aother )
     {
         Glide.AOther = true;
     }
-    ColorFunctionFunc = colorCombineTable[ factor ][ function ].func;
-    ColorFactor3Func = colorCombineTable[ factor ][ function ].factorfunc;
     Glide.iteratedRGB = colorCombineIterated[factor][function][local][other];
+    CombineFloat::ColorFunctionFunc = CombineFloat::colorCombineTable[ factor ][ function ].func;
+    CombineFloat::ColorFactorFunc = CombineFloat::colorCombineTable[ factor ][ function ].factorfunc;
+    CombinePacked::ColorFunctionFunc = CombinePacked::colorCombineTable[ factor ][ function ].func;
+    CombinePacked::ColorFactorFunc = CombinePacked::colorCombineTable[ factor ][ function ].factorfunc;
 
     // Need to verify the statement below because of the factor will only be used if there
     // is need, so we may need not to enable the texture
@@ -274,7 +280,7 @@ grAlphaTestReferenceValue( GrAlpha_t value )
     if(!OpenGL.AlphaReferenceValue.changed())
         return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
     LOGD(COLORS, "Alpha Test Val %d %f\n", Glide.State.AlphaReferenceValue, OpenGL.AlphaReferenceValue);
@@ -298,7 +304,7 @@ grAlphaTestFunction( GrCmpFnc_t function )
     if(!OpenGL.AlphaTestFunction.changed())
       return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
@@ -339,7 +345,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
         if(LOG_ENABLED(OPENGL_DEBUG,'D'))
         {
             LOGD(OPENGL_DEBUG, "grAlphaBlendFunction: Unknow RGB source blend factor.\n" );
-        OpenGL.SrcBlend = GL_ONE;
+            OpenGL.SrcBlend = GL_ONE;
         }
         break;
     }
@@ -360,7 +366,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
         if(LOG_ENABLED(OPENGL_DEBUG,'D'))
         {
             LOGD(OPENGL_DEBUG,  "grAlphaBlendFunction: Unknow RGB destination blend factor.\n" );
-        OpenGL.DstBlend = GL_ZERO;
+            OpenGL.DstBlend = GL_ZERO;
         }
         break;
     }
@@ -406,7 +412,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
         LOGD(COLORS, "blend: %s %x %x %x %x\n", OpenGL.Blend.mNew ? "enable" : "disable", OpenGL.SrcBlend.mNew, OpenGL.DstBlend.mNew, OpenGL.SrcAlphaBlend.mNew, OpenGL.DstAlphaBlend.mNew);
     }
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
 
     if ( !p_glBlendFuncSeparateEXT )
@@ -438,7 +444,7 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     LOGD(PARTDONE|COMBINE, "grAlphaCombine( %d, %d, %d, %d, %s )\n",
         function, factor, local, other, invert ? "TRUE" : "FALSE" );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.AlphaFunction = function;
     Glide.State.AlphaFactor = factor;
@@ -446,9 +452,10 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.State.AlphaOther = other;
     Glide.State.AlphaInvert = invert;
 
-    Glide.ALocal = alphaCombineTable[ factor ][ function ].local;
-    Glide.AOther = alphaCombineTable[ factor ][ function ].other;
-    AlphaFactorFunc = alphaCombineTable[ factor ][ function ].func;
+    Glide.ALocal = CombineFloat::alphaCombineTable[ factor ][ function ].local;
+    Glide.AOther = CombineFloat::alphaCombineTable[ factor ][ function ].other;
+    CombineFloat::AlphaFactorFunc = CombineFloat::alphaCombineTable[ factor ][ function ].func;
+    CombinePacked::AlphaFactorFunc = CombinePacked::alphaCombineTable[ factor ][ function ].func;
     Glide.iteratedA = alphaCombineIterated[factor][function][local][other];
 
     OpenGL.AlphaTexture = ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) );
@@ -506,7 +513,7 @@ grChromakeyValue( GrColor_t value )
 {
     LOGD(PARTDONE, "grChromakeyValue( 0x%X )\n", value );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     ConvertColor4B( value, OpenGL.ChromaColor );
 
@@ -531,7 +538,7 @@ grChromakeyMode( GrChromakeyMode_t mode )
 {
     LOGD(PARTDONE, "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
         Textures[i]->ChromakeyMode( mode );
@@ -553,7 +560,7 @@ FX_ENTRY void FX_CALL
 grGammaCorrectionValue( float value )
 {
     LOGD(PARTDONE, "grGammaCorrectionValue( %f )\n", value );
-    RenderDrawTriangles();
+    RenderDrawPrimitives();
 
     OpenGL.Gamma = value;
 

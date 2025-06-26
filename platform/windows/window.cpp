@@ -101,8 +101,8 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         }
         if(!testmode_wnd)
             return false;
-        
         hwnd = testmode_wnd;
+        ShowWindow(hwnd, SW_HIDE);
     }
     #else
         hwnd = NULL;
@@ -375,8 +375,15 @@ void ResetScreenMode()
     ChangeDisplaySettings( NULL, 0 );
 }
 
-void SwapBuffers()
+void SwapBuffers(int swap_interval)
 {
+    static int last_interval = -1;
+    if(last_interval != swap_interval)
+    {
+        if(p_wglSwapIntervalEXT && GLExt._WGL_EXT_swap_control)
+            p_wglSwapIntervalEXT(swap_interval);
+        last_interval = swap_interval;
+    }
     SwapBuffers(hDC);
 }
 
@@ -498,7 +505,7 @@ FxBool MakeCurrent()
                     // SetWindowLong(hWND, 
                     //         GWL_STYLE, 
                     //         WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_SHOWWINDOW|SWP_FRAMECHANGED);
+                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_FRAMECHANGED);
                     LOGD(INIT, "Set desktop %d %d %d %d\n", 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight);
                 }
             }
@@ -520,7 +527,7 @@ FxBool MakeCurrent()
                 int h = rect.bottom - rect.top;
                 int x = (workarea_w - w)/2;
                 int y = (workarea_h - h)/2;
-                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_FRAMECHANGED|SWP_SHOWWINDOW);
+                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_FRAMECHANGED);
                 LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
             }
             lasttick = tick;

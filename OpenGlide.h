@@ -22,10 +22,10 @@
 #include "log.h"
 #include "cfg.h"
 
-
-#define OPENGLBUFFERMEMORY      OpenGL.WindowWidth * OpenGL.WindowHeight
-
+//constants. don't change
+//while defines in openglide_config.h can't changed.
 #define OPENGLFOGTABLESIZE      64 * 1024
+#define VERTEX_LAYOUT_NUM       96
 
 #define D1OVER255               0.003921568627451f      // 1 / 255
 #define D1OVER65536             0.0000152587890625f     // 1 / 65536
@@ -40,9 +40,16 @@
 #define ZBUFFERNEAR              0.0f
 #define ZBUFFERFAR              -1.0f
 
+
 // Class declarations
 
 typedef void (*GLIDEERRORFUNCTION)( const char *string, FxBool fatal );
+
+struct VertexLayout
+{
+    int offset;
+    bool enabled;
+};
 
 struct BufferStruct
 {
@@ -65,27 +72,28 @@ struct TexSourceStruct
 class OGLState //needs POD data to work with memset/ZeroMemory, and no bultin link lists pointers (vector/list are OK)
 {
 public:
-    OGLState() { add_to_list(this); mState = mNew = 0;}
+    OGLState() { mState = mNew = 0;}
     ~OGLState() { /*remove_from_list(this); not needed for current circumstances */ }
-    bool changed() const {return mState != mNew;}
-    void apply_change() { mState = mNew; }
+    inline bool changed() const {return mState != mNew;}
+    inline void apply_change() { mState = mNew; }
 
-    static void apply_all()
+    static inline void apply_all()
     {
         for(int i = 0; i < state_count; ++i)
             states[i]->apply_change();
+        state_count = 0;
     }
     FxU mState;
     FxU mNew;
-private:
-    static int state_count;
-    static OGLState* states[256];
-
-    static void add_to_list(OGLState* s)
+protected:
+    static inline void add_to_list(OGLState* s)
     {
         assert(state_count < 256);
         states[state_count++] = s;
     }
+private:
+    static int state_count;
+    static OGLState* states[256];
 };
 
 template <typename T>
@@ -97,10 +105,8 @@ public:
     //the state is cached and it could be confusing that when s = XX; but (s==XX) is false,
     //it will take effect after apply_change() or apply_all(), which will be called
     //after cached draw triangles
-    T operator=(T rhs) { reinterpret_cast<T&>(mNew) = rhs; return rhs; }
-    operator T() const {return reinterpret_cast<const T&>(mState);}
-    // bool operator==(int rhs) const {return reinterpret_cast<const T&>(mState) == rhs;}
-    // bool operator!=(int rhs) const {return reinterpret_cast<const T&>(mState) != rhs;}
+    inline T operator=(T rhs) { reinterpret_cast<T&>(mNew) = rhs; if(changed()) add_to_list(this); return rhs; }
+    inline operator T() const {return reinterpret_cast<const T&>(mState);}
 };
 
 /*
@@ -201,8 +207,13 @@ struct GlideStruct
     FxU32                   DepthBits;
     int                     TextureMemory;
     int                     FBMemory;
-    bool                    ValidTMUBits[OG_NUM_TMU];    //TMU with valid source and combine function, optimize for TMU iteration
-                                                                //Only changed by grTex functions
+    bool                    ValidTMUBits[OG_NUM_TMU];   //TMU with valid source and combine function, optimize for TMU iteration
+                                                        //Only changed by grTex functions
+    struct 
+    {
+        VertexLayout            vertexLayout[VERTEX_LAYOUT_NUM];
+        int                     vcolorpacked; //for Glide3 packed color
+    }v3;
 };
 
 struct OpenGLStruct
@@ -295,11 +306,12 @@ int DetectMMX();
 #define OpenGL_EnableTMU(tmu, _enable) do {if(OpenGL.ActiveTMUBits[tmu] != (bool)(_enable)) EnableGLTexture(tmu, (_enable)); } while(0)
 
 #define OpenGL_EnableTMUs(_enable) do { \
+    bool enable = _enable; \
     int count = 0; \
     for(int i = 0; i < OG_NUM_TMU; ++i) \
         if( Glide.ValidTMUBits[i] ) count = i+1; /*ignore gaps*/\
     for(int j = 0; j < count; ++j) \
-        OpenGL_EnableTMU(j, (_enable)); \
+        OpenGL_EnableTMU(j, (enable)); \
 } while(0)
 
 #endif

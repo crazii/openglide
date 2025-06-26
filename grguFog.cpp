@@ -58,7 +58,7 @@ grFogColorValue( GrColor_t fogcolor )
 {
     LOGD(FOG|PARTDONE, "grFogColorValue( %x )\n", fogcolor );
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.FogColorValue = fogcolor;
     ConvertColorF( fogcolor, 
@@ -86,7 +86,7 @@ grFogMode( GrFogMode_t mode )
     if(!OpenGL.Fog.changed())
        return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     if (OpenGL.Fog)
     {

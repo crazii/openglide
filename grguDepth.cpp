@@ -53,7 +53,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     if(!OpenGL.DepthBufferType.changed())
         return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     if(mode == GR_DEPTHBUFFER_DISABLE)
     {
@@ -103,7 +103,7 @@ grDepthMask( FxBool enable )
     if(!OpenGL.DepthBufferWritting.changed())
         return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     glDepthMask( OpenGL.DepthBufferWritting );
 
@@ -126,7 +126,7 @@ grDepthBufferFunction( GrCmpFnc_t func )
     if(!OpenGL.DepthFunction.changed())
         return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     glDepthFunc( OpenGL.DepthFunction );
 
@@ -146,9 +146,9 @@ grDepthBiasLevel( FxI16 level )
     if(!OpenGL.DepthBiasLevel.changed())
         return;
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
-    glPolygonOffset(1.0f, OpenGL.DepthBiasLevel);
+    glPolygonOffset(OG_SLOPE_BIAS, OpenGL.DepthBiasLevel*OG_BIAS_SCALE );
 
     if ( level != 0 )
     {
@@ -167,7 +167,7 @@ grDepthBiasLevel( FxI16 level )
 FX_ENTRY void FX_CALL 
 grDepthRange( FxFloat n, FxFloat f )
 {
-    LOGE(DEPTH, "grDepthRange not implemented.");
+    glDepthRange(n, f);
 }
 
 #endif

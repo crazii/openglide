@@ -266,6 +266,10 @@ SOURCE=.\log.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\OGLColorAlphaTables.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\OGLTables.h
 # End Source File
 # Begin Source File

@@ -130,13 +130,15 @@ static inline VARARGDECL(void) LOG(const char* fmt, ...)
 #if LOG_DISABLE_D
 
 #ifndef _MSC_VER
-
 #ifdef LOGD
 #undef LOGD
 #endif
 #define LOGD(...)
 
 #endif
+
+#undef LOG_ENABLED
+#define LOG_ENABLED(c, p) 0
 
 #endif//LOG_DISABLE_D
 

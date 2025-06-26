@@ -118,12 +118,12 @@ void LOG_Close()
 
 int LOG_EnableChannel(int mask, bool enable)
 {
-    int old_enable = channel_mask;
+    int old_mask = channel_mask;
     if(enable)
         channel_mask |= mask;
     else
         channel_mask &= ~mask;
-    return old_enable;
+    return old_mask;
 }
 
 bool LOG_EnablePrefix(char prefix, bool enable)

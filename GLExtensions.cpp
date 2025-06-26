@@ -284,9 +284,9 @@ void GLEXT_LoadFunctions( void )
         p_glSecondaryColor3ubEXT      = (PFNGLSECONDARYCOLOR3UBEXTPROC) OGLGetProcAddress( "glSecondaryColor3ubEXT" );
         p_glSecondaryColor3fvEXT      = (PFNGLSECONDARYCOLOR3FVEXTPROC) OGLGetProcAddress( "glSecondaryColor3fvEXT" );
         p_glSecondaryColor3bvEXT      = (PFNGLSECONDARYCOLOR3BVEXTPROC) OGLGetProcAddress("glSecondaryColor3bvEXT");
-        p_glSecondaryColor3svEXT      = (PFNGLSECONDARYCOLOR3SVEXTPROC) OGLGetProcAddress( "glSecondarycolor3svEXT" );
-        p_glSecondaryColor3usvEXT     = (PFNGLSECONDARYCOLOR3USVEXTPROC) OGLGetProcAddress( "glSecondarycolor3usvEXT" );
-        p_glSecondaryColor3ivEXT      = (PFNGLSECONDARYCOLOR3IVEXTPROC) OGLGetProcAddress( "glSecondarycolor3ivEXT" );
+        p_glSecondaryColor3svEXT      = (PFNGLSECONDARYCOLOR3SVEXTPROC) OGLGetProcAddress( "glSecondaryColor3svEXT" );
+        p_glSecondaryColor3usvEXT     = (PFNGLSECONDARYCOLOR3USVEXTPROC) OGLGetProcAddress( "glSecondaryColor3usvEXT" );
+        p_glSecondaryColor3ivEXT      = (PFNGLSECONDARYCOLOR3IVEXTPROC) OGLGetProcAddress( "glSecondaryColor3ivEXT" );
         p_glSecondaryColorPointerEXT  = (PFNGLSECONDARYCOLORPOINTEREXTPROC) OGLGetProcAddress( "glSecondaryColorPointerEXT" );
         if ( ( p_glSecondaryColor3ubvEXT == NULL ) || 
              ( p_glSecondaryColor3ubEXT == NULL )  || 
@@ -301,7 +301,7 @@ void GLEXT_LoadFunctions( void )
             GLExt._GL_EXT_secondary_color = false;
         }
     }
-
+    
     if ( GLExt._GL_EXT_fog_coord )
     {
         p_glFogCoordfEXT = (PFNGLFOGCOORDFEXTPROC) OGLGetProcAddress( "glFogCoordfEXT" );

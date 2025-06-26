@@ -38,7 +38,7 @@ grCullMode( GrCullMode_t mode )
     LOGD(DONE, "grCullMode( %d )\n", mode );
 
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.CullMode = mode;
 
@@ -85,7 +85,7 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
 
     LOGD(PARTDONE, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     minx = CLAMP(minx, 0, Glide.WindowWidth);
     maxx = CLAMP(maxx, 0, Glide.WindowWidth);

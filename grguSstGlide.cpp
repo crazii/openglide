@@ -161,14 +161,15 @@ grGlideShutdown( void )
 
     OpenGL.GlideInit = false;
 
-    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-        RDTSC( FinalTick );
-
     LOGD(INIT, LOG_SEPARATE);
     LOGD(DONE, "grGlideShutdown()\n" );
-    Fps = (float) Frame * ClockFreq / FpsAux;
-    LOGD(INIT, "FPS = %f\n", Fps);
 
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
+    {
+        RDTSC( FinalTick );
+        Fps = (float) Frame * ClockFreq / FpsAux;
+        LOGD(GLIDE_DEBUG, "FPS = %f\n", Fps);
+    }
 
     grSstWinClose( );
 
@@ -454,7 +455,7 @@ grSstWinOpen(   FxU hwnd,
 FX_ENTRY void FX_CALL
 grSstWinClose( void )
 {
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     LOG_EnableChannel(INIT, !!(log_init_mask&INIT));
 
@@ -467,43 +468,43 @@ grSstWinClose( void )
 
     OpenGL.WinOpen = false;
 
-    LOGD(INIT, LOG_SEPARATE );
-    LOGD(INIT, "** Debug Information **\n" );
-    LOGD(INIT, LOG_SEPARATE );
-    LOGD(INIT, "MaxTriangles in Frame = %d\n", OGLRender.MaxTriangles );
-    LOGD(INIT, "MaxTriangles in Sequence = %d\n", OGLRender.MaxSequencedTriangles );
-    LOGD(INIT, "MaxZ = %f\nMinZ = %f\n", OGLRender.MaxZ, OGLRender.MinZ );
-    LOGD(INIT, "MaxX = %f\nMinX = %f\nMaxY = %f\nMinY = %f\n", 
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, "** Debug Information **\n" );
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, "MaxTriangles in Frame = %d\n", OGLRender.MaxTriangles );
+    LOGD(GLIDE_DEBUG, "MaxTriangles in Sequence = %d\n", OGLRender.MaxSequencedTriangles );
+    LOGD(GLIDE_DEBUG, "MaxZ = %f\nMinZ = %f\n", OGLRender.MaxZ, OGLRender.MinZ );
+    LOGD(GLIDE_DEBUG, "MaxX = %f\nMinX = %f\nMaxY = %f\nMinY = %f\n", 
               OGLRender.MaxX, OGLRender.MinX, OGLRender.MaxY, OGLRender.MinY );
-    LOGD(INIT, "MaxS = %f\nMinS = %f\nMaxT = %f\nMinT = %f\n", 
+    LOGD(GLIDE_DEBUG, "MaxS = %f\nMinS = %f\nMaxT = %f\nMinT = %f\n", 
               OGLRender.MaxS, OGLRender.MinS, OGLRender.MaxT, OGLRender.MinT );
-    LOGD(INIT, "MaxF = %f\nMinF = %f\n", OGLRender.MaxF, OGLRender.MinF );
-    LOGD(INIT, "MaxR = %f\nMinR = %f\n", OGLRender.MaxR, OGLRender.MinR );
-    LOGD(INIT, "MaxG = %f\nMinG = %f\n", OGLRender.MaxG, OGLRender.MinG );
-    LOGD(INIT, "MaxB = %f\nMinB = %f\n", OGLRender.MaxB, OGLRender.MinR );
-    LOGD(INIT, "MaxA = %f\nMinA = %f\n", OGLRender.MaxA, OGLRender.MinA );
-    LOGD(INIT, LOG_SEPARATE );
-    LOGD(INIT, "Texture Information:\n" );
+    LOGD(GLIDE_DEBUG, "MaxF = %f\nMinF = %f\n", OGLRender.MaxF, OGLRender.MinF );
+    LOGD(GLIDE_DEBUG, "MaxR = %f\nMinR = %f\n", OGLRender.MaxR, OGLRender.MinR );
+    LOGD(GLIDE_DEBUG, "MaxG = %f\nMinG = %f\n", OGLRender.MaxG, OGLRender.MinG );
+    LOGD(GLIDE_DEBUG, "MaxB = %f\nMinB = %f\n", OGLRender.MaxB, OGLRender.MinR );
+    LOGD(GLIDE_DEBUG, "MaxA = %f\nMinA = %f\n", OGLRender.MaxA, OGLRender.MinA );
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, "Texture Information:\n" );
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
     {
-        LOGD(INIT, "TMU[%d]   565 = %d\n", i, Textures[i]->Num_565_Tex );
-        LOGD(INIT, "TMU[%d]  1555 = %d\n", i, Textures[i]->Num_1555_Tex );
-        LOGD(INIT, "TMU[%d]  4444 = %d\n", i, Textures[i]->Num_4444_Tex );
-        LOGD(INIT, "TMU[%d]   332 = %d\n", i, Textures[i]->Num_332_Tex );
-        LOGD(INIT, "TMU[%d]  8332 = %d\n", i, Textures[i]->Num_8332_Tex );
-        LOGD(INIT, "TMU[%d] Alpha = %d\n", i, Textures[i]->Num_Alpha_Tex );
-        LOGD(INIT, "TMU[%d]  AI88 = %d\n", i, Textures[i]->Num_AlphaIntensity88_Tex );
-        LOGD(INIT, "TMU[%d]  AI44 = %d\n", i, Textures[i]->Num_AlphaIntensity44_Tex );
-        LOGD(INIT, "TMU[%d]  AP88 = %d\n", i, Textures[i]->Num_AlphaPalette_Tex );
-        LOGD(INIT, "TMU[%d]    P8 = %d\n", i, Textures[i]->Num_Palette_Tex );
-        LOGD(INIT, "TMU[%d] Inten = %d\n", i, Textures[i]->Num_Intensity_Tex );
-        LOGD(INIT, "TMU[%d]   YIQ = %d\n", i, Textures[i]->Num_YIQ_Tex );
-        LOGD(INIT, "TMU[%d]  AYIQ = %d\n", i, Textures[i]->Num_AYIQ_Tex );
-        LOGD(INIT, "TMU[%d] Other = %d\n", i, Textures[i]->Num_Other_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]   565 = %d\n", i, Textures[i]->Num_565_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  1555 = %d\n", i, Textures[i]->Num_1555_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  4444 = %d\n", i, Textures[i]->Num_4444_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]   332 = %d\n", i, Textures[i]->Num_332_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  8332 = %d\n", i, Textures[i]->Num_8332_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d] Alpha = %d\n", i, Textures[i]->Num_Alpha_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  AI88 = %d\n", i, Textures[i]->Num_AlphaIntensity88_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  AI44 = %d\n", i, Textures[i]->Num_AlphaIntensity44_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  AP88 = %d\n", i, Textures[i]->Num_AlphaPalette_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]    P8 = %d\n", i, Textures[i]->Num_Palette_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d] Inten = %d\n", i, Textures[i]->Num_Intensity_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]   YIQ = %d\n", i, Textures[i]->Num_YIQ_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d]  AYIQ = %d\n", i, Textures[i]->Num_AYIQ_Tex );
+        LOGD(GLIDE_DEBUG, "TMU[%d] Other = %d\n", i, Textures[i]->Num_Other_Tex );
 
     }
-    LOGD(INIT, LOG_SEPARATE );
-    LOGD(INIT, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
+    LOGD(GLIDE_DEBUG, LOG_SEPARATE );
 
     TexDB_Instance->Clear( );
     LFB_Close();
@@ -591,7 +592,7 @@ grSstOrigin( GrOriginLocation_t  origin )
     LOGD(DONE, "grSstSetOrigin( %d )\n", origin );
 
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     Glide.State.OriginInformation = origin;
 
@@ -751,7 +752,7 @@ grSstIdle( void )
     LOGD(DONE, "grSetIdle( )\n" );
 
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
     glFlush( );
     glFinish( );
 

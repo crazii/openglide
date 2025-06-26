@@ -25,7 +25,7 @@ grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -45,7 +45,7 @@ grDrawPlanarPolygonVertexList( int nVertices, const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -63,7 +63,6 @@ grDrawLine( const GrVertex *a, const GrVertex *b )
     * we must render the queued triangles first to
     * avoid out-of-order rendering.
     */
-    RenderDrawTriangles( );
     RenderAddLine( a, b, true );
 }
 
@@ -96,7 +95,7 @@ grDrawPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -119,7 +118,7 @@ grDrawPlanarPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -142,7 +141,7 @@ grDrawPolygonVertexList( int nVertices, const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -157,7 +156,7 @@ guAADrawTriangleWithClip( const GrVertex *a, const GrVertex *b,
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -173,7 +172,7 @@ guDrawTriangleWithClip( const GrVertex *a,
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -193,7 +192,7 @@ guDrawPolygonVertexListWithClip( int nverts, const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -229,7 +228,7 @@ grAADrawPolygon( const int nverts, const int ilist[], const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -249,7 +248,7 @@ grAADrawPolygonVertexList( const int nverts, const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -265,7 +264,7 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawTriangles( );
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }

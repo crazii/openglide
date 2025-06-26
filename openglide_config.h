@@ -9,9 +9,8 @@
 #define OG_NUM_TMU              4
 #define OG_INIT_LOGONCE         1 //if client call grSstWinOpen multiple times, log INIT message only once
 
-//use byte/short for vertex color, otherwise use float. valid value: GL_BYTE, GL_SHORT, 0 (for float)
-//byte (not un-signed) will halve the precision, so not recommended
-#define OG_INTVERTEXCOLOR       GL_SHORT //experimental 
+#define OG_SLOPE_BIAS           2.0
+#define OG_BIAS_SCALE           5
 
 #define OG_MIN_FRAME_BUFFER    2
 #define OG_MAX_FRAME_BUFFER    16

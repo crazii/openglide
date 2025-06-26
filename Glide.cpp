@@ -98,7 +98,8 @@ void InitLib( void )
     CFG_AddInt("glide.MemFBSize", buff, 8 /*OG_MAX_FRAME_BUFFER*/);
     CFG_AddInt("glide.SkipSplash", "skip 3DFX logo on startup", 0);
     CFG_AddInt("glide.UMA", "(glide3) enable UMA configuration, framebuffer/TMUs memory are in a unified space.", 1);
-    CFG_AddInt("debug.debugOpenGL", "debug OpenGL by adding debug message callbacks may cause black screens on some games.", 0);
+    CFG_AddInt("debug.debugOpenGL", "debug OpenGL by adding debug message callbacks may cause black screens on some games.\n"
+        "needs log channel 'gldbg' enabled.", 0);
 
     //verify existed config
     int texmem = CFG_GetInt("glide.MemTexSize", OG_MAX_TEXTURE_BUFFER);

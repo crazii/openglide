@@ -104,7 +104,7 @@ grLfbLock( GrLock_t dwType,
 {
     LOGD(CRITICAL|LFB, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
 
-    RenderDrawTriangles( );
+    RenderDrawPrimitives( );
 
     if ( dwType & 1 )
     {
@@ -266,7 +266,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             maxx++; maxy++;
             FxU32 ysize = maxy - miny;
 
-            RenderDrawTriangles();
+            RenderDrawPrimitives();
 
             GLuint old;
             glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
@@ -365,7 +365,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
                 int indices[] = {0, 1, 2, 3,};
                 grDrawPlanarPolygon(4, indices, vtx); //draw applying the pixel pipeline
-                RenderDrawTriangles();
+                RenderDrawPrimitives();
 
                 if ( DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
                 {

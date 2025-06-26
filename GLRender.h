@@ -17,84 +17,49 @@
 // Defines
 //**************************************************************
 
-#define MAXTRIANGLES			500
+#define MAX_VERTCIES 1500
 
 
 //**************************************************************
 // Structs
 //**************************************************************
 
-struct GlVertex
+//vertex streams
+struct Position
 {
-	GLfloat x, y, z;
-	GLfloat s, t, q, oow;
-	GLfloat r, g, b, a;
-	GLfloat r2, g2, b2, a2;
-	GLfloat f;
+	float x,y,z,w;
 };
 
-struct Triangle
+struct Color
 {
-	GlVertex a, b, c;
+	GLfloat r,g,b,a;
 };
 
-struct ColorStruct
+struct PackedColor
 {
-	GLfloat r, g, b, a;
+	GLubyte r,g,b,a;
 };
 
-#if OG_INTVERTEXCOLOR == 0
-#elif OG_INTVERTEXCOLOR == GL_BYTE
-typedef GLbyte GLicolor;
-#elif OG_INTVERTEXCOLOR == GL_SHORT
-typedef GLshort GLicolor;
-#else
-#error invalid define: OG_INTVERTEXCOLOR
-#endif
-
-struct TColorStruct
+struct TexStrq
 {
-#if OG_INTVERTEXCOLOR
-	GLicolor ar, ag, ab, aa;
-	GLicolor br, bg, bb, ba;
-	GLicolor cr, cg, cb, ca;
-#else
-	GLfloat ar, ag, ab, aa;
-	GLfloat br, bg, bb, ba;
-	GLfloat cr, cg, cb, ca;
-#endif
+	GLfloat s,t,r,q;
 };
 
-struct TVertexStruct
-{
-	GLfloat ax, ay, az, aw;
-	GLfloat bx, by, bz, bw;
-	GLfloat cx, cy, cz, cw;
-};
-
-struct TTextureStruct
-{
-	GLfloat as, at, aq, aoow;
-	GLfloat bs, bt, bq, boow;
-	GLfloat cs, ct, cq, coow;
-};
-
-struct TFogStruct
-{
-	GLfloat af;
-	GLfloat bf;
-	GLfloat cf;
-};
 
 struct RenderStruct
 {
-	TColorStruct	*TColor;
-	TColorStruct	*TColor2;
-	TTextureStruct	*TTexture[OG_NUM_TMU];
-	TVertexStruct	*TVertex;
-	TFogStruct		*TFog;
-	FxI32 NumberOfTriangles;
+	//vertices
+	Position* Positions;
+	Color* Color1;
+	Color* Color2;
+	PackedColor* PColor1;
+	PackedColor* PColor2;
+	TexStrq* TexCoords[OG_NUM_TMU];
+	float* Fogs;
 
+	FxI32 VertexCount;
+	FxI32 PrimitiveCount;
+	GLenum Mode; //GL_TRIANGLES etc
 
 	//debug
 	float MinX, MinY, MinZ, MinW;
@@ -105,22 +70,6 @@ struct RenderStruct
 	float MaxF, MinF;
 	long FrameTriangles, MaxTriangles, MaxSequencedTriangles;
 };
-
-#if OG_INTVERTEXCOLOR
-typedef GLicolor (*ALPHAFACTORFUNCPROC)( GLicolor LocalAlpha, GLicolor OtherAlpha );
-#else
-typedef float (*ALPHAFACTORFUNCPROC)( float LocalAlpha, float OtherAlpha );
-#endif
-typedef void  (FASTCALL *COLORFACTORFUNCPROC)( TColorStruct *Result, TColorStruct *ColorComponent, TColorStruct *OtherAlpha );
-typedef void  (*COLORFUNCTIONPROC)( TColorStruct * pC, TColorStruct * pC2, TColorStruct * Local, TColorStruct * Other );
-
-extern ALPHAFACTORFUNCPROC  AlphaFactorFunc;
-extern COLORFACTORFUNCPROC  ColorFactor3Func;
-extern COLORFUNCTIONPROC    ColorFunctionFunc;
-
-extern void ColorAlphaCombine3(TColorStruct* pC, TColorStruct* pC2, TColorStruct* iterated, float z[3]);
-extern void ColorAlphaCombine2(TColorStruct* pC, TColorStruct* pC2, TColorStruct* iterated, float z[2]);
-extern void ColorAlphaCombine1(TColorStruct* pC, TColorStruct* pC2, TColorStruct* iterated, float z);
 
 // Main Render variables
 extern RenderStruct		    OGLRender;
@@ -135,6 +84,7 @@ void RenderFree( void );
 void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap );
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap );
 void RenderAddPoint( const GrVertex *a, bool unsnap );
-void RenderDrawTriangles( void );
+
+void RenderDrawPrimitives( );
 
 #endif
