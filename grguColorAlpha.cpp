@@ -177,6 +177,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
+#ifndef GLIDE3
 //*************************************************
 FX_ENTRY void FX_CALL
 guColorCombineFunction( GrColorCombineFnc_t fnc )
@@ -265,6 +266,7 @@ guColorCombineFunction( GrColorCombineFnc_t fnc )
             break;
     }
 }
+#endif
 
 //*************************************************
 //* Sets the Alpha Test Reference Value
@@ -475,6 +477,7 @@ grAlphaControlsITRGBLighting( FxBool enable )
     LOGD(NOTDONE, "grAlphaControlsTGBALighting( %s )\n", enable ? "TRUE" : "FALSE" );
 }
 
+#ifndef GLIDE3
 //*************************************************
 FX_ENTRY void FX_CALL
 guAlphaSource( GrAlphaSource_t dwMode )
@@ -504,6 +507,7 @@ guAlphaSource( GrAlphaSource_t dwMode )
             break;
     }
 }
+#endif
 
 //*************************************************
 //* Sets the ChromaKey Value for comparison

@@ -17,7 +17,7 @@
 #include "PGTexture.h"
 
 #define BLUE_SCREEN     (0x07FF)
-#define ENABLE_PIXELPIPELINE 1
+#define ENABLE_PIXELPIPELINE 0 //temporarily disable for glide3
 #define PIXELPIPELINE_STENCIL 1
 
 struct BufferStruct
@@ -300,7 +300,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             //when using LFB, the color & alpha combine is NOT applied.
             //only depth test, alpha test & blend, chroma key and fog are applied.
             //and alpha/test will not be written except there is LFB buffer with alpha and depth.
-            if(DstBuffer.PixelPipeline && ENABLE_PIXELPIPELINE)
+#if ENABLE_PIXELPIPELINE            
+            if(DstBuffer.PixelPipeline)
             {
                 float mins = (float)(minx+0.5f)/LFBTextureSize, maxs = (float)(maxx-0.5f)/LFBTextureSize;
                 float mint = 0.5f/LFBTextureSize, maxt = (float)(ysize-0.5f)/LFBTextureSize;
@@ -347,7 +348,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
                 glStencilFunc(GL_EQUAL, 1, 0xFF);
                 glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-#endif
+#endif //PIXELPIPELINE_STENCIL
 
                 float oow = 1;
                 if(OpenGL.DepthBufferType == 2)
@@ -356,6 +357,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 mins = minx+0.5f; mint = 0.5f; maxs = maxx-0.5f; maxt = ysize-0.5f;
 
                 #ifndef GLIDE3
+                //since GL state is not altered, so draw a quad will work for alph test/blend and depth test, but it will skip the chroma key emulation and fog.
                 GrVertex vtx[4] = 
                 {
                     {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
@@ -384,11 +386,12 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 #if PIXELPIPELINE_STENCIL
                 glStencilMask(0);
                 glDisable(GL_STENCIL_TEST);
-#endif
+#endif //PIXELPIPELINE_STENCIL
                 OpenGL.ActiveTMUs = tmu_count;
                 Textures[0] = TMU0;
             }
             else
+#endif //ENABLE_PIXELPIPELINE
             {
                 // Draw a textured quad
                 glDisable( GL_BLEND );

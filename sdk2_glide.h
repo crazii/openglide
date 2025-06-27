@@ -184,7 +184,7 @@ typedef FxI32 GrAlphaBlendFnc_t;
 #define GR_BLEND_PREFOG_COLOR GR_BLEND_ALPHA_SATURATE
 
 typedef FxI32 GrAspectRatio_t;
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 //#define GLIDE3_DEBUG
 #ifdef GLIDE3_DEBUG
 #define GR_ASPECT_8x1 0x0       /* 8W x 1H */
@@ -629,7 +629,7 @@ typedef struct _GrState_s {
 ** -----------------------------------------------------------------------
 */
 
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 #ifdef GLIDE3_DEBUG
 typedef struct {
     GrLOD_t           smallLod;
@@ -922,13 +922,13 @@ grDrawPolygonVertexList( int nverts, const GrVertex vlist[] );
 
 #ifdef GLIDE3
 FX_ENTRY void FX_CALL
-grDrawPoint( void *pt );
+grDrawPoint( const void *pt );
 
 FX_ENTRY void FX_CALL
-grDrawLine( void *v1, void *v2 );
+grDrawLine( const void *v1, const void *v2 );
 
 FX_ENTRY void FX_CALL
-grDrawTriangle( void *a, void *b, void *c );
+grDrawTriangle( const void *a, const void *b, const void *c );
 
 #else
 FX_ENTRY void FX_CALL
@@ -1462,7 +1462,7 @@ grLfbReadRegion( GrBuffer_t src_buffer,
 **  Antialiasing Functions
 */
 
-#ifndef GLIDE3_ALPHA
+#ifndef GLIDE3 //GLIDE3_ALPHA
 
 FX_ENTRY void FX_CALL
 grAADrawLine(const GrVertex *v1, const GrVertex *v2);
@@ -1475,13 +1475,21 @@ grAADrawPolygon(const int nverts, const int ilist[], const GrVertex vlist[]);
 
 FX_ENTRY void FX_CALL
 grAADrawPolygonVertexList(const int nverts, const GrVertex vlist[]);
-#endif /* !GLIDE3_ALPHA */
 
 FX_ENTRY void FX_CALL
 grAADrawTriangle(
                  const GrVertex *a, const GrVertex *b, const GrVertex *c,
                  FxBool ab_antialias, FxBool bc_antialias, FxBool ca_antialias
                  );
+#else
+
+FX_ENTRY void FX_CALL
+grAADrawTriangle(
+                 const void *a, const void *b, const void *c,
+                 FxBool ab_antialias, FxBool bc_antialias, FxBool ca_antialias
+                 );
+
+#endif /* !GLIDE3_ALPHA */
 
 /*
 ** glide management functions
@@ -1523,7 +1531,7 @@ FX_ENTRY void FX_CALL
 grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode);
 
 FX_ENTRY void FX_CALL 
-grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers[]);
+grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[]);
 
 FX_ENTRY void FX_CALL 
 grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride);

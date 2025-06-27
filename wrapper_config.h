@@ -8,6 +8,6 @@
 #define WRAPPER_FLAG_PALETTED_TEXTURE_CACHE (0x4)
 #define WRAPPER_FLAG_MANAGED_TEXTURES       (0x8)
 
-FX_ENTRY void FX_CALL setConfig(FxU32 flags);
+FX_ENTRY void FX_CALL setConfig(const char* name, const char* val);
 
 #endif /* WRAPPER_CONFIG_H */

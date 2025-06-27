@@ -304,7 +304,7 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
 }
 
 FX_ENTRY void FX_CALL 
-grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers[])
+grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[])
 {
     for(FxU32 i = 0; i < Count; ++i)
         RenderAddArrayVertex(mode, 1, pointers[i]);
@@ -312,7 +312,7 @@ grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers[])
 }
 
 FX_ENTRY void FX_CALL 
-grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
+grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 {
     RenderDrawArray(mode, Count, pointer, stride);
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
@@ -323,24 +323,32 @@ grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride
 }
 
 FX_ENTRY void FX_CALL
-grDrawPoint( void *pt )
+grDrawPoint( const void *pt )
 {
-    grDrawVertexArray(GR_POINTS, 1, &pt);
+	const void* ptr[] = {pt};
+    grDrawVertexArray(GR_POINTS, 1, ptr);
 }
 
 FX_ENTRY void FX_CALL
-grDrawLine( void *v1, void *v2 )
+grDrawLine( const void *v1, const void *v2 )
 {
-    void* ptrs[] = {v1, v2};
+    const void* ptrs[] = {v1, v2};
     grDrawVertexArray(GR_LINES, 2, ptrs);
 }
 
 FX_ENTRY void FX_CALL
-grDrawTriangle( void *a, void *b, void *c )
+grDrawTriangle( const void *a, const void *b, const void *c )
 {
-    void* ptrs[] = {a, b, c};
+    const void* ptrs[] = {a, b, c};
     grDrawVertexArray(GR_TRIANGLES, 3, ptrs);
 }
 
+
+FX_ENTRY void FX_CALL
+grAADrawTriangle( const void *a, const void *b, const void *c,
+                 FxBool /*ab_antialias*/, FxBool /*bc_antialias*/, FxBool /*ca_antialias*/ )
+{
+    grDrawTriangle(a, b, c);
+}
 
 #endif //GLIDE3

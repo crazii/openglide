@@ -10,6 +10,7 @@
 //*               Linux version by Simon White
 //**************************************************************
 
+#ifndef GLIDE3
 
 #include "OpenGlide.h"
 #include "PGTexture.h"
@@ -266,3 +267,5 @@ FxU32 PGUTexture::MemQueryAvail( GrChipID_t tmu )
 {
     return Textures[tmu]->GetTMUCap() - m_free_mem[tmu];
 }
+
+#endif //GLIDE3

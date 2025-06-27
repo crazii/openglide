@@ -200,9 +200,15 @@ static GrTexTable_t texTableType( GrTextureFormat_t format ) {
 
 static void downloadTexture( Texture *texture, Gu3dfInfo *info ) {
   texture->info.data        = info->data;
+  #ifndef GLIDE3
   texture->info.smallLod    = info->header.small_lod;
   texture->info.largeLod    = info->header.large_lod;
   texture->info.aspectRatio = info->header.aspect_ratio;
+  #else
+  texture->info.smallLodLog2    = info->header.small_lod;
+  texture->info.largeLodLog2    = info->header.large_lod;
+  texture->info.aspectRatioLog2 = info->header.aspect_ratio;
+  #endif
   texture->info.format      = info->header.format;
 
   texture->addr = nextFreeBase;

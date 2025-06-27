@@ -47,13 +47,12 @@ AC_PATH_XTRA
 
 AM_CONDITIONAL([BUILD_WIN32DLL], [test x"${host}" == xi686-w64-mingw32])
 
-AC_ARG_ENABLE(glide3x,AC_HELP_STRING([--enable-glide3x],[Enable Glide3x build]),enable_3x=yes,enable_3x=no)
+AC_ARG_ENABLE(glide3x,AC_HELP_STRING([--enable-glide3x],[build glide3x.dll(.so)]),enable_3x=yes,enable_3x=no)
 
 AM_CONDITIONAL([BUILD_GLIDE3X], [test x"${enable_3x}" == xyes])
 
-AH_TEMPLATE(GLIDE3,[Define to enable GLIDE3 build])
 if test x$enable_3x = xyes ; then
-    AC_DEFINE(GLIDE3,1)
+    CXXFLAGS="$CXXFLAGS -DGLIDE3"
 fi
 
 AH_TEMPLATE(C_USE_SDL,[Define to use SDL library])

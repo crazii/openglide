@@ -331,13 +331,21 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
     if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
+#ifdef GLIDE3
+        if ( Glide.State.FogMode == GR_FOG_WITH_TABLE_ON_Q )
+#else
         if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
+#endif
         {
             pF[0] = FogWithTableOnQ(a->oow);
             pF[1] = FogWithTableOnQ(b->oow);
             pF[2] = FogWithTableOnQ(c->oow);
         }
+#ifdef GLIDE3
+        else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA_EXT)
+#else
         else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA)
+#endif
         {
             pF[0] = a->a * D1OVER255;
             pF[1] = b->a * D1OVER255;
@@ -953,7 +961,7 @@ static inline void RenderUpdateLayout()
         OGLRender.VLInfo.Stride = stride;
     }
 
-    #define GET_VL(param) do {OGLRender.VLInfo.##param = Glide.v3.VLayout[GR_PARAM_##param]; OGLRender.VLInfo.##param##.size = PARAM_SIZE[GR_PARAM_##param]; }while(0)
+    #define GET_VL(param) do {OGLRender.VLInfo.param = Glide.v3.VLayout[GR_PARAM_##param]; OGLRender.VLInfo.param.size = PARAM_SIZE[GR_PARAM_##param]; }while(0)
     GET_VL(XY);
     GET_VL(Z);
     GET_VL(W);
@@ -1000,7 +1008,7 @@ static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLu
 }
 #endif
 
-void RenderAddArrayVertex(FxU32 mode, FxU32 count, void* pointer)
+void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer)
 {
     OGLRender.Glide3Vertices.Mode = mode;
     //get minimal stride from vertex layout
@@ -1025,7 +1033,7 @@ void RenderDrawArrayVertices()
     OGLRender.Glide3Vertices.Count = 0;
 }
 
-void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
+void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 {
     if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
     {
@@ -1184,13 +1192,13 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
         float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
 
         #define COPY_DATA(p, param) do{\
-            if(OGLRender.VLInfo.##param##.enabled) \
-                memcpy(p, (char*)pointer + OGLRender.VLInfo.##param##.offset, OGLRender.VLInfo.##param##.size); \
+            if(OGLRender.VLInfo.param.enabled) \
+                memcpy(p, (char*)pointer + OGLRender.VLInfo.param.offset, OGLRender.VLInfo.param.size); \
         }while(0)
 
         #define COPY_DATA_DEF(p, param, def) do{\
-            if(OGLRender.VLInfo.##param##.enabled) \
-                memcpy(p, (char*)pointer + OGLRender.VLInfo.##param##.offset, OGLRender.VLInfo.##param##.size); \
+            if(OGLRender.VLInfo.param.enabled) \
+                memcpy(p, (char*)pointer + OGLRender.VLInfo.param.offset, OGLRender.VLInfo.param.size); \
             else \
                 *(p) = (def); \
         }while(0)

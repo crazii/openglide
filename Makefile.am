@@ -66,7 +66,7 @@ glide3x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	gsplash.o \
 	log.o \
 	cfg.o \
-	glie3x.o
+	glide3x.o \
 	./platform/windows/.libs/libwindows.a
 
 	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \
@@ -110,6 +110,7 @@ grguBuffer.cpp \
 grguColorAlpha.cpp \
 GLutil.cpp \
 gsplash.cpp \
+glide3x.cpp \
 \
 FormatConversion.h \
 GLExtensions.h \

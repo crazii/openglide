@@ -20,6 +20,14 @@ typedef struct
 
 
 // OGLTextureTables.cpp
+#ifdef GLIDE3
+#define ASPECT2INDEX(aspectratio) (3-(aspectratio))
+#define LOD2INDEX(lod) (8-(lod))
+#else
+#define ASPECT2INDEX(aspectratio) (aspectratio)
+#define LOD2INDEX(lod) (lod)
+#endif
+
 extern OGLAspect texAspects[ 7 ];
 extern OGLTexInfo texInfo[ 7 ][ 9 ];
 extern FxU32 nSquareLod[ 2 ][ 7 ][ 9 ];

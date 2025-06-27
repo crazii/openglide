@@ -145,9 +145,9 @@ void RenderAddPoint( const GrVertex *a, bool unsnap );
 
 void RenderDrawPrimitives( );
 #ifdef GLIDE3
-void RenderAddArrayVertex(FxU32 mode, FxU32 count, void* pointer);
+void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer);
 void RenderDrawArrayVertices();
-void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride);
+void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
 #endif
 
 #endif

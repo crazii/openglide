@@ -38,7 +38,9 @@ OpenGLStruct    OpenGL;
 TexDB*          TexDB_Instance;
 const TexDB::Record* TexDB_TMU[OG_NUM_TMU];
 PGTexture       *Textures[OG_NUM_TMU];
+#ifndef GLIDE3
 PGUTexture       UTextures;
+#endif
 
 // Profiling variables
 FxI64           InitialTick;

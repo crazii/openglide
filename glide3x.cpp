@@ -50,10 +50,10 @@ static FxI32 GetMemoryUMA(int)
 static FxI32 GetViewport(int i)
 {
     const FxI32 vpt[4] = {
-            Glide.State.ClipMinX,
-            Glide.State.ClipMinY, 
-            Glide.State.ClipMaxX - Glide.State.ClipMinX,
-            Glide.State.ClipMaxY - Glide.State.ClipMinY};
+            (FxI32)Glide.State.ClipMinX,
+            (FxI32)Glide.State.ClipMinY, 
+            (FxI32)(Glide.State.ClipMaxX - Glide.State.ClipMinX),
+            (FxI32)(Glide.State.ClipMaxY - Glide.State.ClipMinY)};
     return vpt[i];
 }
 

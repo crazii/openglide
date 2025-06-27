@@ -13,7 +13,7 @@ CFG=glide3x - Win32 Release
 !MESSAGE You can specify a configuration when running NMAKE
 !MESSAGE by defining the macro CFG on the command line. For example:
 !MESSAGE 
-!MESSAGE NMAKE /f "glide3x.mak" CFG="glide3x - Win32 SDL Debug"
+!MESSAGE NMAKE /f "glide3x.mak" CFG="glide3x - Win32 Release"
 !MESSAGE 
 !MESSAGE Possible choices for configuration are:
 !MESSAGE 
@@ -53,7 +53,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:windows /dll /machine:I386
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib opengl32.lib glu32.lib /nologo /subsystem:windows /dll /pdb:none /machine:I386
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib opengl32.lib glu32.lib /nologo /subsystem:windows /dll /pdb:none /map /machine:I386
 
 !ELSEIF  "$(CFG)" == "glide3x - Win32 Debug"
 
@@ -81,7 +81,7 @@ LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:windows /dll /debug /machine:I386 /pdbtype:sept
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib opengl32.lib glu32.lib ddraw.lib /nologo /subsystem:windows /dll /debug /machine:I386 /pdbtype:sept
 
-!ENDIF
+!ENDIF 
 
 # Begin Target
 
@@ -330,54 +330,20 @@ SOURCE=.\log.cpp
 # Begin Source File
 
 SOURCE=.\platform\sdl\openglext.cpp
-
-!IF  "$(CFG)" == "glide3x - Win32 Release"
-
 # PROP Exclude_From_Build 1
-
-!ELSEIF  "$(CFG)" == "glide3x - Win32 Debug"
-
-# PROP Exclude_From_Build 1
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
 SOURCE=.\platform\windows\openglext.cpp
-
-!IF  "$(CFG)" == "glide3x - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "glide3x - Win32 Debug"
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
 SOURCE=.\platform\sdl\window.cpp
-
-!IF  "$(CFG)" == "glide3x - Win32 Release"
-
 # PROP Exclude_From_Build 1
-
-!ELSEIF  "$(CFG)" == "glide3x - Win32 Debug"
-
-# PROP Exclude_From_Build 1
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
 SOURCE=.\platform\windows\window.cpp
-
-!IF  "$(CFG)" == "glide3x - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "glide3x - Win32 Debug"
-
-!ENDIF 
-
 # End Source File
 # End Target
 # End Project

@@ -109,8 +109,13 @@ grTexDownloadMipMap( GrChipID_t tmu,
                      GrTexInfo  *info )
 {
 
-    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMap( %d, a=%x, %u, %d %d--- )\n", tmu, 
-        startAddress, evenOdd, info->largeLod, info->smallLod );
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMap( %d, a=%x, %u, %d %d--- )\n", tmu, startAddress, evenOdd, 
+#ifndef GLIDE3
+        info->largeLod, info->smallLod
+#else
+        info->largeLodLog2, info->smallLodLog2
+#endif
+    );
 
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
@@ -140,20 +145,26 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
 
 
-    if ( ( tmu >- OpenGL.MultiTextureTMUs ) || ( thisLod != largeLod ) )
+    if ( ( tmu >- OpenGL.MultiTextureTMUs ) )
     {
         return;
     }
 
     GrTexInfo info;
 
+#ifndef GLIDE3
     info.smallLod       = thisLod;
     info.largeLod       = largeLod;
     info.aspectRatio    = aspectRatio;
+#else
+    info.smallLodLog2   = thisLod;
+    info.largeLodLog2   = largeLod;
+    info.aspectRatioLog2= aspectRatio;
+#endif
     info.format         = format;
     info.data           = data;
 
-    Textures[tmu]->DownloadMipMapPartial( startAddress, evenOdd, &info, 0, texInfo[ aspectRatio ][ thisLod ].height);
+    Textures[tmu]->DownloadMipMapPartial( startAddress, evenOdd, &info, 0, texInfo[ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(thisLod) ].height);
 }
 
 //*************************************************
@@ -180,9 +191,15 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
     }
 
     GrTexInfo info;
+#ifndef GLIDE3
     info.smallLod    = thisLod;
     info.largeLod    = largeLod;
     info.aspectRatio = aspectRatio;
+#else
+    info.smallLodLog2    = thisLod;
+    info.largeLodLog2    = largeLod;
+    info.aspectRatioLog2 = aspectRatio;
+#endif
     info.format      = format;
     info.data        = data;
 
@@ -338,10 +355,16 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
 
 
     static GrTexInfo texInfo;
-    texInfo.aspectRatio = aspect;
-    texInfo.format      = fmt;
+#ifndef GLIDE3
     texInfo.largeLod    = lodmax;
     texInfo.smallLod    = lodmin;
+    texInfo.aspectRatio = aspect;
+#else
+    texInfo.largeLodLog2    = lodmax;
+    texInfo.smallLodLog2    = lodmin;
+    texInfo.aspectRatioLog2 = aspect;
+#endif
+    texInfo.format      = fmt;
 
     return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), TEXMEM_ALIGNMENT) + TEXMEM_ALIGNMENT;
 }
@@ -556,6 +579,8 @@ grTexCombineFunction( GrChipID_t tmu, GrTextureCombineFnc_t func )
     }
 }
 
+#ifndef GLIDE3
+
 //*************************************************
 //* Return the amount of unallocated texture memory on a Texture Mapping Unit
 //*************************************************
@@ -768,3 +793,4 @@ guTexCreateColorMipMap( void )
     return NULL;
 }
 
+#endif

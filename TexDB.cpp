@@ -158,7 +158,13 @@ const TexDB::Record *  TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 end
     if(!ret.second)
     {
         LOGE(UTEX|TEXTURE, "TexDB::Add: same record exist: tmu=%x a=%x e=%x f=%x l=%x aspect=%x\n", 
-            tmu, startAddress, endAddress, info->format, info->largeLod, info->aspectRatio);
+            tmu, startAddress, endAddress, info->format, 
+            #ifndef GLIDE3
+            info->largeLod, info->aspectRatio
+            #else
+            info->largeLodLog2, info->aspectRatioLog2
+            #endif
+        );
         delete r;
         return NULL; //make it crash. should not go to this point.
     }

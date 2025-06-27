@@ -103,8 +103,13 @@ struct TexDB_InfoVisitor : TexDB::IRecordVisitor
     virtual bool visit(const TexDB::Record* record)
     {
         if(record->tmu == tmu && 
+            #ifndef GLIDE3
             record->info.largeLod == info.largeLod && 
             record->info.aspectRatio == info.aspectRatio && 
+            #else
+            record->info.largeLodLog2 == info.largeLodLog2 && 
+            record->info.aspectRatioLog2 == info.aspectRatioLog2 && 
+            #endif
             record->info.format == info.format &&
             record->startAddress == start_addr &&
             record->endAddress == end_addr)

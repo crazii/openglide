@@ -235,6 +235,8 @@ grParameterData( FxU32 param, FxU32 components, FxU32 type, FxI32 offset )
 
 }
 
+#ifndef GLIDE3
+
 //*************************************************
 FX_ENTRY int FX_CALL
 guEncodeRLE16( void *dst, 
@@ -271,6 +273,8 @@ guEndianSwapBytes( FxU16 value )
     return ( value << 8 ) | ( value >> 8 );
 }
 
+#endif //ifndef GLIDE3
+
 FX_ENTRY void FX_CALL
 guMovieStart( void )
 {
@@ -294,6 +298,7 @@ guMovieSetName( const char *name )
     LOGD(NOTDONE, "guMovieSetName( ) - Not Supported\n" );
 
 }
+
 
 #ifdef GLIDE3
 

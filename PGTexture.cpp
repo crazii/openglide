@@ -29,6 +29,15 @@
     }
 
 
+#ifdef GLIDE3 //dirty hack. note glide2 largeLod=0, glide3 smallLodLog2=0, its reversed, need reverse for loop iteration and all tables.
+#define largeLod largeLodLog2
+#define smallLod smallLodLog2
+#define aspectRatio aspectRatioLog2
+#define MAKE_DIRTY_MASK(smalllod, largelod) ((1<<((largelod)+1))-1) & ~((1<<(smalllod))-1)
+#else
+#define MAKE_DIRTY_MASK(smalllod, largelod) ((1<<((smalllod)+1))-1) & ~((1<<(largelod))-1)
+#endif
+
 static void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
 {
     ENSURE_GLCONTEXT();
@@ -123,7 +132,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     {
         LOGE(TEXTURE, "DownloadMipMap: mem out of range: a=%x s=%x e=%x f=%x w=%d h=%d tmu=%x,%x\n", 
             startAddress, size, end, info->format,
-            texInfo[info->aspectRatio][info->largeLod].width, texInfo[info->aspectRatio][info->largeLod].height,
+            texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].width, texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].height,
             m_tmu_startaddr, m_tmu_endaddr);
         size = min(size, m_db->GetMemSize()-startAddress);
     }
@@ -136,14 +145,14 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     if(r && r->endAddress == end && r->info.format == info->format &&
         r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
     {
-        r->mip_dirty_mask = ((1<<(r->info.smallLod+1))-1) & ~((1<<(r->info.largeLod))-1);
+        r->mip_dirty_mask = MAKE_DIRTY_MASK(r->info.smallLod, r->info.largeLod);
     }
     else
     {
         if(r)
             LOGW(TEXTURE, "wipe unmatched mipmap: a=%x, e=%x:%x, f=%x:%x, llod=%x:%x, aspect=%x:%x w=%d h=%d\n", startAddress,
                 r->endAddress, end, r->info.format, info->format, r->info.largeLod, info->largeLod, r->info.aspectRatio, info->aspectRatio,
-                texInfo[info->aspectRatio][info->largeLod].width, texInfo[info->aspectRatio][info->largeLod].height);
+                texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].width, texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].height);
                 
         else if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
@@ -195,7 +204,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
         mip_size = min(mip_size, m_db->GetMemSize() - mip_offset);
     }
 
-    int stride = texInfo[ info->aspectRatio ][ info->smallLod ].width;
+    int stride = texInfo[ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->smallLod) ].width;
     if (info->format >= GR_TEXFMT_16BIT)
         stride *= 2;
     FxU8 *mip_memory = m_db->GetMem() + mip_offset;
@@ -268,8 +277,8 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
     m_info = *info;
     TexDB_TMU[m_tmu] = NULL;
 
-    m_wAspect = texAspects[ info->aspectRatio ].w;
-    m_hAspect = texAspects[ info->aspectRatio ].h;
+    m_wAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].w;
+    m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
     m_valid = ( ( m_startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
     //m_valid = ( ( startAddress + TextureMemRequired( evenOdd, info ) ) <= m_tmu_endaddr );
     if(!m_valid)
@@ -360,7 +369,7 @@ bool PGTexture::MakeReady( void )
 
     data            = m_db->GetMem() + m_startAddress;
     size            = TextureMemRequired( m_evenOdd, &m_info );
-    auto_mipmap     = genmip && (m_info.smallLod == m_info.largeLod || texInfo[ m_info.aspectRatio ][ m_info.smallLod ].numPixels != 1);
+    auto_mipmap     = genmip && (m_info.smallLod == m_info.largeLod || texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.smallLod) ].numPixels != 1);
     hash = 0;
     table_index  = -1;
     dirty = false;
@@ -418,7 +427,7 @@ bool PGTexture::MakeReady( void )
         dirty = dirty || (r->hash != hash);
         if(dirty && r && !r->mip_dirty_mask)
         {
-            r->mip_dirty_mask = ((1 << (m_info.smallLod+1))-1) & ~((1<<(m_info.largeLod))-1);
+            r->mip_dirty_mask = MAKE_DIRTY_MASK(m_info.smallLod, m_info.largeLod);
             LOGD(TEXTURE, "hash changed: f=%x hash=%x newhash=%x\n", m_info.format, r->hash, hash);
         }
     }
@@ -430,7 +439,7 @@ bool PGTexture::MakeReady( void )
     {
         // Add this new texture to the data base
         r = m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info);
-        r->mip_dirty_mask = ((1 << (m_info.smallLod+1))-1) & ~((1<<(m_info.largeLod))-1);
+        r->mip_dirty_mask = MAKE_DIRTY_MASK(m_info.smallLod, m_info.largeLod);
         r->glide_mipmap_mode = 0xFF;
         r->glide_lodblend = 0xFF;
         r->glide_sclamp = 0xFF;
@@ -461,7 +470,11 @@ bool PGTexture::MakeReady( void )
         LOGD(TEXTURE, "update lod: addr=%x f=%x mask=%x, llod=%d slod=%d\n", m_startAddress, m_info.format, r->mip_dirty_mask, m_info.largeLod, m_info.smallLod);
 
         int lastpixels = 0;
+        #ifndef GLIDE3
         for(int lod = m_info.largeLod; lod <= m_info.smallLod; ++lod)
+        #else
+        for(int lod = m_info.smallLod; lod <= m_info.largeLod; ++lod)
+        #endif
         {
             if(!(r->mip_dirty_mask&(1<<lod)))
                 continue;
@@ -639,12 +652,16 @@ FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
     FxU32   total = 0;
     GrLOD_t i;
 
+    #ifndef GLIDE3
     for( i = info->largeLod; i < thisLod; i++ )
+    #else
+    for( i = thisLod; i < info->largeLod; i++ )
+    #endif
     {
         if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
-            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
-            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
 
     LOGD(TEXTURE, "lodoffset: eo=%x llod=%x lod=%x, sz=%x\n", evenOdd, info->largeLod, thisLod, total);
@@ -659,14 +676,18 @@ FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
     // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
     // Reduces the size by 2
     //
-    //return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ info->aspectRatio ][ info->largeLod ][ info->smallLod ];
+    //return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
     FxU32 size = 0;
+    #ifndef GLIDE3
     for(int i = info->largeLod; i <= info->smallLod; i++ )
+    #else
+    for(int i = info->smallLod; i <= info->largeLod; i++ )
+    #endif
     {
         if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
-            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
-            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ info->aspectRatio ][ i ];
+            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
     //LOGD(TEXTURE|DEFAULT, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
     return size;
@@ -681,14 +702,14 @@ FxU32 PGTexture::MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, Gr
     // Reduces the size by 2
     //
 
-    return nSquareLod[ format >= GR_TEXFMT_16BIT ][ aspectRatio ][ lod ];
+    return nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
 }
 
 void PGTexture::GetTexValues( TexValues * tval )
 {
-    tval->width = texInfo[ m_info.aspectRatio ][ m_info.largeLod ].width;
-    tval->height = texInfo[ m_info.aspectRatio ][ m_info.largeLod ].height;
-    tval->nPixels = texInfo[ m_info.aspectRatio ][ m_info.largeLod ].numPixels;
+    tval->width = texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.largeLod) ].width;
+    tval->height = texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.largeLod) ].height;
+    tval->nPixels = texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.largeLod) ].numPixels;
     tval->lod = 0;
 }
 
