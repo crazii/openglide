@@ -77,7 +77,7 @@ struct GlideGetTable
     { {GR_FOG_TABLE_SIZE, 0, 0, 0,},        1, VAL, }, //GR_FOG_TABLE_ENTRIES
     { {0, 0, 0, 0,},                        1, VAL, }, //GR_GAMMA_TABLE_ENTRIES
     { {sizeof(GlideState), 0, 0, 0,},       1, VAL, }, //GR_GLIDE_STATE_SIZE
-    { {sizeof(VertexLayout)*VERTEX_LAYOUT_NUM, 0, 0, 0,}, 1, VAL, }, //GR_GLIDE_VERTEXLAYOUT_SIZE
+    { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //GR_GLIDE_VERTEXLAYOUT_SIZE
     { {&grSstIsBusy, 0, 0, 0,},             1, FUNC,}, //GR_IS_BUSY. safe to cast
     { {FXFALSE, 0, 0, 0,},                  1, VAL, }, //GR_LFB_PIXEL_PIPE
     { {256, 0, 0, 0,},                      1, VAL, }, //GR_MAX_TEXTURE_SIZE
@@ -172,11 +172,12 @@ grReset( FxU32 what )
 {
     if(what == GR_VERTEX_PARAMETERS)
     {
-        for(int i = 0; i < ARRAYSIZE(Glide.v3.vertexLayout); ++i)
+        for(int i = 0; i < ARRAYSIZE(Glide.v3.VLayout); ++i)
         {
-            Glide.v3.vertexLayout[i].offset = 0;
-            Glide.v3.vertexLayout[i].enabled = false;
+            Glide.v3.VLayout[i].offset = 0;
+            Glide.v3.VLayout[i].enabled = false;
         }
+        Glide.v3.VLayoutDirty = FXTRUE;
     }
     return FXTRUE;
 }

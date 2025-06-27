@@ -282,6 +282,14 @@ SOURCE=.\platform\openglext.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\OpenGlide.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\openglide_config.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\PGTexture.h
 # End Source File
 # Begin Source File
@@ -319,6 +327,10 @@ SOURCE=.\TexDB.h
 # Begin Source File
 
 SOURCE=.\platform\window.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\wrapper_config.h
 # End Source File
 # End Group
 # Begin Group "Source"

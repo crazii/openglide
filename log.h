@@ -29,7 +29,8 @@ enum LogChannel //the enum should be put in the namespace, but for vc6 compaitib
     COMBINE = 1<<16,
     MISC = 1<<17,
     LFB = 1<<18,
-    LOG_COUNT = 19,
+    GLIDE3X = 1<<19,
+    LOG_COUNT = 20,
 };
 
 namespace Log

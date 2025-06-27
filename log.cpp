@@ -30,6 +30,7 @@ static const char* channel_names[] =
     "cmb",
     "misc",
 	"lfb",
+    "v3",
 };
 
 int Log::channel_mask;

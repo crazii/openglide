@@ -1,0 +1,6 @@
+#!/bin/bash
+
+mkdir -p build/glide2x_mingw
+cd build/glide2x_mingw
+../../configure --host=i686-w64-mingw32
+make -j4

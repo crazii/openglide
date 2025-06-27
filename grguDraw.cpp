@@ -13,6 +13,7 @@
 #include "OpenGlide.h"
 #include "GLRender.h"
 
+
 //*************************************************
 //* Draws a Triangle on the screen
 //*************************************************
@@ -274,55 +275,68 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 FX_ENTRY void FX_CALL
 grGlideGetVertexLayout( void *layout )
 {
-    
+    if(!layout) return;
+    memcpy(layout, &Glide.v3.VLayout, sizeof(Glide.v3.VLayout));
 }
 
 FX_ENTRY void FX_CALL
 grGlideSetVertexLayout( const void *layout )
 {
-
+    if(!layout) return;
+    memcpy(&Glide.v3.VLayout, layout, sizeof(Glide.v3.VLayout));
+    Glide.v3.VLayoutDirty = FXTRUE;
 }
 
 FX_ENTRY void FX_CALL
 grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
 {
-
+    if(param == 0 || param >= ARRAYSIZE(Glide.v3.VLayout))
+    {
+        LOGE(DEFAULT|GLIDE3X|DRAW, "grVertexLayout: invalid parameters. param=%d offset=%d mode=%d\n", param, offset, mode);
+        return;
+    }
+    Glide.v3.VLayout[param].offset = offset;
+    Glide.v3.VLayout[param].enabled = (mode == GR_PARAM_ENABLE);
+    Glide.v3.VLayoutDirty = FXTRUE;
 }
 
 FX_ENTRY void FX_CALL 
-grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers)
+grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers[])
 {
-
+    for(FxU32 i = 0; i < Count; ++i)
+        RenderAddArrayVertex(mode, 1, pointers[i], 0);
+    RenderDrawArrayVertices();
 }
 
 FX_ENTRY void FX_CALL 
-grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride)
+grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
 {
-
-}
-
-FX_ENTRY void FX_CALL 
-grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride)
-{
-
+    RenderDrawArray(mode, Count, pointer, stride);
+    if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
+    {
+        RenderDrawPrimitives( );
+        glFlush( );
+    }
 }
 
 FX_ENTRY void FX_CALL
 grDrawPoint( void *pt )
 {
-
+    grDrawVertexArray(GR_POINTS, 1, &pt);
 }
 
 FX_ENTRY void FX_CALL
 grDrawLine( void *v1, void *v2 )
 {
-
+    void* ptrs[] = {v1, v2};
+    grDrawVertexArray(GR_LINES, 2, ptrs);
 }
 
 FX_ENTRY void FX_CALL
 grDrawTriangle( void *a, void *b, void *c )
 {
-
+    void* ptrs[] = {a, b, c};
+    grDrawVertexArray(GR_TRIANGLES, 3, ptrs);
 }
 
 

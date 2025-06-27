@@ -380,7 +380,9 @@ grSstWinOpen(   FxU hwnd,
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
     //grSstOrigin( org_loc );
     Glide.State.OriginInformation = org_loc;
-    grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
+#ifdef GLIDE3
+    Glide.State.v3.CS = GR_WINDOW_COORDS;
+#endif
     grChromakeyMode( GR_CHROMAKEY_DISABLE );
     grFogMode( GR_FOG_DISABLE );
     grCullMode( GR_CULL_DISABLE );
@@ -529,11 +531,7 @@ grSstQueryHardware( GrHwConfiguration *hwconfig )
     hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbRam = CFG_GetInt("glide.MemFBSize");
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbiRev = 2;
-    #ifndef GLIDE3
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = OpenGL.MultiTextureTMUs;
-    #else
-    hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = 3;
-    #endif
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.sliDetect = FXFALSE;
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
     {

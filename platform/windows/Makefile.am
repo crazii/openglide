@@ -1,5 +1,7 @@
 AUTOMAKE_OPTIONS = foreign
 
+AM_CPPFLAGS = -I$(top_srcdir) 
+
 noinst_LTLIBRARIES = libwindows.la
 
 libwindows_la_SOURCES = \

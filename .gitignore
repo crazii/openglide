@@ -53,6 +53,8 @@ Makefile
 
 
 Release
+Release3x
+build
 .libs
 
 *.lo
@@ -64,3 +66,9 @@ libtool
 
 CVS
 Glide2x.plg
+Glide2x.ncb
+Glide2x.opt
+
+Glide3x.plg
+Glide3x.ncb
+Glide3x.opt

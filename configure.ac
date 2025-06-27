@@ -47,6 +47,15 @@ AC_PATH_XTRA
 
 AM_CONDITIONAL([BUILD_WIN32DLL], [test x"${host}" == xi686-w64-mingw32])
 
+AC_ARG_ENABLE(glide3x,AC_HELP_STRING([--enable-glide3x],[Enable Glide3x build]),enable_3x=yes,enable_3x=no)
+
+AM_CONDITIONAL([BUILD_GLIDE3X], [test x"${enable_3x}" == xyes])
+
+AH_TEMPLATE(GLIDE3,[Define to enable GLIDE3 build])
+if test x$enable_3x = xyes ; then
+    AC_DEFINE(GLIDE3,1)
+fi
+
 AH_TEMPLATE(C_USE_SDL,[Define to use SDL library])
 AC_ARG_ENABLE(sdl,AC_HELP_STRING([--disable-sdl],[Disable SDL support]),,disable_sdl=yes)
 
@@ -77,7 +86,7 @@ case "$target_cpu" in
   i?86)
     AC_DEFINE(HAVE_MMX,1)
     AC_MSG_RESULT(x86 compatible)
-    CXXFLAGS="$CXXFLAGS -mmmx"
+    CXXFLAGS="$CXXFLAGS -mmmx -march=pentium-mmx"
     #CXXFLAGS="-march=$target_cpu -fomit-frame-pointer $CXXFLAGS"
   ;;
   *)
@@ -89,7 +98,7 @@ dnl OS flag define test
 osflag=""
 case "$host" in
     *cygwin* | *mingw32*) 
-        CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++ -march=pentium-mmx -mwin32 -DWIN32 -DWINVER=0x0400 -I\$(top_srcdir)/platform/windows"
+        CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++ -mwin32 -DWIN32 -DWINVER=0x0400 -I\$(top_srcdir)/platform/windows"
         LIBS="$LIBS -luser32 -lgdi32 -lopengl32 -lglu32"
         #DLLFLAGS="-avoid-version -Wc,-def -Wc,Glide2x.def"
         ;;

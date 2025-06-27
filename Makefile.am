@@ -3,16 +3,20 @@ AUTOMAKE_OPTIONS = foreign
 SUBDIRS=platform
 EXTRA_DIST=splash.dat banner.dat
 
+if BUILD_GLIDE3X
+lib_LTLIBRARIES = libglide3x.la
+else
 lib_LTLIBRARIES = libglide2x.la
-
-#libglide2x$(EXEEXT): library.o
-#	$(CXX) $(CXXFLAGS) -o $@ $<
+endif
 
 #############################################################################################
 # this a hack for libtool, it re-arranges LDFLAGS so we don't use it 
 if BUILD_WIN32DLL
 
 libglide2x.la: glide2x.dll
+	cp $< $@
+
+libglide3x.la: glide3x.dll
 	cp $< $@
 
 glide2x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
@@ -39,9 +43,36 @@ glide2x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	./platform/windows/.libs/libwindows.a
 
 	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \
-		-Wl,--subsystem,windows:0x0400 -def Glide2x.def
+		-Wl,--subsystem,windows:0x0400 -def $(top_srcdir)/Glide2x.def
 
-CLEANFILES = glide2x.dll
+glide3x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
+	grguSstGlide.o \
+	grguFog.o \
+	grguTex.o \
+	grguLfb.o \
+	GLRender.o \
+	OGLFogTables.o \
+	OGLTextureTables.o \
+	OGLColorAlphaTables.o \
+	TexDB.o \
+	PGUTexture.o \
+	Glide.o \
+	GLExtensions.o \
+	PGTexture.o \
+	FormatConversion.o \
+	grguBuffer.o \
+	grguColorAlpha.o \
+	GLutil.o \
+	gsplash.o \
+	log.o \
+	cfg.o \
+	glie3x.o
+	./platform/windows/.libs/libwindows.a
+
+	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \
+		-Wl,--subsystem,windows:0x0400 -def $(top_srcdir)/Glide3x.def
+
+CLEANFILES = glide2x.dll glide3x.dll
 
 .o.cpp:
 	$(CXX) $(CXXFLAGS) -c $< -o $@

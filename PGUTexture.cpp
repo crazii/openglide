@@ -249,7 +249,7 @@ FxBool PGUTexture::ChangeAttributes( GrMipMapId_t mmid, int width, int height,
     //TexDB_Instance->VisitRecords(&v);
     const TexDB::Record* r = TexDB_Instance->Find(v.start_addr);
     if(!r)
-        return FALSE;
+        return FXFALSE;
 
     v.prepare();
     bool result = v.visit(r);

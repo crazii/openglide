@@ -1,10 +1,10 @@
 #ifndef __OPENGLIDE_CONFIG_H__
 #define __OPENGLIDE_CONFIG_H__
 
-#define OG_LIBNAME                 "OpenGlide"
-#define OG_LIBVERSION              "0.09"
-#define OG_LOGFILE                 OG_LIBNAME ".log"
-#define OG_CFGFILE                 OG_LIBNAME ".ini"
+#define OG_LIBNAME              "OpenGlide"
+#define OG_LIBVERSION           "0.09"
+#define OG_LOGFILE              OG_LIBNAME ".log"
+#define OG_CFGFILE              OG_LIBNAME ".ini"
 
 #define OG_NUM_TMU              4
 #define OG_INIT_LOGONCE         1 //if client call grSstWinOpen multiple times, log INIT message only once
@@ -12,10 +12,16 @@
 #define OG_SLOPE_BIAS           2.0
 #define OG_BIAS_SCALE           5
 
-#define OG_MIN_FRAME_BUFFER    2
-#define OG_MAX_FRAME_BUFFER    16
-#define OG_MIN_TEXTURE_BUFFER  2
-#define OG_MAX_TEXTURE_BUFFER  32
+#define OG_MIN_FRAME_BUFFER     2
+#define OG_MAX_FRAME_BUFFER     16
+#define OG_MIN_TEXTURE_BUFFER   2
+#define OG_MAX_TEXTURE_BUFFER   32
+
+#ifdef GLIDE3
+#define OG_FOG_EXT              0
+#endif
+
+#define OG_ENABLE_SHADER        0 //not implemented yet
 
 #define OGL_VER_1_1             101
 

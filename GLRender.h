@@ -61,6 +61,59 @@ struct RenderStruct
 	FxI32 PrimitiveCount;
 	GLenum Mode; //GL_TRIANGLES etc
 
+#ifdef GLIDE3
+	struct
+	{
+		FxU32 Stride;
+		VertexLayout XY;
+		VertexLayout Z;
+		VertexLayout W;
+		VertexLayout Q;
+		VertexLayout RGB;
+		VertexLayout A;
+		VertexLayout PARGB; //packed color
+		union
+		{
+			VertexLayout STn[OG_NUM_TMU];
+			struct
+			{
+				VertexLayout ST0,ST1,ST2,ST3;
+			};
+		};
+		union
+		{
+			VertexLayout Qn[OG_NUM_TMU];
+			struct
+			{
+				VertexLayout Q0,Q1,Q2,Q3;
+			};
+		};
+		VertexLayout FOG_EXT;
+    	FxBool VColorPacked; //for Glide3 packed color
+		FxBool XYZW; //xyzw in order
+		FxBool RGBA; //rgba in order
+		FxBool HasColor; //one of RGB/A/PARGB is valid.
+	}VLInfo;
+
+	//for continue triangle strips and triangle fans
+	struct
+	{
+		GLenum LastMode;
+		FxI32 LastCount;
+		unsigned char LastDBuff[2014];
+		int LastDirect;
+	}Continue;
+
+	//for RenderAddArrayVertex and RenderDrawArrayVertices
+	struct 
+	{
+		FxU32 Mode;
+		FxU32 Count;
+		FxU32 Size;
+		void* Data;
+	}ArrayVertices;
+#endif
+
 	//debug
 	float MinX, MinY, MinZ, MinW;
 	float MaxX, MaxY, MaxZ, MaxW;
@@ -86,5 +139,10 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap );
 void RenderAddPoint( const GrVertex *a, bool unsnap );
 
 void RenderDrawPrimitives( );
+#ifdef GLIDE3
+void RenderAddArrayVertex(FxU32 mode, void* pointer);
+void RenderDrawArrayVertices();
+void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride);
+#endif
 
 #endif

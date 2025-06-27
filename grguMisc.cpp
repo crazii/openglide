@@ -306,7 +306,8 @@ grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
 FX_ENTRY void FX_CALL 
 grCoordinateSpace( GrCoordinateSpaceMode_t mode )
 {
-    LOGE(MISC, "grCoordinateSpace not implemented");   
+    LOGE(MISC, "grCoordinateSpace not implemented");
+    Glide.State.v3.CS = mode;   
 }
 
 #endif

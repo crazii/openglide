@@ -19,14 +19,12 @@ class InitLibrary
 public:
     InitLibrary( )
     {
-        if (!InitGlideLib())
-        {
-            exit( 0 );
-        }
+        //InitLib();
     }
     ~InitLibrary( )
     {
         grGlideShutdown( );
+        CFG_Close();
         LOG_Close();
     }
 };

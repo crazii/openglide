@@ -280,12 +280,24 @@ typedef FxI32 GrDitherMode_t;
 #define GR_DITHER_4x4           0x2
 
 typedef FxI32 GrFogMode_t;
+
+#ifdef GLIDE3
+#define GR_FOG_DISABLE                     0x0
+#define GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT  0x1
+#define GR_FOG_WITH_TABLE_ON_Q             0x2
+#define GR_FOG_WITH_TABLE_ON_W             GR_FOG_WITH_TABLE_ON_Q
+#define GR_FOG_WITH_ITERATED_Z             0x3
+#define GR_FOG_WITH_ITERATED_ALPHA_EXT     0x4
+#else
 #define GR_FOG_DISABLE             0x0
 #define GR_FOG_WITH_ITERATED_ALPHA 0x1
 #define GR_FOG_WITH_TABLE          0x2
 #define GR_FOG_WITH_ITERATED_Z     0x3          /* Bug 735 */
+#endif //GLIDE3
+
 #define GR_FOG_MULT2               0x100
 #define GR_FOG_ADD2                0x200
+
 
 typedef FxU32 GrLock_t;
 #define GR_LFB_READ_ONLY  0x00
@@ -1508,9 +1520,6 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode);
 
 FX_ENTRY void FX_CALL 
 grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers);
-
-FX_ENTRY void FX_CALL 
-grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride);
 
 FX_ENTRY void FX_CALL 
 grDrawVertexArrayLinear(FxU32 mode, FxU32 Count, void *pointers, FxU32 stride);

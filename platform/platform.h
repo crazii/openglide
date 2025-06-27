@@ -48,7 +48,7 @@ static inline int BSR(int v)
 #define BSR __builtin_clzl
 #else
 #define BSF __builtin_ctzll
-#define BSR __bulltin_clzll
+#define BSR __builtin_clzll
 #endif
 
 #endif//__GNUC__
@@ -89,6 +89,7 @@ typedef unsigned int FxU;
 #define _strdate(s) {time_t t = time(0); strftime(s, 99, "%d %b %Y", localtime (&t));}
 #define ZeroMemory(d,l) memset(d,0,l)
 #define CopyMemory(d,s,l) memcpy(d,s,l)
+#define min(a, b) ((a) < (b) ? (a) : (b))
 #define max(x,y) ((x) < (y) ? (y) : (x))
 
 #if HAVE_MMX
@@ -108,7 +109,6 @@ typedef void (*ExtFn)();
 #define Sleep_millisec(x) usleep((x)*1000)
 
 #endif //WIN32
-
 
 #ifndef ARRAYSIZE
 #define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
