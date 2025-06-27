@@ -95,6 +95,12 @@
 #define SNAP_BIAS     ((float)(3<<18))
 #define SNAP_COORD(X) ((X)+SNAP_BIAS)
 
+#ifdef GLIDE3
+#define FOG_TABLE GR_FOG_WITH_TABLE_ON_Q
+#else
+#define FOG_TABLE GR_FOG_WITH_TABLE
+#endif
+
 /*-----------------------------
   Types
   -----------------------------*/
@@ -821,7 +827,10 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
                              (float)fadeInFrames ));
         for( i = 0; i < GR_FOG_TABLE_SIZE; i++ )
           fogTable[i] = fval;
-        grFogMode( GR_FOG_WITH_TABLE );
+#ifdef GLIDE3
+#else
+#endif
+        grFogMode( FOG_TABLE );
         grFogTable( fogTable );
         fog = 1;
       } else if( frame > total_num_frames-fadeOutFrames ) {
@@ -832,7 +841,7 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
                             ((float)fadeOutFrames));
         for( i = 0; i < GR_FOG_TABLE_SIZE; i++ ) 
           fogTable[i] = fval;
-        grFogMode( GR_FOG_WITH_TABLE );
+        grFogMode( FOG_TABLE );
         grFogTable( fogTable );
         fog = 1;
       } else  {
@@ -869,7 +878,7 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
       grDepthBufferFunction( GR_CMP_ALWAYS );
       grFogMode( GR_FOG_DISABLE );
       drawShadow( frame, 1, 0, lights[0] );
-      if ( fog ) grFogMode( GR_FOG_WITH_TABLE ); /* hack around mp fog */
+      if ( fog ) grFogMode( FOG_TABLE ); /* hack around mp fog */
       grDepthBufferFunction( GR_CMP_LEQUAL );
 
       /* 3Dfx logo */

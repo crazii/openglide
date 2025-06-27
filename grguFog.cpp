@@ -78,8 +78,11 @@ grFogMode( GrFogMode_t mode )
     static GrFogMode_t  modeSource, 
                         modeAdd;
     static GLfloat      ZeroColor[ 4 ] = { 0.0f, 0.0f, 0.0f, 0.0f };
-
+#ifdef GLIDE3
+	modeSource = mode & ( GR_FOG_WITH_TABLE_ON_Q | GR_FOG_WITH_ITERATED_ALPHA_EXT | GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT);
+#else
     modeSource = mode & ( GR_FOG_WITH_TABLE | GR_FOG_WITH_ITERATED_ALPHA );
+#endif
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
     OpenGL.Fog = !!modeSource;

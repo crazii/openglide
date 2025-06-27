@@ -1,39 +1,39 @@
-# Microsoft Developer Studio Project File - Name="Glide3x" - Package Owner=<4>
+# Microsoft Developer Studio Project File - Name="glide2x" - Package Owner=<4>
 # Microsoft Developer Studio Generated Build File, Format Version 6.00
 # ** DO NOT EDIT **
 
 # TARGTYPE "Win32 (x86) Dynamic-Link Library" 0x0102
 
-CFG=Glide3x - Win32 SDL Debug
+CFG=glide2x - Win32 SDL Debug
 !MESSAGE This is not a valid makefile. To build this project using NMAKE,
 !MESSAGE use the Export Makefile command and run
 !MESSAGE 
-!MESSAGE NMAKE /f "Glide3x.mak".
+!MESSAGE NMAKE /f "glide2x.mak".
 !MESSAGE 
 !MESSAGE You can specify a configuration when running NMAKE
 !MESSAGE by defining the macro CFG on the command line. For example:
 !MESSAGE 
-!MESSAGE NMAKE /f "Glide3x.mak" CFG="Glide3x - Win32 SDL Debug"
+!MESSAGE NMAKE /f "glide2x.mak" CFG="glide2x - Win32 SDL Debug"
 !MESSAGE 
 !MESSAGE Possible choices for configuration are:
 !MESSAGE 
-!MESSAGE "Glide3x - Win32 Release" (based on "Win32 (x86) Dynamic-Link Library")
-!MESSAGE "Glide3x - Win32 Debug" (based on "Win32 (x86) Dynamic-Link Library")
-!MESSAGE "Glide3x - Win32 Glidos" (based on "Win32 (x86) Dynamic-Link Library")
-!MESSAGE "Glide3x - Win32 SDL Release" (based on "Win32 (x86) Dynamic-Link Library")
-!MESSAGE "Glide3x - Win32 SDL Debug" (based on "Win32 (x86) Dynamic-Link Library")
-!MESSAGE "Glide3x - Win32 SDL Glidos" (based on "Win32 (x86) Dynamic-Link Library")
+!MESSAGE "glide2x - Win32 Release" (based on "Win32 (x86) Dynamic-Link Library")
+!MESSAGE "glide2x - Win32 Debug" (based on "Win32 (x86) Dynamic-Link Library")
+!MESSAGE "glide2x - Win32 Glidos" (based on "Win32 (x86) Dynamic-Link Library")
+!MESSAGE "glide2x - Win32 SDL Release" (based on "Win32 (x86) Dynamic-Link Library")
+!MESSAGE "glide2x - Win32 SDL Debug" (based on "Win32 (x86) Dynamic-Link Library")
+!MESSAGE "glide2x - Win32 SDL Glidos" (based on "Win32 (x86) Dynamic-Link Library")
 !MESSAGE 
 
 # Begin Project
 # PROP AllowPerConfigDependencies 1
-# PROP Scc_ProjName ""$/Glide3x", BAAAAAAA"
+# PROP Scc_ProjName ""$/glide2x", BAAAAAAA"
 # PROP Scc_LocalPath "."
 CPP=cl.exe
 MTL=midl.exe
 RSC=rc.exe
 
-!IF  "$(CFG)" == "Glide3x - Win32 Release"
+!IF  "$(CFG)" == "glide2x - Win32 Release"
 
 # PROP BASE Use_MFC 0
 # PROP BASE Use_Debug_Libraries 0
@@ -42,12 +42,13 @@ RSC=rc.exe
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
 # PROP Use_Debug_Libraries 0
-# PROP Output_Dir "Release3x"
-# PROP Intermediate_Dir "Release3x"
+# PROP Output_Dir "Release"
+# PROP Intermediate_Dir "Release"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "HAVE_MMX" /YX /FD /c
 # ADD CPP /nologo /G6 /Gr /MD /W3 /vd0 /O2 /Ob2 /I "." /I "platform/windows" /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "CPPDLL" /D "HAVE_MMX" /D "NOMINMAX" /YX /FD /c
+# SUBTRACT CPP /Fr
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o "NUL" /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o "NUL" /win32
 # ADD BASE RSC /l 0x416 /d "NDEBUG"
@@ -58,8 +59,9 @@ BSC32=bscmake.exe
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:windows /dll /machine:I386
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib opengl32.lib glu32.lib /nologo /subsystem:windows /dll /pdb:none /machine:I386
+# SUBTRACT LINK32 /debug
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Debug"
 
 # PROP BASE Use_MFC 0
 # PROP BASE Use_Debug_Libraries 1
@@ -85,12 +87,12 @@ LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:windows /dll /debug /machine:I386 /pdbtype:sept
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib opengl32.lib glu32.lib ddraw.lib /nologo /subsystem:windows /dll /debug /machine:I386 /pdbtype:sept
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Glidos"
 
 # PROP BASE Use_MFC 0
 # PROP BASE Use_Debug_Libraries 0
-# PROP BASE Output_Dir "Glide3x___Win32_Glidos"
-# PROP BASE Intermediate_Dir "Glide3x___Win32_Glidos"
+# PROP BASE Output_Dir "Glide2x___Win32_Glidos"
+# PROP BASE Intermediate_Dir "Glide2x___Win32_Glidos"
 # PROP BASE Ignore_Export_Lib 0
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
@@ -116,12 +118,12 @@ LINK32=link.exe
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib opengl32.lib glu32.lib /nologo /subsystem:windows /dll /pdb:none /machine:I386
 # SUBTRACT LINK32 /debug
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Release"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Release"
 
 # PROP BASE Use_MFC 0
 # PROP BASE Use_Debug_Libraries 0
-# PROP BASE Output_Dir "Glide3x___Win32_SDL_Release"
-# PROP BASE Intermediate_Dir "Glide3x___Win32_SDL_Release"
+# PROP BASE Output_Dir "Glide2x___Win32_SDL_Release"
+# PROP BASE Intermediate_Dir "Glide2x___Win32_SDL_Release"
 # PROP BASE Ignore_Export_Lib 0
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
@@ -147,12 +149,12 @@ LINK32=link.exe
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib opengl32.lib glu32.lib SDL.lib SDLmain.lib /nologo /subsystem:windows /dll /pdb:none /machine:I386
 # SUBTRACT LINK32 /debug
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Debug"
 
 # PROP BASE Use_MFC 0
 # PROP BASE Use_Debug_Libraries 1
-# PROP BASE Output_Dir "Glide3x___Win32_SDL_Debug"
-# PROP BASE Intermediate_Dir "Glide3x___Win32_SDL_Debug"
+# PROP BASE Output_Dir "Glide2x___Win32_SDL_Debug"
+# PROP BASE Intermediate_Dir "Glide2x___Win32_SDL_Debug"
 # PROP BASE Ignore_Export_Lib 0
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
@@ -174,12 +176,12 @@ LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib opengl32.lib glu32.lib ddraw.lib SDL.lib SDLmain.lib /nologo /subsystem:windows /dll /debug /machine:I386 /pdbtype:sept
 # ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib opengl32.lib glu32.lib ddraw.lib SDL.lib SDLmain.lib /nologo /subsystem:windows /dll /debug /machine:I386 /pdbtype:sept
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Glidos"
 
 # PROP BASE Use_MFC 0
 # PROP BASE Use_Debug_Libraries 0
-# PROP BASE Output_Dir "Glide3x___Win32_SDL_Glidos"
-# PROP BASE Intermediate_Dir "Glide3x___Win32_SDL_Glidos"
+# PROP BASE Output_Dir "Glide2x___Win32_SDL_Glidos"
+# PROP BASE Intermediate_Dir "Glide2x___Win32_SDL_Glidos"
 # PROP BASE Ignore_Export_Lib 0
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
@@ -209,12 +211,12 @@ LINK32=link.exe
 
 # Begin Target
 
-# Name "Glide3x - Win32 Release"
-# Name "Glide3x - Win32 Debug"
-# Name "Glide3x - Win32 Glidos"
-# Name "Glide3x - Win32 SDL Release"
-# Name "Glide3x - Win32 SDL Debug"
-# Name "Glide3x - Win32 SDL Glidos"
+# Name "glide2x - Win32 Release"
+# Name "glide2x - Win32 Debug"
+# Name "glide2x - Win32 Glidos"
+# Name "glide2x - Win32 SDL Release"
+# Name "glide2x - Win32 SDL Debug"
+# Name "glide2x - Win32 SDL Glidos"
 # Begin Group "Header"
 
 # PROP Default_Filter ".h"
@@ -437,7 +439,7 @@ SOURCE=.\platform\windows\error.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Glide3x.rc
+SOURCE=.\glide2x.rc
 # End Source File
 # Begin Source File
 
@@ -455,23 +457,23 @@ SOURCE=.\log.cpp
 
 SOURCE=.\platform\sdl\openglext.cpp
 
-!IF  "$(CFG)" == "Glide3x - Win32 Release"
+!IF  "$(CFG)" == "glide2x - Win32 Release"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Debug"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Glidos"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Release"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Release"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Debug"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Glidos"
 
 !ENDIF 
 
@@ -480,21 +482,21 @@ SOURCE=.\platform\sdl\openglext.cpp
 
 SOURCE=.\platform\windows\openglext.cpp
 
-!IF  "$(CFG)" == "Glide3x - Win32 Release"
+!IF  "$(CFG)" == "glide2x - Win32 Release"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Debug"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Glidos"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Release"
-
-# PROP Exclude_From_Build 1
-
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Release"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Debug"
+
+# PROP Exclude_From_Build 1
+
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Glidos"
 
 # PROP Exclude_From_Build 1
 
@@ -505,23 +507,23 @@ SOURCE=.\platform\windows\openglext.cpp
 
 SOURCE=.\platform\sdl\window.cpp
 
-!IF  "$(CFG)" == "Glide3x - Win32 Release"
+!IF  "$(CFG)" == "glide2x - Win32 Release"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Debug"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Glidos"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Release"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Release"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Debug"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Glidos"
 
 !ENDIF 
 
@@ -530,21 +532,21 @@ SOURCE=.\platform\sdl\window.cpp
 
 SOURCE=.\platform\windows\window.cpp
 
-!IF  "$(CFG)" == "Glide3x - Win32 Release"
+!IF  "$(CFG)" == "glide2x - Win32 Release"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Debug"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 Glidos"
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Release"
-
-# PROP Exclude_From_Build 1
-
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Debug"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Release"
 
 # PROP Exclude_From_Build 1
 
-!ELSEIF  "$(CFG)" == "Glide3x - Win32 SDL Glidos"
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Debug"
+
+# PROP Exclude_From_Build 1
+
+!ELSEIF  "$(CFG)" == "glide2x - Win32 SDL Glidos"
 
 # PROP Exclude_From_Build 1
 

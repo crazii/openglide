@@ -143,12 +143,12 @@ void RenderInitialize( void )
 
     OGLRender.Mode = -1;
 #ifdef GLIDE3
-    OGLRender.LastMode = -1;
+    OGLRender.Last.Mode = -1;
 
-    OGLRender.ArrayVertices.Mode = 0xFFFFFFFF;
-    OGLRender.ArrayVertices.Size = MAX_VERTCIES*(sizeof(Position)+sizeof(Color)+sizeof(float)/*fog*/+sizeof(TexStrq)*OG_NUM_TMU);
-    OGLRender.ArrayVertices.Data = new char[OGLRender.ArrayVertices.Size];
-    if(!OGLRender.ArrayVertices.Data)
+    OGLRender.Glide3Vertices.Mode = 0xFFFFFFFF;
+    OGLRender.Glide3Vertices.Size = MAX_VERTCIES*(sizeof(Position)+sizeof(Color)+sizeof(float)/*fog*/+sizeof(TexStrq)*OG_NUM_TMU);
+    OGLRender.Glide3Vertices.Data = new char[OGLRender.Glide3Vertices.Size];
+    if(!OGLRender.Glide3Vertices.Data)
     {
         LOGE(INIT, "%s", error_msg);
         ReportError(error_msg);
@@ -176,8 +176,8 @@ void RenderFree( void )
     OGLRender.Fogs = NULL;
     memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
 #ifdef GLIDE3
-    delete[] OGLRender.ArrayVertices.Data;
-    OGLRender.ArrayVertices.Data = NULL;
+    delete[] OGLRender.Glide3Vertices.Data;
+    OGLRender.Glide3Vertices.Data = NULL;
 #endif
 }
 
@@ -807,6 +807,12 @@ void RenderDrawPrimitives( )
         return;
     }
 
+    // if(::GetAsyncKeyState(VK_SPACE))
+    // {
+    //     LOGE(TEXTURE, "cleanup texture.\n");
+    //     TexDB_Instance->WipeRange(0, TexDB_Instance->GetMemSize(), NULL);
+    // }
+
     {
         for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
         {
@@ -964,23 +970,23 @@ static inline void RenderUpdateLayout()
 
     OGLRender.VLInfo.VColorPacked = Glide.v3.VLayout[GR_PARAM_PARGB].enabled;
 
-    OGLRender.VLInfo.XYZW = Glide.v3.vertexLayout[GR_PARAM_XY].enabled
-        && Glide.v3.vertexLayout[GR_PARAM_Z].enabled && Glide.v3.vertexLayout[GR_PARAM_W].enabled
-        && ( Glide.v3.vertexLayout[GR_PARAM_XY] + 8 == Glide.v3.vertexLayout[GR_PARAM_Z])
-        && (Glide.v3.vertexLayout[GR_PARAM_Z] + 4 == Glide.v3.vertexLayout[GR_PARAM_W]);
+    OGLRender.VLInfo.XYZW = Glide.v3.VLayout[GR_PARAM_XY].enabled
+        && Glide.v3.VLayout[GR_PARAM_Z].enabled && Glide.v3.VLayout[GR_PARAM_W].enabled
+        && ( Glide.v3.VLayout[GR_PARAM_XY].offset + 8 == Glide.v3.VLayout[GR_PARAM_Z].offset)
+        && (Glide.v3.VLayout[GR_PARAM_Z].offset + 4 == Glide.v3.VLayout[GR_PARAM_W].offset);
 
-    bool rgb = Glide.v3.vertexLayout[GR_PARAM_RGB].enabled;
-    bool a = Glide.v3.vertexLayout[GR_PARAM_A].enabled;
+    FxBool rgb = Glide.v3.VLayout[GR_PARAM_RGB].enabled;
+    FxBool a = Glide.v3.VLayout[GR_PARAM_A].enabled;
 
     //packed ARGB on little endian is BGRA byte order, doesn't match GL's RGBA. TODO: copy full vertices and swap B,R to for drawing directly?
     //and drawing directly doesn't do color combine, better need a shader to do so.
     /*
     OGLRender.VLInfo.RGBA = !OGLRender.VLInfo.VColorPacked &&
         ((rgb && !a) || (!rgb && !a) || 
-            (rgb && a && (Glide.v3.vertexLayout[GR_PARAM_RGB].offset+4 == Glide.v3.vertexLayout[GR_PARAM_A].offset)));
+            (rgb && a && (Glide.v3.VLayout[GR_PARAM_RGB].offset+4 == Glide.v3.VLayout[GR_PARAM_A].offset)));
     */
     OGLRender.VLInfo.RGBA = ((rgb && !a) || (!rgb && !a) || 
-            (rgb && a && (Glide.v3.vertexLayout[GR_PARAM_RGB].offset+4 == Glide.v3.vertexLayout[GR_PARAM_A].offset)));
+            (rgb && a && (Glide.v3.VLayout[GR_PARAM_RGB].offset+4 == Glide.v3.VLayout[GR_PARAM_A].offset)));
 
     OGLRender.VLInfo.HasColor = rgb || a || OGLRender.VLInfo.VColorPacked;
 
@@ -994,70 +1000,74 @@ static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLu
 }
 #endif
 
-void RenderAddArrayVertex(FxU32 mode, void* pointer)
+void RenderAddArrayVertex(FxU32 mode, FxU32 count, void* pointer)
 {
-    OGLRender.ArrayVertices.Mode = mode;
+    OGLRender.Glide3Vertices.Mode = mode;
     //get minimal stride from vertex layout
     RenderUpdateLayout();
 
-    FxU32 offset = OGLRender.ArrayVertices.Count*OGLRender.VLInfo.Stride;
-    if(offset + OGLRender.VLInfo.Stride >= OGLRender.ArrayVertices.Size)
+    FxU32 offset = OGLRender.Glide3Vertices.Count*OGLRender.VLInfo.Stride;
+    if(offset + OGLRender.VLInfo.Stride*count >= OGLRender.Glide3Vertices.Size)
     {
         //do nothing, calling RenderDrawArrayVertices will possibly break the primitives anyways
     }
-    memcpy(OGLRender.ArrayVertices.Data + offset, pointer, OGLRender.VLInfo.Stride);
-    ++OGLRender.ArrayVertices.Count;
+    else
+    {
+        memcpy(OGLRender.Glide3Vertices.Data + offset, pointer, OGLRender.VLInfo.Stride*count);
+        OGLRender.Glide3Vertices.Count += count;
+    }
 }
 
 void RenderDrawArrayVertices()
 {
-    RenderDrawArray(OGLRender.ArrayVertices.Mode, OGLRender.ArrayVertices.Count, OGLRender.ArrayVertices.Data, 0);
-    OGLRender.ArrayVertices.Mode = 0xFFFFFFFF;
-    OGLRender.ArrayVertices.Count = 0;
+    RenderDrawArray(OGLRender.Glide3Vertices.Mode, OGLRender.Glide3Vertices.Count, OGLRender.Glide3Vertices.Data, 0);
+    OGLRender.Glide3Vertices.Mode = 0xFFFFFFFF;
+    OGLRender.Glide3Vertices.Count = 0;
 }
 
 void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
 {
     if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
     {
-        LOGE(DRAW|GLIDEV3, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
         return;
     }
 
     RenderUpdateLayout();
     if(!OGLRender.VLInfo.XY.enabled || OGLRender.VLInfo.XY.offset != 0)
     {
-        LOGE(DRAW|GLIDEV3, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
         return;
     }
     if(Glide.State.v3.CS == GR_CLIP_COORDS && !OGLRender.VLInfo.W.enabled)
     {
-        LOGE(DRAW|GLIDEV3, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
         return;
     }
     if(Glide.State.v3.CS == GR_WINDOW_COORDS && !OGLRender.VLInfo.Q.enabled)
     {
-        LOGE(DRAW|GLIDEV3, "RenderDrawArray: invalid vertex layut: GR_PARAM_Q not enabled for window coords.\n");
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_Q not enabled for window coords.\n");
         return;
     }
 
     if(stride == 0) stride = OGLRender.VLInfo.Stride; //should it work this way like GL?
     else if(stride < OGLRender.VLInfo.Stride)
     {
-        LOGE(DRAW|GLIDEV3, "RenderDrawArray: invalid params: stride=%d, min stride=%d\n", stride, OGLRender.VLInfo.Stride);
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: stride=%d, min stride=%d\n", stride, OGLRender.VLInfo.Stride);
         return;
     }
 
     GLenum glmode = ModeMap[mode];
-    if((mode == GR_TRIANGLE_STRIP_CONTINUE && OGLRender.LastMode != GL_TRIANGLE_STRIP) || 
-        (mode == GR_TRIANGLE_FAN_CONTINUE && OGLRender.LastMode != GL_TRIANGLE_FAN) )
+    if((mode == GR_TRIANGLE_STRIP_CONTINUE && OGLRender.Last.Mode != GL_TRIANGLE_STRIP) || 
+        (mode == GR_TRIANGLE_FAN_CONTINUE && OGLRender.Last.Mode != GL_TRIANGLE_FAN) )
     {
-        LOGE(DRAW|GLIDEV3, "call GR_TRIANGLE_STRIP_CONTINUE/GR_TRIANGLE_FAN_CONTINUE without previous call.\n");
+        LOGE(DRAW|GLIDE3X, "call GR_TRIANGLE_STRIP_CONTINUE/GR_TRIANGLE_FAN_CONTINUE without previous call.\n");
         return;   
     }
 
     bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
 
+	bool direct = false;
 #if OG_ENABLE_SHADER
     bool fullST = true;
     {
@@ -1072,7 +1082,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
     }
 
     //data are continguous, and using clip space, can be passtrough
-    bool direct = (Glide.State.v3.CS == GR_CLIP_COORDS) && fullST && OGLRender.VLInfo.XYZW && OGLRender.VLInfo.RGBA;
+    direct = (Glide.State.v3.CS == GR_CLIP_COORDS) && fullST && OGLRender.VLInfo.XYZW && OGLRender.VLInfo.RGBA;
     
     if(direct && (!continuing || LastDirect))
     {
@@ -1081,11 +1091,11 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
         {
             if(sizeof(LastDBuff) < stride*2 || !(buff = new char[(Count+2)*stride]) )
             {
-                LOGE(DRAW|GLIDEV3, "RenderDrawArray: out of memeory.\n");
+                LOGE(DRAW|GLIDE3X, "RenderDrawArray: out of memeory.\n");
                 return;
             }
-            memcpy(buff, LastDBuff, stride*min(LastCount,2));
-            memcpy(buff + stride*min(LastCount,2), pointers, Count*stride);
+            memcpy(buff, LastDBuff, stride*min(OGLRender.Last.Count,2));
+            memcpy(buff + stride*min(OGLRender.Last.Count,2), pointers, Count*stride);
             Count += 2;
         }
         else
@@ -1104,19 +1114,19 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
             delete[] buff;
 
         OGLRender.LastDirect = direct;
-        OGLRender.LastCount = Count;
+        OGLRender.Last.Count = Count;
         return;
     }
 #endif
 
-    if(continuing && OGLRender.LastCount)
+    if(continuing && OGLRender.Last.Count)
     {
-        intFxI32 count = OGLRender.LastCount;
+        int count = OGLRender.Last.Count;
         if(glmode == GL_TRIANGLE_STRIP )
         {
             if(count > 2)
             {
-                memmove(OGLRender.Position, OGLRender.Position+count-2, sizeof(Position)*2);
+                memmove(OGLRender.Positions, OGLRender.Positions+count-2, sizeof(Position)*2);
 
                 if(OGLRender.VLInfo.VColorPacked)
                     memmove(OGLRender.PColor1, OGLRender.PColor1+count-2, sizeof(PackedColor)*2);
@@ -1140,7 +1150,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
         {
             if(count > 2)
             {
-                memmove(OGLRender.Position+1, OGLRender.Position+count-2, sizeof(Position));
+                memmove(OGLRender.Positions+1, OGLRender.Positions+count-2, sizeof(Position));
 
                 if(OGLRender.VLInfo.VColorPacked)
                     memmove(OGLRender.PColor1+1, OGLRender.PColor1+count-2, sizeof(PackedColor));
@@ -1163,32 +1173,37 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
         Count += OGLRender.VertexCount;
     }
 
-    for(FxI32 i = 0; i < Count; ++i)
+    for(FxU32 i = 0; i < Count; ++i)
     {
         TexStrq* pST[OG_NUM_TMU];
         Position* pV = &OGLRender.Positions[OGLRender.VertexCount];
         Color* pC_1 = &OGLRender.Color1[OGLRender.VertexCount];
-        PackedColor* pPC_1 = &OGLRender.PColor1[OGLRender.VertexCount];
+		PackedColor* pPC_1 = &OGLRender.PColor1[OGLRender.VertexCount];
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
             pST[i] = &OGLRender.TexCoords[i][OGLRender.VertexCount];}
         float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
 
-        #define COPY_DATA(p, param, setdef, def) do{\
+        #define COPY_DATA(p, param) do{\
             if(OGLRender.VLInfo.##param##.enabled) \
                 memcpy(p, (char*)pointer + OGLRender.VLInfo.##param##.offset, OGLRender.VLInfo.##param##.size); \
-            else if(setdef) \
+        }while(0)
+
+        #define COPY_DATA_DEF(p, param, def) do{\
+            if(OGLRender.VLInfo.##param##.enabled) \
+                memcpy(p, (char*)pointer + OGLRender.VLInfo.##param##.offset, OGLRender.VLInfo.##param##.size); \
+            else \
                 *(p) = (def); \
         }while(0)
 
         memcpy(pV, (char*)pointer+OGLRender.VLInfo.XY.offset, OGLRender.VLInfo.XY.size);
 
         float q;
-        COPY_DATA(&q, Q, false, 1.0f);
-        COPY_DATA(&pV->z, Z, true, 1.0f);
+        COPY_DATA_DEF(&q, Q, 1.0f);
+        COPY_DATA_DEF(&pV->z, Z, 1.0f);
 
         if(Glide.State.v3.CS == GR_CLIP_COORDS)
         {
-            COPY_DATA(&pV->w, W, true, 1.0f);
+            COPY_DATA_DEF(&pV->w, W, 1.0f);
         }
         else
         {
@@ -1196,25 +1211,25 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
         }
 
         if(OpenGL.DepthBufferType == 2)
-            pV->z = q * pv->w;
+            pV->z = q * pV->w;
 
         if(OGLRender.VLInfo.VColorPacked)
-            COPY_DATA(&pV->PColor1, PARGB, true, 0);
+            COPY_DATA(&pPC_1->abgr, PARGB); //TODO: swap
         else
         {
             if(OGLRender.VLInfo.HasColor)
-                pV->Color1[3] = pV->Color1[2] = pV->Color1[1] = pV->Color1[0] = 1.0f;
-            COPY_DATA(&pV->Color1, RGB, false, 0);
-            COPY_DATA(&pV->Color1.a, A, false, 0);
+                pC_1->a = pC_1->b = pC_1->g = pC_1->r = 1.0f;
+            COPY_DATA(pC_1, RGB);
+            COPY_DATA(&pC_1->a, A);
         }
 
-        for(int j = 0; j < OpenGL.Active_TMUs; ++j)
+        for(int j = 0; j < OpenGL.ActiveTMUs; ++j)
         {
             if(OGLRender.VLInfo.STn[j].enabled)
             {
-                COPY_DATA(pST[j], STn[j], true, 0);
+                COPY_DATA(pST[j], STn[j]);
                 pST[i]->r = 0;
-                COPY_DATA(&pST[j]->q, Qn[j], q /* interited from Q */);
+                COPY_DATA_DEF(&pST[j]->q, Qn[j], q /* interited from Q */);
             }
             else if(j > 0)//inherited from last
                 memcpy(pST[j], pST[j-1], sizeof(TexStrq));
@@ -1225,36 +1240,34 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride)
             if ( Glide.State.FogMode == GR_FOG_WITH_TABLE_ON_Q )
             {
                 pF[0] = FogWithTableOnQ(q);
-                pF[1] = FogWithTableOnQ(q);
-                pF[2] = FogWithTableOnQ(q);
             }
             else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_Z)
             {
-                pF[0] = a->z * D1OVER255;
-                pF[1] = b->z * D1OVER255;
-                pF[2] = c->z * D1OVER255;
+                pF[0] = pV->z * D1OVER255;
             }
             else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA_EXT)
             {
-                pF[0] = a->a * D1OVER255;
-                pF[1] = b->a * D1OVER255;
-                pF[2] = c->a * D1OVER255;
+				if(OGLRender.VLInfo.VColorPacked)
+					pF[0] = pPC_1->a;
+				else
+					pF[0] = pC_1->a * D1OVER255;
             }
             else //GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT. TODO: extension string
             {
-                COPY_DATA(pF, FOG_EXT, false, 0);
+                COPY_DATA(pF, FOG_EXT);
             }
         }
         #undef COPY_DATA
+        #undef COPY_DATA_DEF
         
         ++OGLRender.VertexCount;
     }
 
-    OGLRender.Mode = glmde;
+    OGLRender.Mode = glmode;
     RenderDrawPrimitives();
 
-    OGLRender.LastCount = Count;
-    OGLRender.LastMode = glmode;
-    OGLRender.LastDirect = direct;
+    OGLRender.Last.Count = Count;
+    OGLRender.Last.Mode = glmode;
+    OGLRender.Last.Direct = direct;
 }
 #endif

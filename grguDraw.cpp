@@ -17,6 +17,8 @@
 //*************************************************
 //* Draws a Triangle on the screen
 //*************************************************
+#ifndef GLIDE3
+
 FX_ENTRY void FX_CALL
 grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
 {
@@ -30,6 +32,7 @@ grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
         glFlush( );
     }
 }
+
 
 //*************************************************
 //* Draws a Triangle on the screen
@@ -270,7 +273,7 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     }
 }
 
-#ifdef GLIDE3
+#else //GLIDE3
 
 FX_ENTRY void FX_CALL
 grGlideGetVertexLayout( void *layout )
@@ -304,7 +307,7 @@ FX_ENTRY void FX_CALL
 grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers[])
 {
     for(FxU32 i = 0; i < Count; ++i)
-        RenderAddArrayVertex(mode, 1, pointers[i], 0);
+        RenderAddArrayVertex(mode, 1, pointers[i]);
     RenderDrawArrayVertices();
 }
 
@@ -340,4 +343,4 @@ grDrawTriangle( void *a, void *b, void *c )
 }
 
 
-#endif
+#endif //GLIDE3

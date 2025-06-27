@@ -20,6 +20,16 @@
 #define ENABLE_PIXELPIPELINE 1
 #define PIXELPIPELINE_STENCIL 1
 
+struct BufferStruct
+{
+    bool                    Lock;
+    GrLock_t                Type;
+    GrLfbWriteMode_t        WriteMode;
+    GrBuffer_t              Buffer;
+    FxBool                  PixelPipeline;
+    FxU16                   *Address;
+};
+
 class FakePGTexture : public PGTexture
 {
 public:
@@ -345,17 +355,17 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
                 mins = minx+0.5f; mint = 0.5f; maxs = maxx-0.5f; maxt = ysize-0.5f;
 
+                #ifndef GLIDE3
                 GrVertex vtx[4] = 
                 {
-                    #ifndef GLIDE3_VERTEX_LAYOUT
                     {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
                     {(float)maxx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
                     {(float)maxx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
                     {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                    #else
-                    #error not implemented.
-                    #endif
                 };
+                #else
+                #error not implemented.
+                #endif
 
                 //call grDraw polygon or triangles with LFBTexture
                 int tmu_count = OpenGL.ActiveTMUs; //only alter the texture bindings, nothing else changed in the pixel pipline.

@@ -47,26 +47,9 @@ typedef void (*GLIDEERRORFUNCTION)( const char *string, FxBool fatal );
 
 struct VertexLayout
 {
-    int   offset;
-    short size; //not valid on the table. used internally
-    bool  enabled;
-};
-
-struct BufferStruct
-{
-    bool                    Lock;
-    GrLock_t                Type;
-    GrLfbWriteMode_t        WriteMode;
-    GrBuffer_t              Buffer;
-    FxBool                  PixelPipeline;
-    FxU16                   *Address;
-};
-
-struct TexSourceStruct
-{
-    FxU32       StartAddress;
-    FxU32       EvenOdd;
-    GrTexInfo   Info;
+    FxU32   offset;
+    FxU32   size; //not valid on the table. used internally
+    FxBool  enabled;
 };
 
 //OpenGL stae wrapper to record changes
@@ -184,9 +167,7 @@ struct GlideState
     FxBool                  VRetrace;
 #ifdef GLIDE3
     struct 
-    {
-        VertexLayout        VLayout[VERTEX_LAYOUT_NUM];
-        FxBool              VLayoutDirty;    
+    { 
         GrCoordinateSpaceMode_t CS;                    
     }v3;
 #endif
@@ -218,6 +199,13 @@ struct GlideStruct
     int                     FBMemory;
     bool                    ValidTMUBits[OG_NUM_TMU];   //TMU with valid source and combine function, optimize for TMU iteration
                                                         //Only changed by grTex functions
+#ifdef GLIDE3
+    struct
+    {
+        VertexLayout            VLayout[VERTEX_LAYOUT_NUM];
+        FxBool                  VLayoutDirty;
+    }v3;
+#endif
 };
 
 struct OpenGLStruct

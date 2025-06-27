@@ -35,9 +35,13 @@ struct Color
 	GLfloat r,g,b,a;
 };
 
-struct PackedColor
+union PackedColor
 {
-	GLubyte r,g,b,a;
+	struct
+	{
+		GLubyte r,g,b,a;
+	};
+	GLuint abgr;
 };
 
 struct TexStrq
@@ -98,11 +102,12 @@ struct RenderStruct
 	//for continue triangle strips and triangle fans
 	struct
 	{
-		GLenum LastMode;
-		FxI32 LastCount;
-		unsigned char LastDBuff[2014];
-		int LastDirect;
-	}Continue;
+		GLenum Mode;
+		int Count;
+		int Direct;
+		unsigned char DBuff[1024];
+
+	}Last;
 
 	//for RenderAddArrayVertex and RenderDrawArrayVertices
 	struct 
@@ -110,8 +115,8 @@ struct RenderStruct
 		FxU32 Mode;
 		FxU32 Count;
 		FxU32 Size;
-		void* Data;
-	}ArrayVertices;
+		char* Data;
+	}Glide3Vertices;
 #endif
 
 	//debug
@@ -140,7 +145,7 @@ void RenderAddPoint( const GrVertex *a, bool unsnap );
 
 void RenderDrawPrimitives( );
 #ifdef GLIDE3
-void RenderAddArrayVertex(FxU32 mode, void* pointer);
+void RenderAddArrayVertex(FxU32 mode, FxU32 count, void* pointer);
 void RenderDrawArrayVertices();
 void RenderDrawArray(FxU32 mode, FxU32 Count, void *pointer, FxU32 stride);
 #endif
