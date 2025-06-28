@@ -49,7 +49,9 @@ extern "C" {
 typedef FxU32 GrColor_t;
 typedef FxU8  GrAlpha_t;
 typedef FxU32 GrMipMapId_t;
+typedef FxU32 GrStipplePattern_t;
 typedef FxU8  GrFog_t;
+typedef unsigned long GrContext_t;
 typedef void (FX_CALL *GrProc)(void);
 
 /*
@@ -279,6 +281,11 @@ typedef FxI32 GrDitherMode_t;
 #define GR_DITHER_2x2           0x1
 #define GR_DITHER_4x4           0x2
 
+typedef FxI32 GrStippleMode_t;
+#define GR_STIPPLE_DISABLE	0x0
+#define GR_STIPPLE_PATTERN	0x1
+#define GR_STIPPLE_ROTATE	0x2
+
 typedef FxI32 GrFogMode_t;
 
 #ifdef GLIDE3
@@ -343,7 +350,7 @@ typedef struct {
 } GrLfbInfo_t;
 
 typedef FxI32 GrLOD_t;
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 #ifdef GLIDE3_DEBUG
 #define GR_LOD_256              0x0
 #define GR_LOD_128              0x1
@@ -355,15 +362,15 @@ typedef FxI32 GrLOD_t;
 #define GR_LOD_2                0x7
 #define GR_LOD_1                0x8
 #else
-#define GR_LOD_256              0x8
-#define GR_LOD_128              0x7
-#define GR_LOD_64               0x6
-#define GR_LOD_32               0x5
-#define GR_LOD_16               0x4
-#define GR_LOD_8                0x3
-#define GR_LOD_4                0x2
-#define GR_LOD_2                0x1
-#define GR_LOD_1                0x0
+#define GR_LOD_LOG2_256         0x8
+#define GR_LOD_LOG2_128         0x7
+#define GR_LOD_LOG2_64          0x6
+#define GR_LOD_LOG2_32          0x5
+#define GR_LOD_LOG2_16          0x4
+#define GR_LOD_LOG2_8           0x3
+#define GR_LOD_LOG2_4           0x2
+#define GR_LOD_LOG2_2           0x1
+#define GR_LOD_LOG2_1           0x0
 #endif /* GLIDE3_DEBUG */
 #else
 #define GR_LOD_256              0x0
@@ -775,6 +782,13 @@ typedef struct GrSstPerfStats_s {
   FxU32  pixelsOut;             /* # pixels drawn (including buffer clears) */
 } GrSstPerfStats_t;
 
+typedef struct {
+  GrScreenResolution_t resolution;
+  GrScreenRefresh_t    refresh;
+  int                  numColorBuffers;
+  int                  numAuxBuffers;
+} GrResolution;
+#define GR_QUERY_ANY -1
 
 typedef struct {
   float  sow;                   /* s texture ordinate (s over w) */
@@ -970,11 +984,44 @@ grErrorSetCallback( GrErrorCallbackFnc_t fnc );
 ** SST routines
 */
 #ifdef GLIDE3
+
+FX_ENTRY GrContext_t FX_CALL 
+grSstWinOpen(
+          FxU                  hWnd,
+          GrScreenResolution_t screen_resolution,
+          GrScreenRefresh_t    refresh_rate,
+          GrColorFormat_t      color_format,
+          GrOriginLocation_t   origin_location,
+          int                  nColBuffers,
+          int                  nAuxBuffers);
+
+FX_ENTRY FxBool FX_CALL
+grSstWinClose( GrContext_t context );
+
 FX_ENTRY void FX_CALL 
 grFinish(void);
+
+FX_ENTRY FxBool FX_CALL 
+grSelectContext( GrContext_t context );
+
+#else
+
+FX_ENTRY FxBool FX_CALL 
+grSstWinOpen(
+          FxU                  hWnd,
+          GrScreenResolution_t screen_resolution,
+          GrScreenRefresh_t    refresh_rate,
+          GrColorFormat_t      color_format,
+          GrOriginLocation_t   origin_location,
+          int                  nColBuffers,
+          int                  nAuxBuffers);
+
+FX_ENTRY void FX_CALL
+grSstWinClose( void );
+
 #endif
 
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 FX_ENTRY void FX_CALL 
 grFlush(void);
 #endif
@@ -992,19 +1039,6 @@ grSstVRetraceOn( void );
 FX_ENTRY FxBool FX_CALL 
 grSstIsBusy( void );
 #endif /* !GLIDE3_ALPHA */
-
-FX_ENTRY FxBool FX_CALL 
-grSstWinOpen(
-          FxU                  hWnd,
-          GrScreenResolution_t screen_resolution,
-          GrScreenRefresh_t    refresh_rate,
-          GrColorFormat_t      color_format,
-          GrOriginLocation_t   origin_location,
-          int                  nColBuffers,
-          int                  nAuxBuffers);
-
-FX_ENTRY void FX_CALL
-grSstWinClose( void );
 
 FX_ENTRY FxBool FX_CALL
 grSstControl( FxU32 code );
@@ -1133,7 +1167,7 @@ grFogTable( const GrFog_t ft[] );
 FX_ENTRY void FX_CALL 
 grGammaCorrectionValue( float value );
 
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 FX_ENTRY void FX_CALL 
 grLoadGammaTable( FxU32 nentries, FxU32 *red, FxU32 *green, FxU32 *blue);
 #endif
@@ -1147,6 +1181,9 @@ grGet( FxU32 pname, FxU32 plength, FxI32 *params );
 
 FX_ENTRY const char * FX_CALL 
 grGetString( FxU32 pname );
+
+FX_ENTRY FxI32 FX_CALL 
+grQueryResolutions( const GrResolution *resTemplate, GrResolution *output );
 
 FX_ENTRY FxBool FX_CALL 
 grReset( FxU32 what );
@@ -1165,6 +1202,12 @@ grCoordinateSpace( GrCoordinateSpaceMode_t mode );
 
 FX_ENTRY void FX_CALL 
 grDepthRange( FxFloat n, FxFloat f );
+
+FX_ENTRY void FX_CALL 
+grStippleMode( GrStippleMode_t mode );
+
+FX_ENTRY void FX_CALL 
+grStipplePattern( GrStipplePattern_t mode );
 
 FX_ENTRY void FX_CALL 
 grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height );
@@ -1190,7 +1233,7 @@ FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu );
 
 
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 FX_ENTRY void FX_CALL 
 grTexNCCTable( GrNCCTable_t table );
 #else
@@ -1299,7 +1342,7 @@ ConvertAndDownloadRle( GrChipID_t        tmu,
 FX_ENTRY void FX_CALL 
 grCheckForRoom(FxI32 n);
 
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 FX_ENTRY void FX_CALL
 grTexDownloadTable( GrTexTable_t type, 
                     void         *data );
@@ -1343,7 +1386,7 @@ grTexMultibaseAddress( GrChipID_t       tmu,
 ** utility texture functions
 */
 
-#ifndef GLIDE3_ALPHA
+#ifndef GLIDE3 //GLIDE3_ALPHA
 FX_ENTRY GrMipMapId_t FX_CALL 
 guTexAllocateMemory(
                     GrChipID_t tmu,
@@ -1434,7 +1477,7 @@ grLfbWriteColorSwizzle(FxBool swizzleBytes, FxBool swapWords);
 FX_ENTRY void FX_CALL
 grLfbWriteColorFormat(GrColorFormat_t colorFormat);
 
-#if defined(GLIDE3) && defined(GLIDE3_ALPHA)
+#if defined(GLIDE3) //&& defined(GLIDE3_ALPHA)
 FX_ENTRY FxBool FX_CALL
 grLfbWriteRegion( GrBuffer_t dst_buffer, 
                   FxU32 dst_x, FxU32 dst_y, 

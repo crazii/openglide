@@ -28,6 +28,9 @@ class PGTexture
     };
 
 public:
+    #ifdef GLIDE3
+    static
+    #endif
 	void NCCTable( GrNCCTable_t tab );
 
     static FxU32 LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info );
@@ -39,7 +42,12 @@ public:
     void Clear( void );
     static FxU32 TextureMemRequired( FxU32 evenOdd, GrTexInfo *info );
     bool MakeReady( void );
+
+    #ifdef GLIDE3
+    static
     void DownloadTable( GrTexTable_t type, FxU32 *data, int first, int count );
+    #endif
+
     void Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
@@ -76,8 +84,6 @@ protected:
     void GetTexValues( TexValues *tval );
 
     GrChipID_t      m_tmu;
-    bool            m_table_dirty[3];
-    FxU32           m_table_hash[3];
     TexDB *         m_db; //not owner
     GrChromakeyMode_t m_chromakey_mode;
     FxU32           m_chromakey_value_8888;
@@ -90,11 +96,21 @@ protected:
     FxU32           m_startAddress;
     FxU32           m_evenOdd;
     GrTexInfo       m_info;
+    FxU32           m_tmu_startaddr;
+    FxU32           m_tmu_endaddr;
+#ifndef GLIDE3
+    bool            m_table_dirty[3];
+    FxU32           m_table_hash[3];
     FxU32           m_palette[ 256 ];
     GrNCCTable_t    m_ncc_select;
     GuNccTable      m_ncc[2];
-    FxU32           m_tmu_startaddr;
-    FxU32           m_tmu_endaddr;
+#else
+    static bool            m_table_dirty[3];
+    static FxU32           m_table_hash[3];
+    static FxU32           m_palette[ 256 ];
+    static GrNCCTable_t    m_ncc_select;
+    static GuNccTable      m_ncc[2];
+#endif
 };
 
 extern PGTexture *Textures[OG_NUM_TMU];

@@ -175,7 +175,10 @@ static void sourceTexture( Texture *texture ) {
                 GR_MIPMAPLEVELMASK_BOTH,
                 &texture->info );
     if ( texture->tableType != NO_TABLE ) {
-      grTexDownloadTable( GR_TMU0,
+      grTexDownloadTable( 
+                        #ifndef GLIDE3
+                        GR_TMU0,
+                        #endif
                          texture->tableType,
                          &texture->tableData );
     }
@@ -833,9 +836,6 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
                              (float)fadeInFrames ));
         for( i = 0; i < GR_FOG_TABLE_SIZE; i++ )
           fogTable[i] = fval;
-#ifdef GLIDE3
-#else
-#endif
         grFogMode( FOG_TABLE );
         grFogTable( fogTable );
         fog = 1;

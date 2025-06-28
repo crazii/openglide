@@ -23,6 +23,7 @@
 #include "GLExtensions.h"
 #include "platform/window.h"
 #include "platform/openglext.h"
+#include <set>
 
 #define WGL_CONTEXT_FLAGS_ARB 0x2094 
 typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARB)(HDC dc, HGLRC share, const GLint *attribs);
@@ -35,7 +36,8 @@ static PFNWGLCREATECONTEXTATTRIBSARB p_wglCreateContextAttribsARB = NULL;
 
 ThreadLocal HGLRC hTLRC;
 static HGLRC hCurrentRC;
-static unsigned context_count;
+typedef std::set<HGLRC> ContextList;
+static ContextList context_list; 
 
 static HDC   hDC;
 static HWND  hWND;
@@ -237,6 +239,21 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
 void FinaliseOpenGLWindow( void)
 {
+    //wglMakeCurrent( NULL, NULL );
+    //wglDeleteContext( hRC ); //context is delete on thread detach
+
+    //some client calls grSstWinClose/grSstWinOpen again when losing focus (Alt+Tab)
+    //delete this context so that grSstWinClose acts properly 
+    DeleteContext();
+
+    if(context_list.size() > 0) //release all context for threads
+    {
+        LOGD(INIT, "delete all contexts on FinaliseOpenGLWindow\n");
+        for(ContextList::iterator i = context_list.begin(); i != context_list.end(); ++i)
+            wglDeleteContext(*i);
+        context_list.clear();
+    }
+
     if ( ramp_stored )
     {
         HDC pDC = GetDC( NULL );
@@ -246,14 +263,8 @@ void FinaliseOpenGLWindow( void)
         ReleaseDC( NULL, pDC );
     }
 
-    //wglMakeCurrent( NULL, NULL );
-    //wglDeleteContext( hRC ); //context is delete on thread detach
-
-    //some client calls grSstWinClose/grSstWinOpen again when losing focus (Alt+Tab)
-    //delete this context so that grSstWinClose acts properly 
-    DeleteContext();
-
     ReleaseDC( hWND, hDC );
+    hDC = NULL;
 
     if( mode_changed )
     {
@@ -389,6 +400,8 @@ void SwapBuffers(int swap_interval)
 
 void* GetContext()
 {
+    if(hDC == NULL)
+        hTLRC = NULL;
     return (void*)hTLRC;
 }
 
@@ -442,10 +455,10 @@ void* CreateContext()
         }
     }
 
-    ++context_count;
-    LOGD(INIT, "context created for tid: %x, total contexts: %u\n", GetCurrentThreadId(), context_count);
+    context_list.insert(hTLRC);
+    LOGD(INIT, "context created for tid: %x, total contexts: %u\n", GetCurrentThreadId(), context_list.size());
     //new context has saperated rendersates, needs reset states
-    if(context_count > 1)
+    if(context_list.size() > 1)
     {
         MakeCurrent();
         InitOpenGL();
@@ -460,6 +473,7 @@ void DeleteContext()
 {
     if(hTLRC == NULL)
         return;
+    context_list.erase(hTLRC);
     if(wglGetCurrentContext() == hTLRC)
     {
         wglMakeCurrent(NULL, NULL);
@@ -467,8 +481,7 @@ void DeleteContext()
     if( wglDeleteContext(hTLRC) )
     {
         hTLRC = NULL;
-        --context_count;
-        LOGD(INIT, "delete context. total context left: %u\n", context_count);
+        LOGD(INIT, "delete context for tid: %x, total context left: %u\n", GetCurrentThreadId(), context_list.size());
     }
     else
     {

@@ -68,6 +68,7 @@ grConstantColorValue( GrColor_t value )
 //*************************************************
 //* Sets the Constant color
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY void FX_CALL
 grConstantColorValue4( float a, float r, float g, float b )
 {
@@ -81,6 +82,7 @@ grConstantColorValue4( float a, float r, float g, float b )
     OpenGL.ConstantColor[ 2 ] = b * D1OVER255;
     OpenGL.ConstantColor[ 3 ] = a * D1OVER255;
 }
+#endif
 
 //*************************************************
 //* Sets the Color and Alpha mask
@@ -559,6 +561,7 @@ grChromakeyMode( GrChromakeyMode_t mode )
     }
 }
 
+#ifndef GLIDE3
 //*************************************************
 FX_ENTRY void FX_CALL
 grGammaCorrectionValue( float value )
@@ -572,4 +575,19 @@ grGammaCorrectionValue( float value )
 
     LOGD(OPENGL_DEBUG, "grGammaCorrectionValue" );
 }
+#else
 
+FX_ENTRY void FX_CALL 
+guGammaCorrectionRGB( FxFloat red, FxFloat green, FxFloat blue )
+{
+    LOGW(COLORS|DEFAULT, "guGammaCorrectionRGB not implemented.\n");
+}
+
+FX_ENTRY void FX_CALL 
+grLoadGammaTable( FxU32 nentries, FxU32 *red, FxU32 *green, FxU32 *blue)
+{
+    LOGW(NOTDONE|MISC|DEFAULT, "grLoadGammaTable not implemented\n" );
+}
+
+
+#endif

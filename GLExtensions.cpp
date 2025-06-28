@@ -384,5 +384,5 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
-    LOGM(INIT, "GLExtensions\n" );
+    LOGM(INIT, "GLEXT_LoadFunctions done.\n" );
 }

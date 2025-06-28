@@ -4,6 +4,7 @@
 #undef max
 #include <string>
 #include <set>
+#include <sys/stat.h>
 
 using namespace std;
 
@@ -55,30 +56,46 @@ bool CFG_Init(const char* fn, const char* infoheader)
 {
     //DO NOT use log function here, it's not ready. log needs read log configs so configs init before log.
 
-    char buff[1024];
+    char buff[2048];
 
-    #ifdef __WIN32__
-    const char* user = getenv("USERNAME");
-    const char* userprofile = getenv("USERPROFILE");
-    //defulat location
-    snprintf( buff, sizeof(buff)-1, "%s\\AppData\\Local" /*\\" OG_LIBNAME*/, userprofile); //change: don't use subfolder
-    //4.x
-    if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
-        snprintf( buff, sizeof(buff)-1, "C:\\Windows\\Profiles\\%s" /*\\" OG_LIBNAME*/, user);
-    if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
+    do
     {
-        LOGE(INIT, "cannot determine use profile path.\n");
-        ReportError("cannot determine use profile path.\n");
-        exit(1);
-    }
+        if(GetLocalPath(buff, sizeof(buff))) //try to load cfg in current dll/so location first (NFS3)
+        {
+            char fullpath[2048];
+
+            //dirty and not optimized
+            strcpy(fullpath,buff);
+            strcat(fullpath, PATH_SEPARATOR_S);
+            strcat(fullpath, fn);
+            
+            struct stat st;
+            if( stat(fullpath, &st) == 0 && ((st.st_mode & S_IFMT) == S_IFREG))
+                break;
+        }
+
+        #ifdef __WIN32__
+        const char* user = getenv("USERNAME");
+        const char* userprofile = getenv("USERPROFILE");
+        //defulat location
+        snprintf( buff, sizeof(buff)-1, "%s\\AppData\\Local" /*\\" OG_LIBNAME*/, userprofile); //change: don't use subfolder
+        //4.x
+        if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
+            snprintf( buff, sizeof(buff)-1, "C:\\Windows\\Profiles\\%s" /*\\" OG_LIBNAME*/, user);
+        if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
+        {
+            LOGE(INIT, "cannot determine use profile path.\n");
+            ReportError("cannot determine use profile path.\n");
+            exit(1);
+        }
+        #else
+        snprintf( buff, sizeof(buff)-1, "/home/%s/.config" /*"/" OG_LIBNAME*/, getenv("$HOME")); //change: don't use subfolder
+        //mkdir(buff, S_IRWXU);
+        #endif
+    }while(0);
+
     int len = strlen(buff);
-    buff[len++] = '\\';
-    #else
-    snprintf( buff, sizeof(buff)-1, "/home/%s/.config" /*"/" OG_LIBNAME*/, getenv("$HOME")); //change: don't use subfolder
-	//mkdir(buff, S_IRWXU);
-    int len = strlen(buff);
-    buff[len++] = '/';
-    #endif
+    buff[len++] = PATH_SEPARATOR;
 
     assert(len + sizeof(OG_CFGFILE) + 1 < sizeof(buff));
     strncpy(buff+len, fn, sizeof(buff)-len-1);

@@ -29,14 +29,23 @@
     }
 
 
-#ifdef GLIDE3 //dirty hack. note glide2 largeLod=0, glide3 smallLodLog2=0, its reversed, need reverse for loop iteration and all tables.
+#ifdef GLIDE3 
+
+//dirty hack. note glide2 largeLod=0, glide3 smallLodLog2=0, its reversed, need reverse for loop iteration and all tables.
 #define largeLod largeLodLog2
 #define smallLod smallLodLog2
 #define aspectRatio aspectRatioLog2
 #define MAKE_DIRTY_MASK(smalllod, largelod) ((1<<((largelod)+1))-1) & ~((1<<(smalllod))-1)
+
+bool            PGTexture::m_table_dirty[3];
+FxU32           PGTexture::m_table_hash[3];
+FxU32           PGTexture::m_palette[ 256 ];
+GrNCCTable_t    PGTexture::m_ncc_select;
+GuNccTable      PGTexture::m_ncc[2];
+
 #else
 #define MAKE_DIRTY_MASK(smalllod, largelod) ((1<<((smalllod)+1))-1) & ~((1<<(largelod))-1)
-#endif
+#endif //GLIDE3
 
 static void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
 {
@@ -301,8 +310,17 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
         }
         
         m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+
+        #ifndef GLIDE3
         if(IsReady() && (m_info.format == GR_TEXFMT_P_8 || m_info.format == GR_TEXFMT_AP_88))
             Reapply(); //re-apply
+        #else
+        for(int j = 0; j < OpenGL.MultiTextureTMUs; ++j)
+        {
+            if(Textures[j]->IsReady() && (Textures[j]->m_info.format == GR_TEXFMT_P_8 || Textures[j]->m_info.format == GR_TEXFMT_AP_88))
+                Textures[j]->Reapply(); //re-apply
+        }
+        #endif
     }
     else
     {
@@ -331,6 +349,7 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
 
         m_table_dirty[type] = true;
 
+        #ifndef GLIDE3
         if(IsReady() && m_ncc_select == type && 
             ((m_info.format == GR_TEXFMT_YIQ_422 ) || 
             (m_info.format == GR_TEXFMT_AYIQ_8422))
@@ -339,6 +358,19 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
             //LOGD(TEXTURE, "ncc update t=%x, sel=%x f=%x\n", type, m_ncc_select, m_info.format);
             Reapply(); //re-apply
         }
+        #else
+        for(int j = 0; j < OpenGL.MultiTextureTMUs; ++j)
+        {
+            if(Textures[j]->IsReady() && Textures[j]->m_ncc_select == type && 
+                ((Textures[j]->m_info.format == GR_TEXFMT_YIQ_422 ) || 
+                (Textures[j]->m_info.format == GR_TEXFMT_AYIQ_8422))
+            )
+            {
+                //LOGD(TEXTURE, "ncc update t=%x, sel=%x f=%x\n", type, m_ncc_select, m_info.format);
+                Textures[j]->Reapply(); //re-apply
+            }
+        }
+        #endif
     }
 }
 
@@ -796,6 +828,7 @@ void PGTexture::NCCTable( GrNCCTable_t tab )
     case GR_NCCTABLE_NCC0:
     case GR_NCCTABLE_NCC1:
         m_ncc_select = tab;
+        #ifndef GLIDE3
         if(update && IsReady() &&
             ((m_info.format == GR_TEXFMT_YIQ_422 ) || 
             (m_info.format == GR_TEXFMT_AYIQ_8422))
@@ -803,5 +836,20 @@ void PGTexture::NCCTable( GrNCCTable_t tab )
         {
             Reapply();
         }
+        #else
+        if(update)
+        {
+            for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+            {
+                if(Textures[i]->IsReady() &&
+                    ((Textures[i]->m_info.format == GR_TEXFMT_YIQ_422 ) || 
+                    (Textures[i]->m_info.format == GR_TEXFMT_AYIQ_8422))
+                )
+                {
+                    Textures[i]->Reapply();
+                }
+            }
+        }
+        #endif
     }
 }

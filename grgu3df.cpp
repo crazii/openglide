@@ -236,6 +236,20 @@ GrTextureFormat_t ParseTextureFormat( const char * text )
 
 int ParseLod( int Lod )
 {
+#ifdef GLIDE3
+    switch( Lod )
+    {
+    case 256:   return GR_LOD_LOG2_256;
+    case 128:   return GR_LOD_LOG2_128;
+    case 64:    return GR_LOD_LOG2_64;
+    case 32:    return GR_LOD_LOG2_32;
+    case 16:    return GR_LOD_LOG2_16;
+    case 8:     return GR_LOD_LOG2_8;
+    case 4:     return GR_LOD_LOG2_4;
+    case 2:     return GR_LOD_LOG2_2;
+    case 1:     return GR_LOD_LOG2_1;
+    }
+#else
     switch( Lod )
     {
     case 256:   return GR_LOD_256;
@@ -248,7 +262,7 @@ int ParseLod( int Lod )
     case 2:     return GR_LOD_2;
     case 1:     return GR_LOD_1;
     }
-
+#endif
     return -1;
 }
 

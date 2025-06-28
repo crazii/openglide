@@ -151,4 +151,17 @@ grFinish(void)
     glFinish();   
 }
 
+FX_ENTRY void FX_CALL 
+grFlush(void)
+{
+    RenderDrawPrimitives( );
+    glFlush();
+}
+
+FX_ENTRY void FX_CALL
+grSetNumPendingBuffers(FxI32 NumPendingBuffers)
+{
+    LOGW(DEFAULT|BUFFER|GLIDE3X, "grSetNumPendingBuffers not implemented.\n");
+}
+
 #endif

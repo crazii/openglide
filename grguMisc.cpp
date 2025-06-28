@@ -156,6 +156,8 @@ grDisableAllEffects( void )
     grAlphaCombine(GR_COMBINE_FUNCTION_SCALE_OTHER, GR_COMBINE_FACTOR_ONE, GR_COMBINE_LOCAL_NONE, GR_COMBINE_OTHER_CONSTANT, FXFALSE);
 }
 
+#ifndef GLIDE3
+
 //*************************************************
 FX_ENTRY void FX_CALL
 grResetTriStats( void )
@@ -216,6 +218,7 @@ ConvertAndDownloadRle( GrChipID_t        tmu,
 
 }
 
+
 //*************************************************
 FX_ENTRY void FX_CALL 
 grCheckForRoom( FxI32 n )
@@ -234,8 +237,6 @@ grParameterData( FxU32 param, FxU32 components, FxU32 type, FxI32 offset )
         param, components, type, offset );
 
 }
-
-#ifndef GLIDE3
 
 //*************************************************
 FX_ENTRY int FX_CALL
@@ -305,13 +306,25 @@ guMovieSetName( const char *name )
 FX_ENTRY void FX_CALL 
 grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
 {
-    LOGE(MISC, "grViewport not implemented");
+    LOGE(MISC, "grViewport not implemented.\n");
+}
+
+FX_ENTRY void FX_CALL 
+grStippleMode( GrStippleMode_t mode )
+{
+    LOGW(NOTDONE|MISC|DEFAULT, "grStippleMode not implemented.\n" );
+}
+
+FX_ENTRY void FX_CALL 
+grStipplePattern( GrStipplePattern_t mode )
+{
+    LOGE(NOTDONE|MISC|DEFAULT, "grStipplePattern not implemented.\n" );
 }
 
 FX_ENTRY void FX_CALL 
 grCoordinateSpace( GrCoordinateSpaceMode_t mode )
 {
-    LOGE(MISC, "grCoordinateSpace not implemented");
+    LOGE(MISC|DEFAULT, "grCoordinateSpace not implemented.\n");
     Glide.State.v3.CS = mode;   
 }
 

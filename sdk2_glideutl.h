@@ -107,7 +107,7 @@ typedef struct
 ** rendering functions
 */
 
-#ifndef GLIDE3_ALPHA
+#ifndef GLIDE3 //GLIDE3_ALPHA
 FX_ENTRY void FX_CALL
 guAADrawTriangleWithClip( const GrVertex *a, const GrVertex
                          *b, const GrVertex *c);
@@ -165,7 +165,7 @@ guFogGenerateLinear(GrFog_t fogtable[],
 /*
 ** endian stuff
 */
-#ifndef GLIDE3_ALPHA
+#ifndef GLIDE3 //GLIDE3_ALPHA
 FX_ENTRY FxU32 FX_CALL
 guEndianSwapWords( FxU32 value );
 

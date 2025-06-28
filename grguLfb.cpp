@@ -555,10 +555,11 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
                   FxU32 dst_x, FxU32 dst_y,
                   GrLfbSrcFmt_t src_format,
                   FxU32 src_width, FxU32 src_height,
+                  FxBool pixelPipeline,
                   FxI32 src_stride, void *src_data )
 {
-    LOGD(NOTDONE|LFB, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, --- )\n",
-        dst_buffer, dst_x, dst_y, src_format, src_width, src_height, src_stride );
+    LOGD(NOTDONE|LFB, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, %d, --- )\n",
+        dst_buffer, dst_x, dst_y, src_format, src_width, src_height, pixelPipeline, src_stride );
 
     // Copied from the linux sst1 driver src
     FxBool           rv = FXTRUE;

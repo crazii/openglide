@@ -43,7 +43,7 @@ glide2x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	./platform/windows/.libs/libwindows.a
 
 	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \
-		-Wl,--subsystem,windows:0x0400 -def $(top_srcdir)/Glide2x.def
+		-Wl,--subsystem,windows:4.0 -def $(top_srcdir)/Glide2x.def
 
 glide3x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	grguSstGlide.o \
@@ -70,7 +70,7 @@ glide3x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	./platform/windows/.libs/libwindows.a
 
 	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \
-		-Wl,--subsystem,windows:0x0400 -def $(top_srcdir)/Glide3x.def
+		-Wl,--subsystem,windows:4.0 -def $(top_srcdir)/Glide3x.def
 
 CLEANFILES = glide2x.dll glide3x.dll
 

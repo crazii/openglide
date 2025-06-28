@@ -68,8 +68,11 @@ grGlideGetVersion( char version[80] )
 {
 
     LOGD(DONE, "grGlideGetVersion( --- )\n" );
-
+#ifdef GLIDE3
+    sprintf( version, "Glide 3.10 - %s %s", OG_LIBNAME, OG_LIBVERSION );
+#else
     sprintf( version, "Glide 2.45 - %s %s", OG_LIBNAME, OG_LIBVERSION );
+#endif
 }
 
 //*************************************************
@@ -89,7 +92,7 @@ grGlideInit( void )
     }
 
     ZeroMemory( &Glide, sizeof( GlideStruct ) );
-    ZeroMemory( &OpenGL, sizeof( OpenGLStruct ) );
+    ZeroMemory( &OpenGL, sizeof( OpenGLStruct ) ); //do not reset MultiTextureTMUs (OpenGLStructEx)
 
     Glide.ActiveVoodoo      = 0;
     Glide.State.VRetrace    = FXTRUE;
@@ -105,11 +108,12 @@ grGlideInit( void )
 
     OpenGL.GlideInit = true;
 
-    static bool testmode = true; //only call once
+    static bool FristTimeTest = true; //only call once
     //init window (testing mode) to fully init glext related values, i.e. OpenGL.MultiTextureTMUs
     //this is because glGetString() only works when a window&context is present.
     //this also added the related config entry to config file
-    if(testmode)
+    //TODO: it may not work because some clients will hook window destroy and quit... (i.e.NFS3 voodoo2a.dll, but it hook after the test mode so its safe)
+    if(FristTimeTest)
     {
         LOGD(INIT, "firs time testing mode for GL extensions.\n");
         int mask = LOG_EnableChannel(INIT, false); //silent
@@ -118,7 +122,7 @@ grGlideInit( void )
         FinaliseOpenGLWindow();
         LOG_EnableChannel(INIT, !!(mask&INIT));
         LOGD(INIT, "firs time testing mode done.\n");
-        testmode = false;
+        FristTimeTest = false;
     }
 
     OGLTables_Init();
@@ -171,7 +175,11 @@ grGlideShutdown( void )
         LOGD(GLIDE_DEBUG, "FPS = %f\n", Fps);
     }
 
+    #ifdef GLIDE3
+    grSstWinClose(1);
+    #else
     grSstWinClose( );
+    #endif
 
     RenderFree( );
     
@@ -264,7 +272,11 @@ grSstQueryBoards( GrHwConfiguration *hwConfig )
 }
 
 //*************************************************
+#ifdef GLIDE3
+FX_ENTRY GrContext_t FX_CALL
+#else
 FX_ENTRY FxBool FX_CALL
+#endif
 grSstWinOpen(   FxU hwnd,
                 GrScreenResolution_t res,
                 GrScreenRefresh_t ref,
@@ -275,7 +287,11 @@ grSstWinOpen(   FxU hwnd,
 {
     if ( OpenGL.WinOpen )
     {
+        #ifdef GLIDE3
+        grSstWinClose(1);
+        #else
         grSstWinClose( );
+        #endif
     }
 
     LOGD(DONE|INIT, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
@@ -424,7 +440,9 @@ grSstWinOpen(   FxU hwnd,
     grConstantColorValue( 0xFFFFFFFF );
     grClipWindow( 0, 0, Glide.WindowWidth, Glide.WindowHeight );
 //  grGammaCorrectionValue( 1.6f );
+#ifndef GLIDE3
     grHints( GR_HINT_STWHINT, 0 );
+#endif
 
 
     LOGD(DONE, "----End of grSstWinOpen()\n" );
@@ -448,14 +466,19 @@ grSstWinOpen(   FxU hwnd,
     }
     TexDB_Instance->Clear(); //clear (splash) texture records.
     LOGD(INIT, "grSstWinOpen\n" );
-    return FXTRUE;
+    return FXTRUE; //(GrContext_t)GetContext();
 }
 
 //*************************************************
 //* Close the graphics display device
 //*************************************************
+#ifdef GLIDE3
+FX_ENTRY FxBool FX_CALL
+grSstWinClose( GrContext_t /*context*/ )
+#else
 FX_ENTRY void FX_CALL
 grSstWinClose( void )
+#endif
 {
     RenderDrawPrimitives( );
 
@@ -465,7 +488,11 @@ grSstWinClose( void )
 
     if ( ! OpenGL.WinOpen )
     {
+        #ifdef GLIDE3
+        return FXFALSE;
+        #else
         return;
+        #endif
     }
 
     OpenGL.WinOpen = false;
@@ -515,7 +542,60 @@ grSstWinClose( void )
 #if OG_INIT_LOGONCE
     log_init_mask = LOG_EnableChannel(INIT, false);
 #endif
+
+#ifdef GLIDE3
+    return FXTRUE;
+#endif
 }
+
+#ifdef GLIDE3
+FX_ENTRY FxBool FX_CALL 
+grSelectContext( GrContext_t context )
+{
+    ENSURE_GLCONTEXT();
+    return FXTRUE;
+}
+
+FX_ENTRY FxI32 FX_CALL 
+grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
+{
+    LOGD(INIT, "grQueryResolutions %d %x\n", resTemplate->resolution, output);
+
+    if(output == NULL)
+    {
+        if(resTemplate->resolution == GR_QUERY_ANY)
+            return sizeof(GrResolution)*3;
+        else
+            return sizeof(GrResolution);
+    }
+    if(resTemplate->resolution == GR_QUERY_ANY)
+    {
+        output[0].resolution = GR_RESOLUTION_640x480;
+        output[0].refresh = GR_REFRESH_60Hz;
+        output[0].numColorBuffers = 1;
+        output[0].numAuxBuffers = 1;
+
+        output[1].resolution = GR_RESOLUTION_800x600;
+        output[1].refresh = GR_REFRESH_60Hz;
+        output[1].numColorBuffers = 1;
+        output[1].numAuxBuffers = 1;
+
+        output[1].resolution = GR_RESOLUTION_1024x768;
+        output[1].refresh = GR_REFRESH_60Hz;
+        output[1].numColorBuffers = 1;
+        output[1].numAuxBuffers = 1;
+        return sizeof(GrResolution)*3;
+    }
+    else
+    {
+        *output = *resTemplate;
+        output->refresh = GR_REFRESH_60Hz;
+        output->numColorBuffers = 1;
+        output->numAuxBuffers = 1; 
+        return sizeof(GrResolution);
+    }
+}
+#endif
 
 //*************************************************
 //* Returns the Hardware Configuration

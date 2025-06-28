@@ -24,6 +24,7 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, DWORD dwReason, LPVOID lpvreserved )
         break;
 
     case DLL_THREAD_DETACH:
+        //LOGD(INIT, "thread detach %x\n", GetCurrentThreadId());
         DeleteContext();
         break;
 
@@ -34,6 +35,24 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, DWORD dwReason, LPVOID lpvreserved )
         break;
     }
     return TRUE;
+}
+
+bool GetLocalPath(char* buf, unsigned int size)
+{
+    HMODULE hModule = NULL;
+#ifdef GLIDE3
+	const char dllname[] = "glide3x.dll"; 
+#else
+	const char dllname[] = "glide2x.dll";
+#endif
+    if (!(hModule=GetModuleHandle(dllname))) {
+        return false;
+    }
+    memset(buf, 0, size);
+    DWORD dwSize = GetModuleFileName(hModule, buf, size); 
+    bool result = buf[0] != '\0' && GetLastError() != ERROR_INSUFFICIENT_BUFFER && dwSize != 0 && dwSize < size;
+    buf[dwSize - sizeof(dllname)] = '\0';
+	return true;
 }
 
 #endif // WIN32

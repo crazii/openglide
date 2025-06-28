@@ -154,9 +154,9 @@ FX_ENTRY const char * FX_CALL
 grGetString( FxU32 pname )
 {
     if(pname == GR_VERSION)
-        return "3.0";
+        return "3.10";
     else if(pname == GR_VENDOR)
-        return OG_LIBNAME " " OG_LIBVERSION;
+        return "3Dfx Interactive";//OG_LIBNAME " " OG_LIBVERSION;
     else if(pname == GR_RENDERER)
         return "Glide";
     else if(pname == GR_HARDWARE)
@@ -172,11 +172,12 @@ grReset( FxU32 what )
 {
     if(what == GR_VERTEX_PARAMETER)
     {
-        for(int i = 0; i < ARRAYSIZE(Glide.v3.VLayout); ++i)
-        {
-            Glide.v3.VLayout[i].offset = 0;
-            Glide.v3.VLayout[i].enabled = false;
-        }
+        // for(int i = 0; i < ARRAYSIZE(Glide.v3.VLayout); ++i)
+        // {
+        //     Glide.v3.VLayout[i].offset = 0;
+        //     Glide.v3.VLayout[i].enabled = false;
+        // }
+        memset(Glide.v3.VLayout, 0, sizeof(Glide.v3.VLayout));
         Glide.v3.VLayoutDirty = FXTRUE;
     }
     return FXTRUE;

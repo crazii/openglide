@@ -306,6 +306,7 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
 FX_ENTRY void FX_CALL 
 grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[])
 {
+    LOGD(DRAW|GLIDE3X, "grDrawVertexArray %d %d %x\n", mode, Count, pointers);
     for(FxU32 i = 0; i < Count; ++i)
         RenderAddArrayVertex(mode, 1, pointers[i]);
     RenderDrawArrayVertices();

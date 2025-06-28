@@ -1010,6 +1010,8 @@ static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLu
 
 void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer)
 {
+    LOGD(DRAW|GLIDE3X, "RenderAddArrayVertex %d %d %x\n", mode, count, pointer);
+
     OGLRender.Glide3Vertices.Mode = mode;
     //get minimal stride from vertex layout
     RenderUpdateLayout();

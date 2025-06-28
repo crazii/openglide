@@ -372,6 +372,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
 //*************************************************
 //* Download a subset of an NCC table or color palette
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY void FX_CALL
 grTexDownloadTablePartial( GrChipID_t   tmu,
                            GrTexTable_t type, 
@@ -415,6 +416,38 @@ grTexDownloadTable( GrChipID_t   tmu,
 
     Textures[tmu]->DownloadTable( type, (FxU32*)data, 0, 256 );
 }
+#else
+FX_ENTRY void FX_CALL
+grTexDownloadTablePartial( GrTexTable_t type, 
+                           void        *data,
+                           int          start,
+                           int          end )
+{
+
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadTablePartial( %d, ---, %d, %d )\n",
+        type, start, end );
+
+
+    RenderDrawPrimitives( );
+
+    PGTexture::DownloadTable( type, (FxU32*)data, start, end + 1 - start );
+}
+
+//*************************************************
+//* download an NCC table or color palette
+//*************************************************
+FX_ENTRY void FX_CALL
+grTexDownloadTable( GrTexTable_t type, 
+                    void         *data )
+{
+
+    LOGD(PARTDONE|TEXTURE, "grTexDownloadTable( %d, --- )\n", type );
+
+    RenderDrawPrimitives( );
+
+    PGTexture::DownloadTable( type, (FxU32*)data, 0, 256 );
+}
+#endif
 
 //*************************************************
 FX_ENTRY void FX_CALL
@@ -466,6 +499,7 @@ grTexCombine( GrChipID_t tmu,
 }
 
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY void FX_CALL
 grTexNCCTable( GrChipID_t tmu, GrNCCTable_t NCCTable )
 {
@@ -480,6 +514,16 @@ grTexNCCTable( GrChipID_t tmu, GrNCCTable_t NCCTable )
 
 	Textures[tmu]->NCCTable( NCCTable );
 }
+#else
+FX_ENTRY void FX_CALL
+grTexNCCTable( GrNCCTable_t NCCTable )
+{
+
+    LOGD(DONE|TEXTURE, "grTexNCCTable( %u )\n", NCCTable );
+
+	PGTexture::NCCTable( NCCTable );
+}
+#endif
 
 //*************************************************
 FX_ENTRY void FX_CALL 

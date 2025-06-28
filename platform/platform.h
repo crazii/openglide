@@ -77,6 +77,8 @@ typedef unsigned int FxU;
 #endif
 
 #define Sleep_millisec(x) Sleep(x)
+#define PATH_SEPARATOR '\\'
+#define PATH_SEPARATOR_S "\\"
 
 #else //WIN32
 
@@ -107,6 +109,8 @@ typedef unsigned int FxU;
 typedef void (*ExtFn)();
 
 #define Sleep_millisec(x) usleep((x)*1000)
+#define PATH_SEPARATOR '/'
+#define PATH_SEPARATOR_S "/"
 
 #endif //WIN32
 
@@ -118,5 +122,9 @@ typedef void (*ExtFn)();
 #define CLAMP01(x) CLAMP(x, 0 , 1)
 
 #define ALIGN(x,a) ((x+(a)-1)&(~(a-1)))
+
+
+//get path of current dll/so
+bool GetLocalPath(char* buf, unsigned int size);
 
 #endif //__PLATFORM_H__

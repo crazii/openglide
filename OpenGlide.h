@@ -256,16 +256,20 @@ struct OpenGLStruct
     OGLStateT<bool>         Blend;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
-    FxI32                   MultiTextureTMUs; //constant
     bool                    ActiveTMUBits[OG_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
 };
 
+struct OpenGLStructEx : public OpenGLStruct
+{
+    FxI32                   MultiTextureTMUs; //constant
+};
+
 // Extern variables
 extern GlideStruct          Glide;                  // Glide Internal
-extern OpenGLStruct         OpenGL;                 // OpenGL equivalents
+extern OpenGLStructEx       OpenGL;                 // OpenGL equivalents
 extern double               ClockFreq;
 extern GLIDEERRORFUNCTION   ExternErrorFunction;
 

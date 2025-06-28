@@ -32,7 +32,7 @@ OGLState* OGLState::states[256];
 
 // Main Structs
 GlideStruct     Glide;
-OpenGLStruct    OpenGL;
+OpenGLStructEx  OpenGL;
 
 // Classes
 TexDB*          TexDB_Instance;
@@ -70,7 +70,12 @@ void InitLib( void )
     if(!LOG_Init(OG_LOGFILE))
         exit(1);
 
-    LOGM(INIT, "***** %s %s *****\n", OG_LIBNAME, OG_LIBVERSION );
+    #ifdef GLIDE3
+    const char* glide_verison = "glide3x";
+    #else
+    const char* glide_verison = "glide2x";
+    #endif
+    LOGM(INIT, "***** %s %s - %s *****\n", OG_LIBNAME, OG_LIBVERSION, glide_verison);
     LOGM(INIT,"Configuration file is %s\n", CFG_GetFullPath());
     ClockFreq = ClockFrequency( );
     LOGM(INIT, "Clock Frequency: %-4.2f Mhz\n", ClockFreq / 1000000.0f );
