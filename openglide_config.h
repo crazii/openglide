@@ -21,6 +21,7 @@
 #define OG_FOG_EXT              0
 #endif
 
+#define OG_LFB_PIXELPIPELINE    0 //temporarily disable for glide3
 #define OG_ENABLE_SHADER        0 //not implemented yet
 
 #define OGL_VER_1_1             101

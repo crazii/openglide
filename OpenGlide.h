@@ -211,7 +211,7 @@ struct GlideStruct
 struct OpenGLStruct
 {
     bool                    GlideInit;
-    bool                    WinOpen;
+    FxI32                   WinOpen;
     FxU32                   DesktopWidth;
     FxU32                   DesktopHeight;
     GLsizei                 WindowWidth;

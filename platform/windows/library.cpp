@@ -21,6 +21,11 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, DWORD dwReason, LPVOID lpvreserved )
         break;
 
     case DLL_PROCESS_ATTACH:
+        //multiple DLL loading will init cfg&lod multiple times,
+        //but if InitLib is called in grGlideInit(), then the log of multiple grGlideInit()
+        //will be missing (reinit log clear previous data),
+        //so better put it here.
+        InitLib();
         break;
 
     case DLL_THREAD_DETACH:

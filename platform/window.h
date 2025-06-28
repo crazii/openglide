@@ -17,6 +17,7 @@
 #define __WINDOW_H__
 
 #include "sdk2_3dfx.h"
+#include "sdk2_glide.h"
 
 // Include proper OpenGL headers
 #ifdef C_USE_SDL
@@ -52,6 +53,9 @@ void SwapBuffers(int swap_interval);
 void* GetContext();
 void* CreateContext();
 void DeleteContext();
+#ifdef GLIDE3
+bool DeleteContext(GrContext_t context);
+#endif
 FxBool MakeCurrent();
 
 //this is a rather lazy way to handle client threading, but few glide apps use threading anyways

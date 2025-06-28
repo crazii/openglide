@@ -81,7 +81,6 @@ grGlideGetVersion( char version[80] )
 FX_ENTRY void FX_CALL
 grGlideInit( void )
 {
-    InitLib();
 
     LOGD(DONE, "grGlideInit( )\n" );
 
@@ -176,7 +175,9 @@ grGlideShutdown( void )
     }
 
     #ifdef GLIDE3
-    grSstWinClose(1);
+    GrContext_t context = (GrContext_t)GetContext();
+    if(context)
+        grSstWinClose(context);
     #else
     grSstWinClose( );
     #endif
@@ -285,14 +286,16 @@ grSstWinOpen(   FxU hwnd,
                 int num_buffers,
                 int num_aux_buffers )
 {
+
+    #ifdef GLIDE3
+    ++OpenGL.WinOpen;
+    #else
     if ( OpenGL.WinOpen )
     {
-        #ifdef GLIDE3
-        grSstWinClose(1);
-        #else
         grSstWinClose( );
-        #endif
+        OpenGL.WinOpen = 1;
     }
+    #endif
 
     LOGD(DONE|INIT, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
@@ -388,7 +391,7 @@ grSstWinOpen(   FxU hwnd,
     // Initializing Glide and OpenGL
     InitOpenGL( );
 
-    LFB_Open();
+    //LFB_Open(); not working for multiple contexts
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
 
@@ -447,8 +450,6 @@ grSstWinOpen(   FxU hwnd,
 
     LOGD(DONE, "----End of grSstWinOpen()\n" );
 
-
-    OpenGL.WinOpen = true;
     glFinish( );
 
     // Show the splash screen? (code copied from the linux driver src)
@@ -465,8 +466,8 @@ grSstWinOpen(   FxU hwnd,
         SkipSplash = 1;
     }
     TexDB_Instance->Clear(); //clear (splash) texture records.
-    LOGD(INIT, "grSstWinOpen\n" );
-    return FXTRUE; //(GrContext_t)GetContext();
+    LOGD(INIT, "grSstWinOpen done\n" );
+    return (GrContext_t)GetContext();
 }
 
 //*************************************************
@@ -474,7 +475,7 @@ grSstWinOpen(   FxU hwnd,
 //*************************************************
 #ifdef GLIDE3
 FX_ENTRY FxBool FX_CALL
-grSstWinClose( GrContext_t /*context*/ )
+grSstWinClose( GrContext_t context )
 #else
 FX_ENTRY void FX_CALL
 grSstWinClose( void )
@@ -482,20 +483,19 @@ grSstWinClose( void )
 {
     RenderDrawPrimitives( );
 
-    LOG_EnableChannel(INIT, !!(log_init_mask&INIT));
-
     LOGD(INIT, "grSstWinClose()\n" );
 
-    if ( ! OpenGL.WinOpen )
+    #ifdef GLIDE3
+    if ( --OpenGL.WinOpen != 0 )
     {
-        #ifdef GLIDE3
-        return FXFALSE;
-        #else
-        return;
-        #endif
+        return OpenGL.WinOpen > 0 && DeleteContext(context);
     }
+    #else
+    if(!OpenGL.WinOpen)
+        return;
+    #endif
 
-    OpenGL.WinOpen = false;
+    LOG_EnableChannel(INIT, !!(log_init_mask&INIT));
 
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
     LOGD(GLIDE_DEBUG, "** Debug Information **\n" );
@@ -539,7 +539,7 @@ grSstWinClose( void )
     LFB_Close();
     FinaliseOpenGLWindow( );
 
-#if OG_INIT_LOGONCE
+#if OG_INIT_LOGONCE && !defined(GLIDE3)
     log_init_mask = LOG_EnableChannel(INIT, false);
 #endif
 
@@ -559,7 +559,7 @@ grSelectContext( GrContext_t context )
 FX_ENTRY FxI32 FX_CALL 
 grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
 {
-    LOGD(INIT, "grQueryResolutions %d %x\n", resTemplate->resolution, output);
+    LOGD(INIT|DEFAULT, "grQueryResolutions %x %x\n", resTemplate->resolution, output);
 
     if(output == NULL)
     {
@@ -589,6 +589,8 @@ grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
     else
     {
         *output = *resTemplate;
+        if(output->resolution < GR_RESOLUTION_MIN || output->resolution > GR_RESOLUTION_MAX)
+            output->resolution = GR_RESOLUTION_800x600;
         output->refresh = GR_REFRESH_60Hz;
         output->numColorBuffers = 1;
         output->numAuxBuffers = 1; 

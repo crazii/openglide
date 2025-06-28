@@ -170,7 +170,7 @@ void RenderFree( void )
     OGLRender.PColor1 = NULL;
     delete[] OGLRender.PColor2;
     OGLRender.PColor2 = NULL;
-    for(int i = 0; i < OG_NUM_TMU; ++i)
+    for(int i = 0; i < OG_NUM_TMU; ++i) //OK to delete NULL
         delete[] OGLRender.TexCoords[i];
     delete[] OGLRender.Fogs;
     OGLRender.Fogs = NULL;
@@ -961,7 +961,13 @@ static inline void RenderUpdateLayout()
         OGLRender.VLInfo.Stride = stride;
     }
 
-    #define GET_VL(param) do {OGLRender.VLInfo.param = Glide.v3.VLayout[GR_PARAM_##param]; OGLRender.VLInfo.param.size = PARAM_SIZE[GR_PARAM_##param]; }while(0)
+    #define GET_VL(param) do { \
+        OGLRender.VLInfo.param = Glide.v3.VLayout[GR_PARAM_##param]; OGLRender.VLInfo.param.size = PARAM_SIZE[GR_PARAM_##param]; \
+        LOGD(GLIDE3X|DRAW, "vertex layout: [%d]=%d,%d,%s\n", GR_PARAM_##param, \
+            OGLRender.VLInfo.param.offset, \
+            OGLRender.VLInfo.param.size, \
+            OGLRender.VLInfo.param.enabled ? "enabled" : "disabled" ); \
+    }while(0)
     GET_VL(XY);
     GET_VL(Z);
     GET_VL(W);
@@ -972,7 +978,18 @@ static inline void RenderUpdateLayout()
     for(int i = 0; i < OG_NUM_TMU; ++i)
     {
         OGLRender.VLInfo.STn[i] = Glide.v3.VLayout[GR_PARAM_ST0 + i];
+        OGLRender.VLInfo.STn[i].size = PARAM_SIZE[GR_PARAM_ST0 + i];
         OGLRender.VLInfo.Qn[i] = Glide.v3.VLayout[GR_PARAM_Q0 + i];
+        OGLRender.VLInfo.Qn[i].size = PARAM_SIZE[GR_PARAM_Q0 + i];
+
+        LOGD(GLIDE3X|DRAW, "vertex layout: [%d]=%d,%d,%s\n", GR_PARAM_ST0+i, 
+            OGLRender.VLInfo.STn[i].offset, 
+            OGLRender.VLInfo.STn[i].size,
+            OGLRender.VLInfo.STn[i].enabled ? "enabled" : "disabled" );
+        LOGD(GLIDE3X|DRAW, "vertex layout: [%d]=%d,%d,%s\n", GR_PARAM_Q0+i, 
+            OGLRender.VLInfo.Qn[i].offset,
+            OGLRender.VLInfo.Qn[i].size,
+            OGLRender.VLInfo.Qn[i].enabled ? "enabled" : "disabled" );
     }
     #undef GET_VL
 
@@ -1030,6 +1047,8 @@ void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer)
 
 void RenderDrawArrayVertices()
 {
+    LOGD(DRAW|GLIDE3X, "RenderDrawArrayVertices\n");
+
     RenderDrawArray(OGLRender.Glide3Vertices.Mode, OGLRender.Glide3Vertices.Count, OGLRender.Glide3Vertices.Data, 0);
     OGLRender.Glide3Vertices.Mode = 0xFFFFFFFF;
     OGLRender.Glide3Vertices.Count = 0;
@@ -1037,6 +1056,8 @@ void RenderDrawArrayVertices()
 
 void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 {
+    LOGD(DRAW|GLIDE3X,"RenderDrawArray: mode=%d count=%d cc=%d\n", mode, Count, OGLRender.VertexCount);
+
     if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
@@ -1192,6 +1213,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
             pST[i] = &OGLRender.TexCoords[i][OGLRender.VertexCount];}
         float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
+       ++OGLRender.VertexCount;
 
         #define COPY_DATA(p, param) do{\
             if(OGLRender.VLInfo.param.enabled) \
@@ -1238,7 +1260,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
             if(OGLRender.VLInfo.STn[j].enabled)
             {
                 COPY_DATA(pST[j], STn[j]);
-                pST[i]->r = 0;
+                pST[j]->r = 0;
                 COPY_DATA_DEF(&pST[j]->q, Qn[j], q /* interited from Q */);
             }
             else if(j > 0)//inherited from last
@@ -1262,15 +1284,13 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 				else
 					pF[0] = pC_1->a * D1OVER255;
             }
-            else //GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT. TODO: extension string
+            else //GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT.
             {
                 COPY_DATA(pF, FOG_EXT);
             }
         }
         #undef COPY_DATA
         #undef COPY_DATA_DEF
-        
-        ++OGLRender.VertexCount;
     }
 
     OGLRender.Mode = glmode;

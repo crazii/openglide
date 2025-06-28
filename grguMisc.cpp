@@ -104,7 +104,7 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     OpenGL.ClipMaxX = x + scalex * maxx;
     OpenGL.ClipMinY = y + scaley * miny;
     OpenGL.ClipMaxY = y + scaley * maxy;
-    LOGD(MISC, "grClipWindow( %d, %d, %d, %d )\n", OpenGL.ClipMinX, OpenGL.ClipMinY, OpenGL.ClipMaxX, OpenGL.ClipMaxY );
+    LOGD(MISC, "grClipWindow - OpenGL ( %d, %d, %d, %d )\n", OpenGL.ClipMinX, OpenGL.ClipMinY, OpenGL.ClipMaxX, OpenGL.ClipMaxY );
 
     glMatrixMode( GL_PROJECTION );
     glLoadIdentity();

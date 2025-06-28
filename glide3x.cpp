@@ -49,12 +49,14 @@ static FxI32 GetMemoryUMA(int)
 
 static FxI32 GetViewport(int i)
 {
-    const FxI32 vpt[4] = {
-            (FxI32)Glide.State.ClipMinX,
-            (FxI32)Glide.State.ClipMinY, 
-            (FxI32)(Glide.State.ClipMaxX - Glide.State.ClipMinX),
-            (FxI32)(Glide.State.ClipMaxY - Glide.State.ClipMinY)};
-    return vpt[i];
+   switch(i)
+   {
+    case 0: return (FxI32)Glide.State.ClipMinX;
+    case 1: return (FxI32)Glide.State.ClipMinY;
+    case 2: return (FxI32)(Glide.State.ClipMaxX - Glide.State.ClipMinX);
+    case 3: return (FxI32)(Glide.State.ClipMaxY - Glide.State.ClipMinY);
+   }
+   return 0;
 }
 
 struct GlideGetTable
@@ -71,48 +73,48 @@ struct GlideGetTable
 } get_tables[] = 
 {
     { {0, 0, 0, 0,},                        1, FAIL, }, //0 invalid
-    { {(FxI)&Glide.DepthBits, 0, 0, 0,},         1, LINK, }, //GR_BITS_DEPTH
-    { {(FxI)&GetColorBits, 0, 0, 0,},            4, FUNC, }, //GR_BITS_RGBA
-    { {0x17, 0x7FFFFFFF, 0, 0,},            2, VAL, }, // GR_FIFO_FULLNESS
-    { {GR_FOG_TABLE_SIZE, 0, 0, 0,},        1, VAL, }, //GR_FOG_TABLE_ENTRIES
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_GAMMA_TABLE_ENTRIES
-    { {sizeof(GlideState), 0, 0, 0,},       1, VAL, }, //GR_GLIDE_STATE_SIZE
-    { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //GR_GLIDE_VERTEXLAYOUT_SIZE
-    { {(FxI)&grSstIsBusy, 0, 0, 0,},             1, FUNC,}, //GR_IS_BUSY. safe to cast
-    { {FXFALSE, 0, 0, 0,},                  1, VAL, }, //GR_LFB_PIXEL_PIPE
-    { {256, 0, 0, 0,},                      1, VAL, }, //GR_MAX_TEXTURE_SIZE
-    { {3, 0, 0, 0,},                        1, VAL, }, //GR_MAX_TEXTURE_ASPECT_RATIO
-    { {(FxI)&GetMemoryFB, 0, 0, 0,},             1, FUNC, }, //GR_MEMORY_FB
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_NUM_SWAP_HISTORY_BUFFER
-    { {(FxI)&GetMemoryTMU, 0, 0, 0,},            1, FUNC, }, //GR_MEMORY_TMU
-    { {(FxI)&GetMemoryUMA, 0, 0, 0,},            1, FUNC, }, //GR_MEMORY_UMA
-    { {1, 0, 0, 0,},                        1, VAL, }, //GR_NUM_BOARDS
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_NUM_POWER_OF_TWO_TEXTURES
-    { {1, 0, 0, 0,},                        1, VAL, }, //GR_NUM_FB
-    { {(FxI)&OpenGL.MultiTextureTMUs, 0, 0, 0,}, 1, VAL, }, //GR_NUM_TMU
-    { {(FxI)&grBufferNumPending, 0, 0, 0,},      1, FUNC, }, //GR_PENDING_BUFFERSWAPS. safe to cast
-    { {1, 0, 0, 0,},                        1, VAL, }, //GR_REVISION_FB
-    { {1, 0, 0, 0,},                        1, VAL, }, //GR_REVISION_TMU
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_LINES
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_PIXELS_AFUNC_FAIL
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_PIXELS_CHROMA_FAIL
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_PIXELS_DEPTHFUNC_FAIL
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_PIXELS_IN
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_PIXELS_OUT
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_PIXELS
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_POINTS
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_TRIANGLES_IN
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_TRIANGLES_OUT
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_STATS_TRIANGLES
-    { {0, 0, 0, 0,},                        1, FAIL, }, //GR_SWAP_HISTORY
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_SUPPORTS_PASSTHRU
-    { {2, 0, 0, 0,},                        1, VAL, }, //GR_TEXTURE_ALIGN
-    { {0, 0, 0, 0,},                        2, VAL, }, //GR_VIDEO_POSITION ---------------------------------------- TODO
-    { {(FxI)&GetViewport, 0, 0, 0,},             4, VAL, }, //GR_VIEWPORT
-    { {GR_WDEPTHVALUE_NEAREST, GR_WDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //GR_WDEPTH_MIN_MAX
-    { {GR_ZDEPTHVALUE_NEAREST, GR_ZDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //GR_ZDEPTH_MIN_MAX
-    { {0, 0, 0, 0,},                        1, VAL, }, //GR_VERTEX_PARAMETER
-    { {0, 0, 0, 0,},                        1, FAIL, }, //GR_BITS_GAMMA
+    { {(FxI)&Glide.DepthBits, 0, 0, 0,},    1, LINK, }, //0x1 GR_BITS_DEPTH
+    { {(FxI)&GetColorBits, 0, 0, 0,},       4, FUNC, }, //0x2 GR_BITS_RGBA
+    { {0x17, 0x7FFFFFFF, 0, 0,},            2, VAL, }, //0x3  GR_FIFO_FULLNESS
+    { {GR_FOG_TABLE_SIZE, 0, 0, 0,},        1, VAL, }, //0x4 GR_FOG_TABLE_ENTRIES
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x5 GR_GAMMA_TABLE_ENTRIES
+    { {sizeof(GlideState), 0, 0, 0,},       1, VAL, }, //0x6 GR_GLIDE_STATE_SIZE
+    { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //0x7 GR_GLIDE_VERTEXLAYOUT_SIZE
+    { {(FxI)&grSstIsBusy, 0, 0, 0,},        1, FUNC,}, //0x8 GR_IS_BUSY. safe to cast: stdcall no parameters, caller treat it as cdecl
+    { {OG_LFB_PIXELPIPELINE, 0, 0, 0,},     1, VAL, }, //0x9 GR_LFB_PIXEL_PIPE
+    { {256, 0, 0, 0,},                      1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE
+    { {3, 0, 0, 0,},                        1, VAL, }, //0xb GR_MAX_TEXTURE_ASPECT_RATIO
+    { {(FxI)&GetMemoryFB, 0, 0, 0,},        1, FUNC, }, //0xc GR_MEMORY_FB
+    { {(FxI)&GetMemoryTMU, 0, 0, 0,},       1, FUNC, }, //0xd GR_MEMORY_TMU
+    { {(FxI)&GetMemoryUMA, 0, 0, 0,},       1, FUNC, }, //0xe GR_MEMORY_UMA
+    { {1, 0, 0, 0,},                        1, VAL, }, //0xf GR_NUM_BOARDS
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x10 GR_NUM_POWER_OF_TWO_TEXTURES
+    { {1, 0, 0, 0,},                        1, VAL, }, //0x11 GR_NUM_FB
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x12 GR_NUM_SWAP_HISTORY_BUFFER
+    { {(FxI)&OpenGL.MultiTextureTMUs, 0, 0, 0,}, 1, VAL, }, //0x13 GR_NUM_TMU
+    { {(FxI)&grBufferNumPending, 0, 0, 0,},      1, FUNC, }, //0x14 GR_PENDING_BUFFERSWAPS. safe to cast: stdcall no parameters, caller treat it as cdecl
+    { {1, 0, 0, 0,},                        1, VAL, }, //0x15 GR_REVISION_FB
+    { {1, 0, 0, 0,},                        1, VAL, }, //0x16 GR_REVISION_TMU
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x17 GR_STATS_LINES
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x18 GR_STATS_PIXELS_AFUNC_FAIL
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x19 GR_STATS_PIXELS_CHROMA_FAIL
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x1a GR_STATS_PIXELS_DEPTHFUNC_FAIL
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x1b GR_STATS_PIXELS_IN
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x1c GR_STATS_PIXELS_OUT
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x1d GR_STATS_PIXELS
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x1e GR_STATS_POINTS
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x1f GR_STATS_TRIANGLES_IN
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x20 GR_STATS_TRIANGLES_OUT
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x21 GR_STATS_TRIANGLES
+    { {0, 0, 0, 0,},                        1, FAIL, }, //0x22 GR_SWAP_HISTORY
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x23 GR_SUPPORTS_PASSTHRU
+    { {2, 0, 0, 0,},                        1, VAL, }, //0x24 GR_TEXTURE_ALIGN
+    { {0, 0, 0, 0,},                        2, VAL, }, //0x25 GR_VIDEO_POSITION ---------------------------------------- TODO
+    { {(FxI)&GetViewport, 0, 0, 0,},        4, FUNC, }, //0x26 GR_VIEWPORT
+    { {GR_WDEPTHVALUE_NEAREST, GR_WDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //0x27 GR_WDEPTH_MIN_MAX
+    { {GR_ZDEPTHVALUE_NEAREST, GR_ZDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //0x28 GR_ZDEPTH_MIN_MAX
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x29 GR_VERTEX_PARAMETER
+    { {0, 0, 0, 0,},                        1, FAIL, }, //0x2a GR_BITS_GAMMA
 };
 
 static FxBool GlideModes[4] = {FALSE, FALSE, FALSE, TRUE,};
@@ -121,7 +123,10 @@ FX_ENTRY FxI32 FX_CALL
 grGet( FxU32 pname, FxU32 plength, FxI32 *params )
 {
     if(pname >= ARRAYSIZE(get_tables) || plength == 0)
+    {
+        LOGE(GLIDE3X, "grGet error: %d %d %x\n", pname, plength, params);
         return 0;
+    }
     const GlideGetTable& entry = get_tables[pname];
     FxU32 count = min(entry.count, plength/4);
     switch(entry.type)
@@ -135,7 +140,7 @@ grGet( FxU32 pname, FxU32 plength, FxI32 *params )
         case FUNC:
         {
             for(FxU32 i = 0; i < count; ++i)
-                params[i] = entry.u[i].func(i);
+                params[i] = entry.u[i].func ? entry.u[i].func(i) : entry.u[0].func(i);
         }
             break;
         case VAL:
@@ -147,22 +152,37 @@ grGet( FxU32 pname, FxU32 plength, FxI32 *params )
         case FAIL:
             return 0;
     }
+
+    if(LOG_ENABLED(GLIDE3X, 'D'))
+    {
+        LOGD(GLIDE3X, "grGet 0x%x %d ", pname, plength);
+        Log::print_prefix = false;
+        for(FxU32 i = 0; i < count; ++i)
+            LOGD(GLIDE3X, "[%d]=0x%x", i, params[i]);
+        LOGD(GLIDE3X, "\n");
+        Log::print_prefix = true;
+    }
     return count;
 }
 
 FX_ENTRY const char * FX_CALL 
 grGetString( FxU32 pname )
 {
+    LOGD(GLIDE3X, "grGetString %x\n", pname);
     if(pname == GR_VERSION)
-        return "3.10";
+        return "3.10.00.";
     else if(pname == GR_VENDOR)
         return "3Dfx Interactive";//OG_LIBNAME " " OG_LIBVERSION;
     else if(pname == GR_RENDERER)
         return "Glide";
     else if(pname == GR_HARDWARE)
-        return "Voodoo2";
+        return "Voodoo5 5500 (tm)";
     else if(pname == GR_EXTENSION)
-        return "FOGCOORD TEXMIRROR";
+        return "TEXMIRROR"
+    #if OG_FOG_EXT
+                " FOGCOORD"
+    #endif
+                ;
     else
         return NULL;
 }

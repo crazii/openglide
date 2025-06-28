@@ -17,7 +17,6 @@
 #include "PGTexture.h"
 
 #define BLUE_SCREEN     (0x07FF)
-#define ENABLE_PIXELPIPELINE 0 //temporarily disable for glide3
 #define PIXELPIPELINE_STENCIL 1
 
 struct BufferStruct
@@ -47,6 +46,7 @@ static BufferStruct            DstBuffer;
 static GLuint                  LFBTexture;
 static FxU32                   LFBTextureSize;
 static FxU32                   *tmpBuf;
+static FxBool                  LFB_Inited;
 
 static FxU16 constDepth = 0;
 static GrAlpha_t constAlpha = 0xFF;
@@ -58,6 +58,10 @@ static inline FxU32 int_log2 (FxU32 val) {
 
 void LFB_Open()
 {
+    if(LFB_Inited)
+        return;
+
+    LFB_Inited = FXTRUE;
     tmpBuf = new FxU32[ OpenGL.WindowTotalPixels ];
     SrcBuffer.Address = new FxU16[ Glide.WindowTotalPixels ];
     DstBuffer.Address = new FxU16[ Glide.WindowTotalPixels ];
@@ -115,6 +119,11 @@ grLfbLock( GrLock_t dwType,
     LOGD(CRITICAL|LFB, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
 
     RenderDrawPrimitives( );
+
+    // #ifdef WIN32
+    // LOGD(CRITICAL|LFB, "tid: %x\n", GetCurrentThreadId());
+    // #endif
+    LFB_Open(); //multiple context workarounds. TODO: better ways, i.e. context resources.
 
     if ( dwType & 1 )
     {
@@ -218,7 +227,7 @@ grLfbLock( GrLock_t dwType,
 
     lfbInfo->writeMode = GR_LFBWRITEMODE_565;
     lfbInfo->strideInBytes = Glide.WindowWidth * 2;
-    if(dwWriteMode) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
+    if(dwWriteMode && dwWriteMode != GR_LFBWRITEMODE_ANY) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
 
     return FXTRUE;
 }
@@ -243,7 +252,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             maxy = 0,
             minx = Glide.WindowWidth,
             miny = Glide.WindowHeight;
-        const FxU32 alpha = (ENABLE_PIXELPIPELINE && DstBuffer.PixelPipeline) ? ((FxU32)constAlpha<<24) : 0;
+
+        const FxU32 alpha = (OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline) ? ((FxU32)constAlpha<<24) : 0;
 
         for ( ii = 0, x = 0, y = 0; ii < Glide.WindowTotalPixels; ii++ )
         {
@@ -300,7 +310,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             //when using LFB, the color & alpha combine is NOT applied.
             //only depth test, alpha test & blend, chroma key and fog are applied.
             //and alpha/test will not be written except there is LFB buffer with alpha and depth.
-#if ENABLE_PIXELPIPELINE            
+#if OG_LFB_PIXELPIPELINE            
             if(DstBuffer.PixelPipeline)
             {
                 float mins = (float)(minx+0.5f)/LFBTextureSize, maxs = (float)(maxx-0.5f)/LFBTextureSize;
@@ -391,7 +401,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 Textures[0] = TMU0;
             }
             else
-#endif //ENABLE_PIXELPIPELINE
+#endif //OG_LFB_PIXELPIPELINE
             {
                 // Draw a textured quad
                 glDisable( GL_BLEND );
@@ -399,13 +409,14 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 glGetBooleanv(GL_SCISSOR_TEST, &scissor);
                 glDisable(GL_SCISSOR_TEST);
 
-                glAlphaFunc( GL_EQUAL, 0 );
-                glEnable( GL_ALPHA_TEST );
+                //glAlphaFunc( GL_EQUAL, 0 );
+                //glEnable( GL_ALPHA_TEST );
 
                 glDepthMask( GL_FALSE );
                 GLint dt = GL_FALSE;
                 glGetIntegerv(GL_DEPTH_TEST, &dt);
                 glDisable( GL_DEPTH_TEST );
+                glDisable(GL_CULL_FACE);
 
                 glBegin( GL_QUADS );
                     glColor3f( 1.0f, 1.0f, 1.0f );

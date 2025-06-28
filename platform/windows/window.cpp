@@ -246,29 +246,34 @@ void FinaliseOpenGLWindow( void)
     //delete this context so that grSstWinClose acts properly 
     DeleteContext();
 
+#ifndef GLIDE3
     if(context_list.size() > 0) //release all context for threads
     {
-        LOGD(INIT, "delete all contexts on FinaliseOpenGLWindow\n");
+        LOGD(INIT, "FinaliseOpenGLWindow: delete all contexts.\n");
         for(ContextList::iterator i = context_list.begin(); i != context_list.end(); ++i)
             wglDeleteContext(*i);
         context_list.clear();
     }
-
-    if ( ramp_stored )
+#else
+    if(context_list.size()  == 0)
     {
-        HDC pDC = GetDC( NULL );
+#endif
+        if ( ramp_stored )
+        {
+            HDC pDC = GetDC( NULL );
 
-        BOOL res = SetDeviceGammaRamp( pDC, &old_ramp );
+            BOOL res = SetDeviceGammaRamp( pDC, &old_ramp );
 
-        ReleaseDC( NULL, pDC );
-    }
+            ReleaseDC( NULL, pDC );
+        }
 
-    ReleaseDC( hWND, hDC );
-    hDC = NULL;
+        ReleaseDC( hWND, hDC );
+        hDC = NULL;
 
-    if( mode_changed )
-    {
-        ResetScreenMode( );
+        if( mode_changed )
+        {
+            ResetScreenMode( );
+        }
     }
 
 #if CREATE_WINDOW
@@ -488,6 +493,52 @@ void DeleteContext()
         LOGE(INIT, "wglDeleteContext failed\n");
     }
 }
+
+#ifdef GLIDE3
+bool DeleteContext(GrContext_t context)
+{
+    bool ret = false;
+    HGLRC hGLRC = (HGLRC)context;
+    ContextList::iterator i = context_list.find(hGLRC);
+
+    if( i != context_list.end())
+    {
+        if(wglGetCurrentContext() == hGLRC)
+        {
+            wglMakeCurrent(NULL, NULL);
+        }
+        context_list.erase(i);
+
+        wglDeleteContext(hGLRC);
+
+        if(hTLRC == hGLRC)
+            hTLRC = NULL;
+
+        ret = true;
+    }
+
+    if(context_list.size() == 0)
+    {
+        if ( ramp_stored )
+        {
+            HDC pDC = GetDC( NULL );
+
+            BOOL res = SetDeviceGammaRamp( pDC, &old_ramp );
+
+            ReleaseDC( NULL, pDC );
+        }
+
+        ReleaseDC( hWND, hDC );
+        hDC = NULL;
+
+        if( mode_changed )
+        {
+            ResetScreenMode( );
+        }
+    }
+	return ret;
+}
+#endif
 
 FxBool MakeCurrent()
 {
