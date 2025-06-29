@@ -101,9 +101,15 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     const FxU32& x = OpenGL.ViewOffsetX, &y = OpenGL.ViewOffsetY;
     const float& scalex = OpenGL.ScaleX, &scaley = OpenGL.ScaleY;
     OpenGL.ClipMinX = x + scalex * minx;
-    OpenGL.ClipMaxX = x + scalex * maxx;
+    if(maxx == Glide.WindowWidth)
+        OpenGL.ClipMaxX = x + OpenGL.ViewWidth;
+    else
+        OpenGL.ClipMaxX = x + scalex * maxx;
     OpenGL.ClipMinY = y + scaley * miny;
-    OpenGL.ClipMaxY = y + scaley * maxy;
+    if(maxx == Glide.WindowWidth)
+        OpenGL.ClipMaxY = y + OpenGL.ViewHeight;
+    else
+        OpenGL.ClipMaxY = y + scaley * maxy;
     LOGD(MISC, "grClipWindow - OpenGL ( %d, %d, %d, %d )\n", OpenGL.ClipMinX, OpenGL.ClipMinY, OpenGL.ClipMaxX, OpenGL.ClipMaxY );
 
     UpdateProjectionViewport(true);
