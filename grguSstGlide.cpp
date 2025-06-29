@@ -320,7 +320,7 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.WindowHeight = Glide.WindowHeight;
     ChangeDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
-	OpenGL.ClipOffsetX = OpenGL.ClipOffsetY = 0;
+	OpenGL.ViewOffsetX = OpenGL.ViewOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
     if((cfg_fullscreen == 2 || cfg_fullscreen == 0) && resolution != 0) //also scale for windowed mode
     {
@@ -359,15 +359,17 @@ grSstWinOpen(   FxU hwnd,
         OpenGL.ScaleX = OpenGL.WindowWidth / (float)Glide.WindowWidth;
         OpenGL.ScaleY = OpenGL.WindowHeight / (float)Glide.WindowHeight;
     }
+    OpenGL.ViewWidth = OpenGL.WindowWidth;
+    OpenGL.ViewHeight = OpenGL.WindowHeight;
     if(cfg_fullscreen == 2)
     {
-        OpenGL.ClipOffsetX = (OpenGL.DesktopWidth-OpenGL.WindowWidth)/2;
-        OpenGL.ClipOffsetY = (OpenGL.DesktopHeight-OpenGL.WindowHeight)/2;
+        OpenGL.ViewOffsetX = (OpenGL.DesktopWidth-OpenGL.WindowWidth)/2;
+        OpenGL.ViewOffsetY = (OpenGL.DesktopHeight-OpenGL.WindowHeight)/2;
         OpenGL.WindowWidth = OpenGL.DesktopWidth;
         OpenGL.WindowHeight = OpenGL.DesktopHeight;
     }
     LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
-        OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ClipOffsetX, OpenGL.ClipOffsetY,
+        OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY,
         OpenGL.ScaleX, OpenGL.ScaleY);
     
     if ( !InitWindow( hwnd ) )
@@ -382,7 +384,9 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.ClipMinY = 0;
     OpenGL.ClipMaxX = OpenGL.WindowWidth;
     OpenGL.ClipMaxY = OpenGL.WindowHeight;
-    OpenGL.WindowTotalPixels = (FxU32)( OpenGL.WindowWidth * OpenGL.WindowHeight );
+    OpenGL.WindowTotalPixels = (FxU32)( OpenGL.ViewWidth * OpenGL.ViewHeight );
+
+    LOGD(INIT, "color format=%x\n", cformat);
 
     Glide.State.ColorFormat = cformat;
     Glide.NumBuffers        = num_buffers;
@@ -391,7 +395,7 @@ grSstWinOpen(   FxU hwnd,
     // Initializing Glide and OpenGL
     InitOpenGL( );
 
-    //LFB_Open(); not working for multiple contexts
+    //LFB_Open(); not working for multiple contexts, moved to lfblock (delayed after actual context present)
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
 
@@ -671,39 +675,13 @@ grSstOrigin( GrOriginLocation_t  origin )
 
     LOGD(DONE, "grSstSetOrigin( %d )\n", origin );
 
-
     RenderDrawPrimitives( );
 
     Glide.State.OriginInformation = origin;
 
-    switch ( origin )
-    {
-    case GR_ORIGIN_LOWER_LEFT:
-        glMatrixMode( GL_PROJECTION );
-        glLoadIdentity( );
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
-                 OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
-                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-        glMatrixMode( GL_MODELVIEW );
-        break;
+    UpdateProjectionViewport(false);
 
-    case GR_ORIGIN_UPPER_LEFT:
-        glMatrixMode( GL_PROJECTION );
-        glLoadIdentity( );
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX, 
-                 Glide.State.ClipMaxY, Glide.State.ClipMinY, 
-                 OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
-                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-        glMatrixMode( GL_MODELVIEW );
-        break;
-    }
     grCullMode( Glide.State.CullMode );
-
 
     LOGD(GLIDE_DEBUG, "grSstOrigin" );
 

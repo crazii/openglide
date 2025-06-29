@@ -310,3 +310,54 @@ void EnableGLTexture(int tmu, bool enable)
     }
     LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }
+
+void UpdateProjectionViewport(bool scissor)
+{
+    #ifdef GLIDE3
+    bool clipspace = (Glide.State.v3.CS == GR_CLIP_COORDS);
+    #else
+    bool clipspace = false;
+    #endif
+
+    glMatrixMode( GL_PROJECTION );
+    glLoadIdentity();
+
+    if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
+    {
+        if(clipspace)
+            glOrtho( -1, 1, -1, 1, 1, -1 );
+        else
+            glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
+                 OpenGL.ZNear, OpenGL.ZFar );
+
+        glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
+                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
+
+        // Used for the buffer clearing
+        if(scissor)
+            glScissor( OpenGL.ClipMinX, OpenGL.ClipMinY,
+                   OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                   OpenGL.ClipMaxY - OpenGL.ClipMinY );
+    }
+    else
+    {
+        if(clipspace)
+            glOrtho( -1, 1, 1, -1, 1, -1 );
+        else
+            glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                 Glide.State.ClipMaxY, Glide.State.ClipMinY,
+                 OpenGL.ZNear, OpenGL.ZFar );
+        glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
+        // Used for the buffer clearing
+        if(scissor)
+            glScissor( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+                   OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                   OpenGL.ClipMaxY - OpenGL.ClipMinY );
+    }
+
+    glMatrixMode( GL_MODELVIEW );
+}

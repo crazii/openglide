@@ -670,8 +670,11 @@ bool PGTexture::MakeReady( void )
 
     }//dirty
 
-    glEnable( GL_TEXTURE_2D );
-    //glDisable( GL_TEXTURE_2D );
+    glMatrixMode(GL_TEXTURE);
+    glLoadIdentity();
+    glScaled(m_wAspect, m_hAspect, 1.0);
+    glMatrixMode(GL_MODELVIEW);
+
     if(m_tmu != GR_TMU0)
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
 

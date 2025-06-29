@@ -16,8 +16,8 @@
 #include "FormatConversion.h"
 #include "PGTexture.h"
 
-#define BLUE_SCREEN     (0x07FF)
-#define PIXELPIPELINE_STENCIL 1
+#define BLUE_SCREEN             (0x07FF)
+#define PIXELPIPELINE_STENCIL   1
 
 struct BufferStruct
 {
@@ -125,6 +125,11 @@ grLfbLock( GrLock_t dwType,
     // #endif
     LFB_Open(); //multiple context workarounds. TODO: better ways, i.e. context resources.
 
+    if(dwWriteMode && (dwWriteMode != GR_LFBWRITEMODE_ANY && dwWriteMode != GR_LFBWRITEMODE_565)) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
+
+    // if(dwWriteMode == GR_LFBWRITEMODE_ANY)
+    //     dwWriteMode = GR_LFBWRITEMODE_565;
+
     if ( dwType & 1 )
     {
         DstBuffer.Lock            = true;
@@ -137,6 +142,7 @@ grLfbLock( GrLock_t dwType,
     }
     else
     {
+        //Note: for read buffer, the format always are RGB565 (or BGR565, depend on the choosed colorformat on init)
         FxU32 j;
 
         glReadBuffer( dwBuffer == GR_BUFFER_BACKBUFFER
@@ -146,10 +152,20 @@ grLfbLock( GrLock_t dwType,
         // Reading pixels in one of the 565 modes is way slower than reading BGRA and converting to 565 later
         // This may change with new drivers/graphics hardware...
         // if anyone can show a faster way to read pixels, suggestions welcome :-)
-        glReadPixels( 0, 0,
-                      OpenGL.WindowWidth, OpenGL.WindowHeight,
+        if(Glide.ColorBits == 32)
+        {
+            glReadPixels( OpenGL.ViewOffsetX, OpenGL.ViewOffsetY,
+                        OpenGL.ViewWidth, OpenGL.ViewHeight,
                       GL_BGRA, GL_UNSIGNED_BYTE, //logical order is ARGB on little endian platforms, wich matech the Convert8888to565 input
                       (void *)tmpBuf );
+        }
+        else
+        {
+            glReadPixels( OpenGL.ViewOffsetX, OpenGL.ViewOffsetY,
+                        OpenGL.ViewWidth, OpenGL.ViewHeight,
+                        GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
+                        (void *)tmpBuf );
+        }
 
         if ( dwOrigin == GR_ORIGIN_UPPER_LEFT )
         {
@@ -157,32 +173,52 @@ grLfbLock( GrLock_t dwType,
             // the content of the read buffer must be scaled
             if ( OpenGL.WindowTotalPixels != Glide.WindowTotalPixels ) {
                 const FxU32* src;
+                const FxU16* src16;
                 FxU16* dst = SrcBuffer.Address;
-                const FxU32 xratio = (OpenGL.WindowWidth << 16) / (Glide.WindowWidth);
-                const FxU32 yratio = (OpenGL.WindowHeight << 16) / (Glide.WindowHeight);
+                const FxU32 xratio = (OpenGL.ViewHeight << 16) / (Glide.WindowWidth);
+                const FxU32 yratio = (OpenGL.ViewHeight << 16) / (Glide.WindowHeight);
                 FxU32 u, v = 0, x, y;
                 for ( y = 0; y < Glide.WindowHeight; y++ )
                 {
-                    src = tmpBuf + (OpenGL.WindowHeight -1 - (v >> 16)) * OpenGL.WindowWidth;
+                    src = tmpBuf + (OpenGL.ViewHeight -1 - (v >> 16)) * OpenGL.ViewWidth;
+                    src16 = (FxU16*)tmpBuf + (OpenGL.ViewHeight -1 - (v >> 16)) * OpenGL.ViewWidth;
                     u = 0;
+
                     for ( x = 0; x < Glide.WindowWidth; x++ )
                     {
                         // Resize and convert from 888 to 565
-                        FxU32 pixel = src[u >> 16];
-                        *dst++ = ( FxU16 ) (
-                            ( pixel & 0x00F80000 ) >> 8 |
-                            ( pixel & 0x0000FC00 ) >> 5 |
-                            ( pixel & 0x000000F8 ) >> 3 );
+                        if(Glide.ColorBits == 32 )
+                        {
+                            FxU32 pixel = src[u >> 16];
+                            *dst++ = ( FxU16 ) (
+                                ( pixel & 0x00F80000 ) >> 8 |
+                                ( pixel & 0x0000FC00 ) >> 5 |
+                                ( pixel & 0x000000F8 ) >> 3 );
+                        }
+                        else
+                            *dst++ = src16[u>>16];
                         u += xratio;
                     }
                     v += yratio;
                 }
             } else {
-                for ( j = 0; j < Glide.WindowHeight; j++ )
+                if(Glide.ColorBits == 32)
                 {
-                    Convert8888to565( tmpBuf + ( ( ( Glide.WindowHeight ) - 1 - j ) * Glide.WindowWidth ),
+                    for ( j = 0; j < Glide.WindowHeight; j++ )
+                    {
+                        Convert8888to565( tmpBuf + ( ( ( Glide.WindowHeight ) - 1 - j ) * Glide.WindowWidth ),
                         SrcBuffer.Address + ( j * Glide.WindowWidth ),
                         Glide.WindowWidth );
+                    }
+                }
+                else
+                {
+                    for ( j = 0; j < Glide.WindowHeight; j++ )
+                    {
+                        memcpy(SrcBuffer.Address + ( j * Glide.WindowWidth ), 
+                            tmpBuf + ( ( ( Glide.WindowHeight ) - 1 - j ) * Glide.WindowWidth ),
+                            Glide.WindowWidth );
+                    }
                 }
             }
         }
@@ -191,28 +227,38 @@ grLfbLock( GrLock_t dwType,
             if ( OpenGL.WindowTotalPixels != Glide.WindowTotalPixels ) {
                 // Copy and scale
                 const FxU32* src;
+                const FxU16* src16;
                 FxU16* dst = SrcBuffer.Address;
-                const FxU32 xratio = (OpenGL.WindowWidth << 16) / Glide.WindowWidth;
-                const FxU32 yratio = (OpenGL.WindowHeight << 16) / Glide.WindowHeight;
+                const FxU32 xratio = (OpenGL.ViewWidth << 16) / Glide.WindowWidth;
+                const FxU32 yratio = (OpenGL.ViewWidth << 16) / Glide.WindowHeight;
                 FxU32 u, v = 0, x, y;
                 for ( y = 0; y < Glide.WindowHeight; y++ )
                 {
-                    src = tmpBuf + (v >> 16) * OpenGL.WindowWidth;
+                    src = tmpBuf + (v >> 16) * OpenGL.ViewWidth;
+                    src16 = (FxU16*)tmpBuf + (v >> 16) * OpenGL.ViewWidth;
                     u = 0;
                     for( x = 0; x < Glide.WindowWidth; x++ )
                     {
                         // Resize and convert from 888 to 565
+                        if(Glide.ColorBits == 32 )
+                        {
                         FxU32 pixel = src[u >> 16];
                         *dst++ = ( FxU16 ) (
                             ( pixel & 0x00F80000 ) >> 8 |
                             ( pixel & 0x0000FC00 ) >> 5 |
                             ( pixel & 0x000000F8 ) >> 3 );
+                        }
+                        else
+                            *dst++ = src16[u>>16];
                         u += xratio;
                     }
                     v += yratio;
                 }
             } else {
+                if(Glide.ColorBits == 32)
                 Convert8888to565( tmpBuf, SrcBuffer.Address, Glide.WindowTotalPixels );
+                else
+                    memcpy(SrcBuffer.Address, tmpBuf, Glide.WindowTotalPixels);
             }
         }
 
@@ -227,7 +273,6 @@ grLfbLock( GrLock_t dwType,
 
     lfbInfo->writeMode = GR_LFBWRITEMODE_565;
     lfbInfo->strideInBytes = Glide.WindowWidth * 2;
-    if(dwWriteMode && dwWriteMode != GR_LFBWRITEMODE_ANY) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
 
     return FXTRUE;
 }
@@ -264,11 +309,11 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 if ( x < minx ) minx = x;
                 if ( y < miny ) miny = y;
 
-
-                tmpBuf[ ii ] =  alpha |                      // A
+                tmpBuf[ ii ] = alpha                       |  // A
                 ( DstBuffer.Address[ ii ] & 0x001F ) << 19 |  // B
                 ( DstBuffer.Address[ ii ] & 0x07E0 ) << 5  |  // G
                 ( DstBuffer.Address[ ii ] >> 8 );             // R
+                
                 DstBuffer.Address[ ii ] = BLUE_SCREEN;
             } else
                 tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha);
@@ -280,6 +325,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 y++;
             }
         }
+
+        //LOGD(LFB, "minx=%d maxx=%d miny=%d maxy=%d\n", minx, maxx, miny, maxy);
 
         if ( maxx >= minx )
         {
@@ -306,6 +353,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glDrawBuffer( DstBuffer.Buffer == GR_BUFFER_BACKBUFFER
                         ? GL_BACK : GL_FRONT );
 
+            glMatrixMode(GL_TEXTURE);
+            glPushMatrix();
+            glLoadIdentity();
+
             //Note: although the pixel pipline includes color & alpha combine,
             //when using LFB, the color & alpha combine is NOT applied.
             //only depth test, alpha test & blend, chroma key and fog are applied.
@@ -316,7 +367,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 float mins = (float)(minx+0.5f)/LFBTextureSize, maxs = (float)(maxx-0.5f)/LFBTextureSize;
                 float mint = 0.5f/LFBTextureSize, maxt = (float)(ysize-0.5f)/LFBTextureSize;
 
-                LOGD(LFB, "uv: %f %f %f %f, rect %d %d %d %d\n", mins, maxs, mint, maxt, minx, miny, maxx, maxy);
+                //LOGD(LFB, "uv: %f %f %f %f, rect %d %d %d %d\n", mins, maxs, mint, maxt, minx, miny, maxx, maxy);
 
                 //stencil only available in 32 bit color depth. TODO: need a shader to discard a magic color for unwritten area.
 #if PIXELPIPELINE_STENCIL
@@ -364,7 +415,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 if(OpenGL.DepthBufferType == 2)
                     oow = (65535-constDepth)/65535.0f;
 
-                mins = minx+0.5f; mint = 0.5f; maxs = maxx-0.5f; maxt = ysize-0.5f;
+                //mins = minx+0.5f; mint = 0.5f; maxs = maxx-0.5f; maxt = ysize-0.5f; //not need alter this, now use texture matrices but fake pgtexture skipped.
 
                 #ifndef GLIDE3
                 //since GL state is not altered, so draw a quad will work for alph test/blend and depth test, but it will skip the chroma key emulation and fog.
@@ -376,6 +427,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                     {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
                 };
                 #else
+                //needs setup layout.
                 #error not implemented.
                 #endif
 
@@ -386,8 +438,11 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 Textures[0] = fake_tex;
 
                 int indices[] = {0, 1, 2, 3,};
+                #ifndef GLIDE3
                 grDrawPlanarPolygon(4, indices, vtx); //draw applying the pixel pipeline
                 RenderDrawPrimitives();
+                #else
+                #endif
 
                 if ( DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
                 {
@@ -409,14 +464,14 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 glGetBooleanv(GL_SCISSOR_TEST, &scissor);
                 glDisable(GL_SCISSOR_TEST);
 
-                //glAlphaFunc( GL_EQUAL, 0 );
-                //glEnable( GL_ALPHA_TEST );
+                glAlphaFunc( GL_EQUAL, 0 );
+                glEnable( GL_ALPHA_TEST );
 
                 glDepthMask( GL_FALSE );
                 GLint dt = GL_FALSE;
                 glGetIntegerv(GL_DEPTH_TEST, &dt);
                 glDisable( GL_DEPTH_TEST );
-                glDisable(GL_CULL_FACE);
+                glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, FALSE);
 
                 glBegin( GL_QUADS );
                     glColor3f( 1.0f, 1.0f, 1.0f );
@@ -440,6 +495,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                 }
                 //resstore client states
                 glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+                grColorMask(Glide.State.ColorMask, Glide.State.AlphaMask);
                 if(!OpenGL_IsAlphaTest_Enable())
                     glDisable( GL_ALPHA_TEST );
                 if(scissor)
@@ -453,9 +509,13 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glDrawBuffer( OpenGL.RenderBuffer );
             glDepthMask( OpenGL.DepthBufferWritting );
             glBindTexture( GL_TEXTURE_2D, old );
-            if(texenable) glEnable(GL_TEXTURE_2D);
-            else glDisable(GL_TEXTURE_2D);
+            if(!texenable)
+                glDisable(GL_TEXTURE_2D);
+            glPopMatrix();
+            glMatrixMode(GL_MODELVIEW);
         }
+        else
+            LOGW(LFB, "lfb write lock without writes.\n");
         DstBuffer.Lock = false;
         return FXTRUE;
     }
@@ -566,11 +626,13 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
                   FxU32 dst_x, FxU32 dst_y,
                   GrLfbSrcFmt_t src_format,
                   FxU32 src_width, FxU32 src_height,
+#ifdef GLIDE3
                   FxBool pixelPipeline,
+#endif
                   FxI32 src_stride, void *src_data )
 {
-    LOGD(NOTDONE|LFB, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, %d, --- )\n",
-        dst_buffer, dst_x, dst_y, src_format, src_width, src_height, pixelPipeline, src_stride );
+    LOGD(NOTDONE|LFB, "grLfbWriteRegion( %d, %d, %d, %d, %d, %d, %d, --- )\n",
+        dst_buffer, dst_x, dst_y, src_format, src_width, src_height, src_stride );
 
     // Copied from the linux sst1 driver src
     FxBool           rv = FXTRUE;

@@ -63,29 +63,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 
     glEnable( GL_DEPTH_TEST );
     
-    glMatrixMode( GL_PROJECTION );
-    glLoadIdentity( );
-
-    if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
-    {
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
-                 OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
-                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-    }
-    else
-    {
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX, 
-                 Glide.State.ClipMaxY, Glide.State.ClipMinY, 
-                 OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
-                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-    }
-
-    glMatrixMode( GL_MODELVIEW );
+    UpdateProjectionViewport(false);
     
     LOGD(OPENGL_DEBUG, "grDepthBufferMode" );
 }

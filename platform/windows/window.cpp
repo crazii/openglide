@@ -133,7 +133,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             SetWindowLong(hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
         }
         else
         {
@@ -141,7 +141,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             SetWindowLong( hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-            SetWindowPos(hwnd, NULL, 0, 0, width, height, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+            SetWindowPos(hwnd, NULL, 0, 0, width, height, SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
         }
     }
     else
@@ -169,13 +169,13 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         x = (workarea_w - w)/2;
         y = (workarea_h - h)/2;
         LOGD(INIT, "init window mode pos: %d %d %d %d\n", x, y, w, h);
-        SetWindowPos(hwnd, NULL, x, y, w, h, SWP_DRAWFRAME|SWP_FRAMECHANGED);
+        SetWindowPos(hwnd, NULL, x, y, w, h, SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
         //process message to make window changes immediately
         int safecount = 256; //msg queue never empty in WINE?
         MSG msg;
         while(PeekMessage(&msg, NULL, 0, 0, PM_REMOVE) && (--safecount > 0))
         {
-            //LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); 0xF?
+            //LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); 0xF? WM_PAINT
             TranslateMessage(&msg); 
             DispatchMessage(&msg);
         }
@@ -255,9 +255,9 @@ void FinaliseOpenGLWindow( void)
         context_list.clear();
     }
 #else
-    if(context_list.size()  == 0)
-    {
+    if(context_list.size() == 0)
 #endif
+    {
         if ( ramp_stored )
         {
             HDC pDC = GetDC( NULL );
@@ -566,10 +566,7 @@ FxBool MakeCurrent()
             {
                 if(wrect.left != 0 || wrect.top != 0 || wrect.right != (int)OpenGL.DesktopWidth || wrect.bottom != (int)OpenGL.DesktopHeight)
                 {
-                    // SetWindowLong(hWND, 
-                    //         GWL_STYLE, 
-                    //         WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_FRAMECHANGED);
+                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
                     LOGD(INIT, "Set desktop %d %d %d %d\n", 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight);
                 }
             }
@@ -591,7 +588,7 @@ FxBool MakeCurrent()
                 int h = rect.bottom - rect.top;
                 int x = (workarea_w - w)/2;
                 int y = (workarea_h - h)/2;
-                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_DRAWFRAME|SWP_FRAMECHANGED);
+                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
                 LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
             }
             lasttick = tick;

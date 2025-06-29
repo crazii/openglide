@@ -283,7 +283,6 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         pV[2].y = c->y;
     }
     
-    float hAspect, wAspect;
     float atmuoow,btmuoow,ctmuoow;
     int lastst = 0;
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -309,22 +308,18 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
             ctmuoow = c->tmuvtx[i].oow;
         }
 
-        //TODO: use texture matrices so that if no diff st&w, the streams can be shared.
-        //or shared st should have the same texture size?
-        Textures[i]->GetAspect( &hAspect, &wAspect );
-
-        pST[i][0].s = a->tmuvtx[ st ].sow * wAspect;
-        pST[i][0].t = a->tmuvtx[ st ].tow * hAspect;
+        pST[i][0].s = a->tmuvtx[ st ].sow;
+        pST[i][0].t = a->tmuvtx[ st ].tow;
         pST[i][0].r = 0;
         pST[i][0].q = atmuoow;
 
-        pST[i][1].s = b->tmuvtx[ st ].sow * wAspect;
-        pST[i][1].t = b->tmuvtx[ st ].tow * hAspect;
+        pST[i][1].s = b->tmuvtx[ st ].sow;
+        pST[i][1].t = b->tmuvtx[ st ].tow;
         pST[i][1].r = 0;
         pST[i][1].q = btmuoow;
         
-        pST[i][2].s = c->tmuvtx[ st ].sow * wAspect;
-        pST[i][2].t = c->tmuvtx[ st ].tow * hAspect;
+        pST[i][2].s = c->tmuvtx[ st ].sow;
+        pST[i][2].t = c->tmuvtx[ st ].tow;
         pST[i][2].r = 0;
         pST[i][2].q = ctmuoow;
     }
@@ -493,7 +488,6 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
         pV[1].y = b->y;
     }
 
-    float hAspect, wAspect;
     float atmuoow,btmuoow;
     int lastst = 0;
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -517,15 +511,13 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
             btmuoow = b->tmuvtx[i].oow;
         }
 
-        Textures[i]->GetAspect( &hAspect, &wAspect );
-
-        pST[i][0].s = a->tmuvtx[ st ].sow * wAspect;
-        pST[i][0].t = a->tmuvtx[ st ].tow * hAspect;
+        pST[i][0].s = a->tmuvtx[ st ].sow;
+        pST[i][0].t = a->tmuvtx[ st ].tow;
         pST[i][0].r = 0;
         pST[i][0].q = atmuoow;
 
-        pST[i][1].s = b->tmuvtx[ st ].sow * wAspect;
-        pST[i][1].t = b->tmuvtx[ st ].tow * hAspect;
+        pST[i][1].s = b->tmuvtx[ st ].sow;
+        pST[i][1].t = b->tmuvtx[ st ].tow;
         pST[i][1].r = 0;
         pST[i][1].q = btmuoow;
     }
@@ -638,8 +630,6 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         pV[0].y = a->y;
     }
 
-    float hAspect, wAspect;
-
     int lastst = 0;
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
@@ -650,10 +640,8 @@ void RenderAddPoint( const GrVertex *a, bool unsnap )
         else
             lastst = i;
 
-        Textures[i]->GetAspect( &hAspect, &wAspect );
-
-        pST[i][0].s = a->tmuvtx[ st ].sow * wAspect;
-        pST[i][0].t = a->tmuvtx[ st ].tow * hAspect;
+        pST[i][0].s = a->tmuvtx[ st ].sow;
+        pST[i][0].t = a->tmuvtx[ st ].tow;
         pST[i][0].r = 0;
         pST[i][0].q = a->oow;
     }
@@ -1027,7 +1015,7 @@ static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLu
 
 void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer)
 {
-    LOGD(DRAW|GLIDE3X, "RenderAddArrayVertex %d %d %x\n", mode, count, pointer);
+    //LOGD(DRAW|GLIDE3X, "RenderAddArrayVertex %d %d %x\n", mode, count, pointer);
 
     OGLRender.Glide3Vertices.Mode = mode;
     //get minimal stride from vertex layout
@@ -1047,16 +1035,23 @@ void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer)
 
 void RenderDrawArrayVertices()
 {
-    LOGD(DRAW|GLIDE3X, "RenderDrawArrayVertices\n");
+    //LOGD(DRAW|GLIDE3X, "RenderDrawArrayVertices\n");
 
     RenderDrawArray(OGLRender.Glide3Vertices.Mode, OGLRender.Glide3Vertices.Count, OGLRender.Glide3Vertices.Data, 0);
     OGLRender.Glide3Vertices.Mode = 0xFFFFFFFF;
     OGLRender.Glide3Vertices.Count = 0;
 }
 
+//directly assign instead of memcpy
+template<typename T>
+static inline CopyData(T* dst, const void* src, int offset)
+{
+    *dst = *(const T*)((const char*)src + offset);
+}
+
 void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 {
-    LOGD(DRAW|GLIDE3X,"RenderDrawArray: mode=%d count=%d cc=%d\n", mode, Count, OGLRender.VertexCount);
+    //LOGD(DRAW|GLIDE3X,"RenderDrawArray: mode=%d count=%d cc=%d\n", mode, Count, OGLRender.VertexCount);
 
     if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
     {
@@ -1215,19 +1210,22 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
        ++OGLRender.VertexCount;
 
-        #define COPY_DATA(p, param) do{\
-            if(OGLRender.VLInfo.param.enabled) \
-                memcpy(p, (char*)pointer + OGLRender.VLInfo.param.offset, OGLRender.VLInfo.param.size); \
+
+        #define COPY_DATA(p, param) do{ \
+            assert(sizeof(*p) == OGLRender.VLInfo.param.size); \
+            if(OGLRender.VLInfo. param .enabled) \
+                CopyData(p, pointer, OGLRender.VLInfo.param.offset); \
         }while(0)
 
         #define COPY_DATA_DEF(p, param, def) do{\
-            if(OGLRender.VLInfo.param.enabled) \
-                memcpy(p, (char*)pointer + OGLRender.VLInfo.param.offset, OGLRender.VLInfo.param.size); \
+            assert(sizeof(*p) == OGLRender.VLInfo.param.size); \
+            if(OGLRender.VLInfo. param .enabled) \
+                CopyData(p, pointer, OGLRender.VLInfo.param.offset); \
             else \
                 *(p) = (def); \
         }while(0)
 
-        memcpy(pV, (char*)pointer+OGLRender.VLInfo.XY.offset, OGLRender.VLInfo.XY.size);
+        memcpy(pV, (const char*)pointer+OGLRender.VLInfo.XY.offset, OGLRender.VLInfo.XY.size);
 
         float q;
         COPY_DATA_DEF(&q, Q, 1.0f);
@@ -1242,8 +1240,15 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
             pV->w = 1.0f;
         }
 
-        if(OpenGL.DepthBufferType == 2)
+        if(OpenGL.DepthBufferType == 1)
+        {
+            if(Glide.State.v3.CS == GR_WINDOW_COORDS)
+                pV->z *= D1OVER65535;
+        }
+        else if(OpenGL.DepthBufferType == 2)
             pV->z = q * pV->w;
+
+        //LOGD(DRAW|GLIDE3X, "xyzw=%f,%f,%f,%f \n", pV->x, pV->y, pV->z, pV->w);
 
         if(OGLRender.VLInfo.VColorPacked)
             COPY_DATA(&pPC_1->abgr, PARGB); //TODO: swap
@@ -1270,13 +1275,9 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         if (GLExt._GL_EXT_fog_coord && OpenGL.Fog)
         {
             if ( Glide.State.FogMode == GR_FOG_WITH_TABLE_ON_Q )
-            {
                 pF[0] = FogWithTableOnQ(q);
-            }
             else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_Z)
-            {
-                pF[0] = pV->z * D1OVER255;
-            }
+                pF[0] = pV->z;
             else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA_EXT)
             {
 				if(OGLRender.VLInfo.VColorPacked)
@@ -1285,12 +1286,12 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 					pF[0] = pC_1->a * D1OVER255;
             }
             else //GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT.
-            {
                 COPY_DATA(pF, FOG_EXT);
-            }
         }
         #undef COPY_DATA
         #undef COPY_DATA_DEF
+
+        pointer = (char*)pointer + stride;
     }
 
     OGLRender.Mode = glmode;

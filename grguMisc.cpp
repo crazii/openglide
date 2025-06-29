@@ -98,7 +98,7 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     Glide.State.ClipMaxY = maxy;
     // calculate the corresponding OpenGL coords
     // (the multiplication has to come first because the values are integers)
-    const FxU32& x = OpenGL.ClipOffsetX, &y = OpenGL.ClipOffsetY;
+    const FxU32& x = OpenGL.ViewOffsetX, &y = OpenGL.ViewOffsetY;
     const float& scalex = OpenGL.ScaleX, &scaley = OpenGL.ScaleY;
     OpenGL.ClipMinX = x + scalex * minx;
     OpenGL.ClipMaxX = x + scalex * maxx;
@@ -106,37 +106,7 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     OpenGL.ClipMaxY = y + scaley * maxy;
     LOGD(MISC, "grClipWindow - OpenGL ( %d, %d, %d, %d )\n", OpenGL.ClipMinX, OpenGL.ClipMinY, OpenGL.ClipMaxX, OpenGL.ClipMaxY );
 
-    glMatrixMode( GL_PROJECTION );
-    glLoadIdentity();
-
-    if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
-    {
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                 Glide.State.ClipMinY, Glide.State.ClipMaxY,
-                 OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
-                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-        // Used for the buffer clearing
-        glScissor( OpenGL.ClipMinX, OpenGL.ClipMinY,
-                   OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                   OpenGL.ClipMaxY - OpenGL.ClipMinY );
-    }
-    else
-    {
-        glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                 Glide.State.ClipMaxY, Glide.State.ClipMinY,
-                 OpenGL.ZNear, OpenGL.ZFar );
-        glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
-                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-        // Used for the buffer clearing
-        glScissor( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
-                   OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                   OpenGL.ClipMaxY - OpenGL.ClipMinY );
-    }
-
-    glMatrixMode( GL_MODELVIEW );
+    UpdateProjectionViewport(true);
 }
 
 //*************************************************
@@ -306,8 +276,18 @@ guMovieSetName( const char *name )
 FX_ENTRY void FX_CALL 
 grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
 {
-    LOGE(MISC, "grViewport not implemented.\n");
+    LOGE(MISC|DEFAULT|GLIDE3X, "grViewport %d %d %d %d.\n", x, y , width, height);
+    grClipWindow(x, y, x+width, y+height);
 }
+
+FX_ENTRY void FX_CALL 
+grCoordinateSpace( GrCoordinateSpaceMode_t mode )
+{
+    LOGE(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace %d.\n", mode);
+    Glide.State.v3.CS = mode;
+    UpdateProjectionViewport(false);
+}
+
 
 FX_ENTRY void FX_CALL 
 grStippleMode( GrStippleMode_t mode )
@@ -319,13 +299,6 @@ FX_ENTRY void FX_CALL
 grStipplePattern( GrStipplePattern_t mode )
 {
     LOGE(NOTDONE|MISC|DEFAULT, "grStipplePattern not implemented.\n" );
-}
-
-FX_ENTRY void FX_CALL 
-grCoordinateSpace( GrCoordinateSpaceMode_t mode )
-{
-    LOGE(MISC|DEFAULT, "grCoordinateSpace not implemented.\n");
-    Glide.State.v3.CS = mode;   
 }
 
 #endif

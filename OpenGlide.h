@@ -237,8 +237,10 @@ struct OpenGLStruct
     FxU32                   ClipMaxX;
     FxU32                   ClipMinY;
     FxU32                   ClipMaxY;
-    FxU32                   ClipOffsetX; //move to center
-    FxU32                   ClipOffsetY;
+    FxU32                   ViewOffsetX; //move to center
+    FxU32                   ViewOffsetY;
+    FxU32                   ViewWidth;
+    FxU32                   ViewHeight;
     float                   ScaleX;
     float                   ScaleY;
     GLuint                  Refresh;
@@ -294,6 +296,7 @@ void LFB_Close();
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.
 void EnableGLTexture(int tmu, bool enable);
+void UpdateProjectionViewport(bool scissor);
 
 int DetectMMX();
 

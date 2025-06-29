@@ -17,7 +17,7 @@
 #include "PGTexture.h"
 #include "PGUTexture.h"
 
-#define TEXMEM_ALIGNMENT 16
+#define TEXMEM_ALIGNMENT 8
 
 static bool TexSourced[OG_NUM_TMU];
 
@@ -44,6 +44,8 @@ grTexMinAddress( GrChipID_t tmu )
 FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu )
 {
+    #if 0 //seems that clients only use tmu0 to download mipmaps.
+
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return 0;
@@ -52,6 +54,16 @@ grTexMaxAddress( GrChipID_t tmu )
     #define SAFE_PADDING 16 //RTCW write at the end exceeding some bytes, don't know why. update: additional TEXMEM_ALIGNMENT added to texmem
     return Textures[tmu]->GetTMUEndAddr() - SAFE_PADDING;
     #undef SAFE_PADDING
+
+    #else
+
+    if ( tmu >= 1 )
+    {
+        return 0;
+    }
+    return TexDB_Instance->GetMemSize();
+
+    #endif
 }
 
 //*************************************************
