@@ -157,10 +157,6 @@ bool InitWindow( FxU hWnd )
     LOGM(INIT, "MMX is %s\n", GLExt.MMXEnable ? "present" : "not present" );
     LOGM(INIT, LOG_SEPARATE );
 
-    LOGM(INIT, LOG_SEPARATE );
-    LOGM(INIT, "** Glide Calls **\n" );
-    LOGM(INIT, LOG_SEPARATE );
-
     return true;
 }
 
@@ -274,6 +270,10 @@ void InitOpenGL( void )
     //clear textures: after context switch, texture names are reset, and there will be conflicts, i.e.
     //removing existing tex record later will erase newly created client textures!
     TexDB_Instance->Clear();
+
+    int aux = -1;
+    glGetIntegerv(GL_AUX_BUFFERS, &aux);
+    LOGD(INIT, "GL_AUX_BUFFERS=%d\n",aux);
 }
 
 void EnableGLTexture(int tmu, bool enable)
@@ -358,6 +358,4 @@ void UpdateProjectionViewport(bool scissor)
                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
     }
-
-    glMatrixMode( GL_MODELVIEW );
 }

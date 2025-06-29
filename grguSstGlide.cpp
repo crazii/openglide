@@ -398,6 +398,9 @@ grSstWinOpen(   FxU hwnd,
     //LFB_Open(); not working for multiple contexts, moved to lfblock (delayed after actual context present)
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
+    LOGM(INIT, LOG_SEPARATE );
+    LOGM(INIT, "** Glide Calls **\n" );
+    LOGM(INIT, LOG_SEPARATE );
 
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
