@@ -50,7 +50,7 @@ static FxBool                  LFB_Inited;
 static FxU16*                  LFB_Data;
 static FxU16*                  LFB_Backup;
 static FxU32                   LFB_Size;
-static FxU32                   LFB_Stride;
+static FxU32                   LFB_Stride; //stride in FxU16, not in bytes
 
 static FxU16 constDepth = 0;
 static GrAlpha_t constAlpha = 0xFF;
@@ -177,7 +177,6 @@ static FxBool LFB_LockImpl(GrBuffer_t buffer, GrOriginLocation_t ori, GLuint glt
         glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
 
         //copy
-        glFinish();
         glReadBuffer( (buffer == GR_BUFFER_BACKBUFFER || buffer == GR_BUFFER_DEPTHBUFFER || buffer == GR_BUFFER_ALPHABUFFER)
                     ? GL_BACK : GL_FRONT );
         glBindTexture(GL_TEXTURE_2D, isDepth ? LFBDepthTexture : LFBTexture);
@@ -370,7 +369,7 @@ void LFB_Open()
     }
 
     LFB_Size = ReadTexWidth*ReadTexHeight;
-    LFB_Stride = ReadTexWidth*sizeof(FxU16);
+    LFB_Stride = ReadTexWidth;
 
     LFB_Inited = FXTRUE;
     tmpBuf = new FxU32[ OpenGLWindowTotalPixels ];
@@ -422,8 +421,8 @@ void LFB_Open()
 
     glBindTexture( GL_TEXTURE_2D, 0 );
 
-    ZeroMemory( LFB_Data, LFB_Size * 2 );
-    ZeroMemory( LFB_Backup, LFB_Size * 2 );
+    for(FxU32 i = 0; i < LFB_Size; ++i)
+        LFB_Data[i] = LFB_Backup[i] = BLUE_SCREEN;
 
     fake_tex = new FakePGTexture(0, TexDB_Instance);
 }
@@ -505,12 +504,7 @@ grLfbLock( GrLock_t dwType,
             return FXFALSE;
 
         if(SrcBuffer.Lock)
-            memcpy(LFB_Backup, LFB_Data, LFB_Size*sizeof(FxU16));
-        else
-        {
-            for(FxU32 i = 0; i < LFB_Size; ++i)
-                LFB_Data[i] = LFB_Backup[i] = BLUE_SCREEN;
-        }
+            memcpy(LFB_Backup, LFB_Data, LFB_Stride*sizeof(FxU16)*Glide.WindowHeight);
 
         lfbInfo->lfbPtr = DstBuffer.Address = LFB_Data;
         DstBuffer.Lock            = true;
@@ -539,13 +533,17 @@ grLfbLock( GrLock_t dwType,
                 return FXFALSE;
             }
             FxU16* tmp = (FxU16*)tmpBuf;
-            for(FxU32 i = 0; i < LFB_Size; ++i)
+
+            for(FxU32 i = 0; i < Glide.WindowHeight; ++i)
             {
-                if(LFB_Data[i] == LFB_Backup[i])
+                for(FxU32 j = 0; j < Glide.WindowWidth; ++j)
                 {
-                    LFB_Data[i] = LFB_Backup[i] = tmp[i];
+                    int idx = i*LFB_Stride+j;
+                    if(LFB_Data[idx] == LFB_Backup[idx])
+                        LFB_Data[idx] = tmp[idx];
+                    LFB_Backup[idx] = tmp[idx];
                 }
-            }
+            } 
         }
 
         lfbInfo->lfbPtr = SrcBuffer.Address = LFB_Data;
@@ -557,7 +555,7 @@ grLfbLock( GrLock_t dwType,
     }
 
     lfbInfo->writeMode = dwWriteMode;
-    lfbInfo->strideInBytes = LFB_Stride;
+    lfbInfo->strideInBytes = LFB_Stride*sizeof(FxU16);
 
     return FXTRUE;
 }
@@ -570,55 +568,64 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
     if ( !(dwType & GR_LFB_WRITE_ONLY) )
     {
-        if ( SrcBuffer.Lock )
-        {
-            SrcBuffer.Lock = false;
+        if ( !SrcBuffer.Lock )
+            return FXFALSE;
 
-            return FXTRUE; 
-        }
-        else
+        SrcBuffer.Lock = false;
+
+        for(FxU32 i = 0; i < Glide.WindowHeight; ++i)
         {
-            return FXFALSE; 
-        }
+            for(FxU32 j = 0; j < Glide.WindowWidth; ++j)
+            {
+                int idx = i*LFB_Stride+j;
+                if(!DstBuffer.Lock)
+                    LFB_Data[ idx ] = BLUE_SCREEN;
+                else
+                {
+                    if(LFB_Data[idx] == LFB_Backup[idx])
+                        LFB_Data[idx] = BLUE_SCREEN;
+                    LFB_Backup[idx] = BLUE_SCREEN;
+                }
+            }
+        } 
+        return FXTRUE; 
     }
 
     if ( ! DstBuffer.Lock )
-    {
         return FXFALSE;
-    }
     
     FxU32 maxx = 0,
         maxy = 0,
         minx = Glide.WindowWidth,
-        miny = Glide.WindowHeight,
-        ii,
-        x,
-        y;
+        miny = Glide.WindowHeight;
 
     const FxU32 alpha = (OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline) ? ((FxU32)constAlpha<<24) : 0;
-    for ( ii = 0, x = 0, y = 0; ii < LFB_Size; ii++ ) //TODO: LFB_Size incorrect for NPOT, needs stride
+
+    for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
     {
-        if ( DstBuffer.Address[ ii ] != LFB_Backup[ii] )
+        for(FxU32 x = 0; x < Glide.WindowWidth; ++x)
         {
-            if ( x > maxx ) maxx = x;
-            if ( y > maxy ) maxy = y;
-            if ( x < minx ) minx = x;
-            if ( y < miny ) miny = y;
+            FxU32 ii = y * LFB_Stride + x;
 
-            tmpBuf[ ii ] = alpha                       |  // A
-            ( DstBuffer.Address[ ii ] & 0x001F ) << 19 |  // B
-            ( DstBuffer.Address[ ii ] & 0x07E0 ) << 5  |  // G
-            ( DstBuffer.Address[ ii ] >> 8 );             // R
+            if ( LFB_Data[ ii ] != LFB_Backup[ii] )
+            {
+                if ( x > maxx ) maxx = x;
+                if ( y > maxy ) maxy = y;
+                if ( x < minx ) minx = x;
+                if ( y < miny ) miny = y;
+
+                tmpBuf[ ii ] = alpha                       |  // A
+                ( LFB_Data[ ii ] & 0x001F ) << 19 |  // B
+                ( LFB_Data[ ii ] & 0x07E0 ) << 5  |  // G
+                ( LFB_Data[ ii ] >> 8 );             // R
+                
+                if(!SrcBuffer.Lock)
+                    LFB_Data[ ii ] = BLUE_SCREEN;
+            } else
+                tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha);
             
-            //DstBuffer.Address[ ii ] = BLUE_SCREEN;
-        } else
-            tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha);
-
-        x++;
-        if ( x == Glide.WindowWidth )
-        {
-            x = 0;
-            y++;
+            if(SrcBuffer.Lock)
+                LFB_Backup[ii] = BLUE_SCREEN;
         }
     }
 
