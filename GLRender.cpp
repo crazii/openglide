@@ -172,9 +172,10 @@ void RenderFree( void )
     OGLRender.PColor2 = NULL;
     for(int i = 0; i < OG_NUM_TMU; ++i) //OK to delete NULL
         delete[] OGLRender.TexCoords[i];
+    memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
     delete[] OGLRender.Fogs;
     OGLRender.Fogs = NULL;
-    memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
+    
 #ifdef GLIDE3
     delete[] OGLRender.Glide3Vertices.Data;
     OGLRender.Glide3Vertices.Data = NULL;

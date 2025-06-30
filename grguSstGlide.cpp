@@ -377,14 +377,13 @@ grSstWinOpen(   FxU hwnd,
         return FXFALSE;
     }
 
-    Glide.WindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
     OpenGL.WaitSignal = (int)( 1000 / OpenGL.Refresh );
 
     OpenGL.ClipMinX = 0;
     OpenGL.ClipMinY = 0;
     OpenGL.ClipMaxX = OpenGL.WindowWidth;
     OpenGL.ClipMaxY = OpenGL.WindowHeight;
-    OpenGL.WindowTotalPixels = (FxU32)( OpenGL.ViewWidth * OpenGL.ViewHeight );
+
 
     LOGD(INIT, "color format=%x\n", cformat);
 

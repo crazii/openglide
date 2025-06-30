@@ -191,6 +191,12 @@ void InitOpenGL( void )
     glOrtho( 0, Glide.WindowWidth, 0, Glide.WindowHeight, OpenGL.ZNear, OpenGL.ZFar );
     glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
     glScissor( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
+    glDrawBuffer(GL_FRONT);
+    glClearColor(0,0,0,1);
+    glClearDepth(1.0f);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    glDrawBuffer(GL_BACK);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 
     glMatrixMode( GL_MODELVIEW );
     glLoadIdentity( );

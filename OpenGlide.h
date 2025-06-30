@@ -180,7 +180,6 @@ struct GlideStruct
     // Frame Buffer Stuff
     FxU32                   WindowWidth;
     FxU32                   WindowHeight;
-    FxU32                   WindowTotalPixels; 
     int                     NumBuffers;
     int                     AuxBuffers;
     FxU8                    FogTableData[GR_FOG_TABLE_SIZE*2]; //hack for vc6, lacks __declspec(align)
@@ -216,7 +215,6 @@ struct OpenGLStruct
     FxU32                   DesktopHeight;
     GLsizei                 WindowWidth;
     GLsizei                 WindowHeight;
-    FxU32                   WindowTotalPixels;
     GLfloat                 Gamma;
     OGLStateT<GLfloat>      AlphaReferenceValue;
     OGLStateT<GLenum>       AlphaTestFunction;
