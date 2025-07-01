@@ -176,7 +176,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
     }
 
-    OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
+    OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
 #ifndef GLIDE3
@@ -429,7 +429,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
                                   OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
     }
 
-    OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
+    OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 
     if ( OpenGL.Blend )
         glEnable( GL_BLEND );
@@ -469,7 +469,7 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     else
         glDisable(GL_ALPHA_TEST);
 
-    OpenGL_EnableTMUs( OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
+    OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
 //*************************************************

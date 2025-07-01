@@ -46,7 +46,8 @@ TexDB::TexDB( unsigned int MemorySize )
 {
     memSize = MemorySize;
     numberOfTexSections = MemorySize >> ADDR_SHIFT; 
-    memory = new FxU8[MemorySize];
+    data = new FxU8[MemorySize+64]; //the alignment is not really necessary.
+    memory = (FxU8*)ALIGN((FxU)data, 64);
 
     m_first = new TexDBData[ numberOfTexSections ];
 }
@@ -55,7 +56,7 @@ TexDB::~TexDB( void )
 {
     Clear();
     delete[] m_first;
-    delete[] memory;
+    delete[] data;
 }
 
 const TexDB::Record * TexDB::Find(FxU32 startAddress)
@@ -79,6 +80,10 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
     FxU32   end_sect;
 
     stt_sect = startAddress >> ADDR_SHIFT;
+    
+    //debug
+    //LOGD(UTEX, "wipe range %x %x\n", startAddress, endAddress);
+    //memset(memory + startAddress, 0, endAddress-startAddress);
 
     if(ref && ref->startAddress == startAddress && ref->endAddress >= endAddress) //this record covers the range, erase it only
     {

@@ -327,21 +327,13 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 
     if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
-#ifdef GLIDE3
-        if ( Glide.State.FogMode == GR_FOG_WITH_TABLE_ON_Q )
-#else
         if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
-#endif
         {
             pF[0] = FogWithTableOnQ(a->oow);
             pF[1] = FogWithTableOnQ(b->oow);
             pF[2] = FogWithTableOnQ(c->oow);
         }
-#ifdef GLIDE3
-        else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA_EXT)
-#else
         else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA)
-#endif
         {
             pF[0] = a->a * D1OVER255;
             pF[1] = b->a * D1OVER255;
@@ -349,9 +341,9 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
         }
         else //GR_FOG_WITH_ITERATED_Z
         {
-            pF[0] = a->z * D1OVER255;
-            pF[1] = b->z * D1OVER255;
-            pF[2] = c->z * D1OVER255;
+            pF[0] = a->z * D1OVER65535;
+            pF[1] = b->z * D1OVER65535;
+            pF[2] = c->z * D1OVER65535;
         }
 
 //        if ( Glide.State.FogMode & GR_FOG_ADD2 )
@@ -410,7 +402,7 @@ void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     }
     
     OGLRender.PrimitiveCount++;
-    LOGD(OPENGL_DEBUG, "Render::AddTriangle" );
+    //LOGD(OPENGL_DEBUG, "Render::AddTriangle" );
 }
 
 void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
@@ -525,8 +517,21 @@ void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
 
     if ( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
     {
-        pF[0] = FogWithTableOnQ(a->oow);
-        pF[1] = FogWithTableOnQ(b->oow);
+        if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
+        {
+            pF[0] = FogWithTableOnQ(a->oow);
+            pF[1] = FogWithTableOnQ(b->oow);
+        }
+        else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA)
+        {
+            pF[0] = a->a * D1OVER255;
+            pF[1] = b->a * D1OVER255;
+        }
+        else //GR_FOG_WITH_ITERATED_Z
+        {
+            pF[0] = a->z * D1OVER65535;
+            pF[1] = b->z * D1OVER65535;
+        }
 
         if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
@@ -713,9 +718,8 @@ static inline void Render_Internal_DrawPrimitives()
 
         if(OpenGL.ActiveTMUs)
         {
-            glEnable(GL_TEXTURE_COORD_ARRAY_EXT);
-            if (GLExt._GL_ARB_multitexture)
-            {
+            glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+            #if 0 //there is a bug in OGL driver (nvdia 470xx linux) that if GL_TEXTURE0_ARB is activated at last, then GL_TEXTUREn_ARB will be lost
                 for(int i = 1; i < OpenGL.ActiveTMUs; ++i)
                 {
                     p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
@@ -723,11 +727,18 @@ static inline void Render_Internal_DrawPrimitives()
                     p_glTexCoordPointerEXT(4, GL_FLOAT, sizeof(TexStrq), OGLRender.VertexCount, OGLRender.TexCoords[i]);
                 }
                 p_glClientActiveTexture(GL_TEXTURE0_ARB);
-            }
             p_glTexCoordPointerEXT(4, GL_FLOAT, sizeof(TexStrq), OGLRender.VertexCount, OGLRender.TexCoords[0]);
+            #else
+            for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            {
+                p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
+                //TODO: for Glie2/3 compatibility, don't need r/q, always do perspective divide
+                p_glTexCoordPointerEXT(4, GL_FLOAT, sizeof(TexStrq), OGLRender.VertexCount, OGLRender.TexCoords[i]);
+            }
+            #endif
         }
         else
-            glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
+            glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
 
         if (GLExt._GL_EXT_fog_coord && OpenGL.Fog
 #if defined(GLIDE3) && OG_FOG_EXT
@@ -871,7 +882,7 @@ void RenderDrawPrimitives( )
             {
                 p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color2);
             }
-            glDisable(GL_TEXTURE_COORD_ARRAY_EXT);
+            glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
             glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
             p_glDrawArraysEXT( OGLRender.Mode, 0, OGLRender.VertexCount );
         }
@@ -921,7 +932,7 @@ void RenderDrawPrimitives( )
             OGLRender.MaxSequencedTriangles = OGLRender.PrimitiveCount;
         }
     }
-    LOGD(DRAW, "Render::RenderDrawPrimitives" );
+    //LOGD(DRAW, "Render::RenderDrawPrimitives" );
 
     OGLState::apply_all();
     OGLRender.VertexCount = 0;

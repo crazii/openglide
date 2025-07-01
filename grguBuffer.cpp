@@ -72,7 +72,7 @@ grBufferSwap( int swap_interval )
     LOGD(PARTDONE|BUFFER, "grBufferSwap( %d )\n", swap_interval );
 
     RenderDrawPrimitives( );
-    glFlush( );
+    //glFlush( );
 
     static float Temp = 1.0f;
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))

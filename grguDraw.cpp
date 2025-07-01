@@ -22,7 +22,7 @@
 FX_ENTRY void FX_CALL
 grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
 {
-    LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
+    //LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
 
     RenderAddTriangle( a, b, c, true );
 
@@ -286,6 +286,9 @@ FX_ENTRY void FX_CALL
 grGlideSetVertexLayout( const void *layout )
 {
     if(!layout) return;
+    
+    RenderDrawPrimitives( );
+
     memcpy(&Glide.v3.VLayout, layout, sizeof(Glide.v3.VLayout));
     Glide.v3.VLayoutDirty = FXTRUE;
 }
@@ -298,6 +301,9 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
         LOGE(DEFAULT|GLIDE3X|DRAW, "grVertexLayout: invalid parameters. param=%d offset=%d mode=%d\n", param, offset, mode);
         return;
     }
+
+    RenderDrawPrimitives( );
+
     Glide.v3.VLayout[param].offset = offset;
     Glide.v3.VLayout[param].enabled = (mode == GR_PARAM_ENABLE);
     Glide.v3.VLayoutDirty = FXTRUE;

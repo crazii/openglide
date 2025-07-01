@@ -27,6 +27,11 @@
 #define OPENGLFOGTABLESIZE      64 * 1024
 #define VERTEX_LAYOUT_NUM       96
 
+#ifdef GLIDE3
+#define GR_FOG_WITH_TABLE GR_FOG_WITH_TABLE_ON_Q
+#define GR_FOG_WITH_ITERATED_ALPHA GR_FOG_WITH_ITERATED_ALPHA_EXT
+#endif
+
 #define D1OVER255               0.003921568627451f      // 1 / 255
 #define D1OVER65536             0.0000152587890625f     // 1 / 65536
 #define D1OVER65535             0.000015259021896696421759365224689097f     // 1 / 65535
@@ -301,14 +306,5 @@ int DetectMMX();
 #define OpenGL_IsAlphaTest_Enable() (OpenGL.AlphaTexture && (OpenGL.AlphaTestFunction != GL_ALWAYS))
 
 #define OpenGL_EnableTMU(tmu, _enable) do {if(OpenGL.ActiveTMUBits[tmu] != (bool)(_enable)) EnableGLTexture(tmu, (_enable)); } while(0)
-
-#define OpenGL_EnableTMUs(_enable) do { \
-    bool enable = _enable; \
-    int count = 0; \
-    for(int i = 0; i < OG_NUM_TMU; ++i) \
-        if( Glide.ValidTMUBits[i] ) count = i+1; /*ignore gaps*/\
-    for(int j = 0; j < count; ++j) \
-        OpenGL_EnableTMU(j, (enable)); \
-} while(0)
 
 #endif

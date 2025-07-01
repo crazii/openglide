@@ -397,7 +397,7 @@ void SwapBuffers(int swap_interval)
     if(last_interval != swap_interval)
     {
         if(p_wglSwapIntervalEXT && GLExt._WGL_EXT_swap_control)
-            p_wglSwapIntervalEXT(swap_interval);
+            p_wglSwapIntervalEXT(max(1,swap_interval));
         last_interval = swap_interval;
     }
     SwapBuffers(hDC);

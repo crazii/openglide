@@ -72,6 +72,7 @@ private:
     unsigned int memSize;
     FxU8*        memory;
     TexDBData*   m_first;
+    FxU8*        data; //actual data allocated
 };
 
 extern TexDB* TexDB_Instance;

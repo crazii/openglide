@@ -121,8 +121,8 @@ typedef void (*ExtFn)();
 #define CLAMP(x, _min, _max) min(_max, max(x, _min))
 #define CLAMP01(x) CLAMP(x, 0 , 1)
 
-#define ALIGN(x,a) ((x+(a)-1)&(~(a-1)))
-
+#define ALIGN(x,a) (((x)+(a)-1)&(~(a-1)))
+#define ALIGNUP(x, a) ((x)&(~(a-1)))
 
 //get path of current dll/so
 bool GetLocalPath(char* buf, unsigned int size);

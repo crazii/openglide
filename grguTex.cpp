@@ -29,10 +29,17 @@ static bool TexSourced[OG_NUM_TMU];
 FX_ENTRY FxU32 FX_CALL
 grTexMinAddress( GrChipID_t tmu )
 {
+    #if 0
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return 0;
     }
+    #else
+    if ( tmu >= 1 )
+    {
+        return 0;
+    }
+    #endif
 
     LOGD(DONE|TEXTURE, "grTexMinAddress( %d ) = %d\n", tmu, Textures[tmu]->GetTMUStartAddr());
     return Textures[tmu]->GetTMUStartAddr();
@@ -44,24 +51,25 @@ grTexMinAddress( GrChipID_t tmu )
 FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu )
 {
-    #if 0 //seems that clients only use tmu0 to download mipmaps.
+    #if 0
 
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return 0;
     }
     LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
-    #define SAFE_PADDING 16 //RTCW write at the end exceeding some bytes, don't know why. update: additional TEXMEM_ALIGNMENT added to texmem
-    return Textures[tmu]->GetTMUEndAddr() - SAFE_PADDING;
-    #undef SAFE_PADDING
+
+    return Textures[tmu]->GetTMUEndAddr();
 
     #else
+
+    LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, tmu >= 1 ? 0 : Textures[tmu]->GetTMUEndAddr() );
 
     if ( tmu >= 1 )
     {
         return 0;
     }
-    return TexDB_Instance->GetMemSize();
+    return Textures[tmu]->GetTMUEndAddr() ;
 
     #endif
 }
@@ -76,8 +84,6 @@ grTexSource( GrChipID_t tmu,
              GrTexInfo  *info )
 {
 
-    LOGD(DONE|TEXTURE, "grTexSource( %d, %d, %d, --- )\n", tmu, startAddress, evenOdd );
-
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
@@ -85,8 +91,10 @@ grTexSource( GrChipID_t tmu,
 
     RenderDrawPrimitives( );
 
+    LOGD(DONE|TEXTURE, "grTexSource( %d, %x, %d, --- )\n", tmu, startAddress, evenOdd );
+
     Textures[tmu]->Source( startAddress, evenOdd, info );
-    //this will cause clamp/min/mag ping-poing, MakeReady will be called on Render.
+    //this will cause clamp/min/mag ping-pong, MakeReady will be called on Render.
     //TexSourced[tmu] = Textures[tmu]->MakeReady( );
     TexSourced[tmu] = Textures[tmu]->IsValid();
 
@@ -108,7 +116,7 @@ grTexTextureMemRequired( FxU32 dwEvenOdd, GrTexInfo *texInfo )
     LOGD(DONE, "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
 
 
-    return ALIGN( PGTexture::TextureMemRequired( dwEvenOdd, texInfo ), TEXMEM_ALIGNMENT) + TEXMEM_ALIGNMENT;
+    return ALIGN( PGTexture::TextureMemRequired( dwEvenOdd, texInfo ), TEXMEM_ALIGNMENT);
 }
 
 //*************************************************
@@ -135,8 +143,6 @@ grTexDownloadMipMap( GrChipID_t tmu,
         return;
     }
 
-    RenderDrawPrimitives( );
-
     //info->smallLod = info->largeLod;
     Textures[tmu]->DownloadMipMap( startAddress, evenOdd, info );
 }
@@ -156,27 +162,8 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
     LOGD(PARTDONE|TEXTURE, "grTexDownloadMipMapLevel( %d, a=%x, %d, %d, %d, %d, %d, %lu )\n",
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
 
-
-    if ( ( tmu >- OpenGL.MultiTextureTMUs ) )
-    {
-        return;
-    }
-
-    GrTexInfo info;
-
-#ifndef GLIDE3
-    info.smallLod       = thisLod;
-    info.largeLod       = largeLod;
-    info.aspectRatio    = aspectRatio;
-#else
-    info.smallLodLog2   = thisLod;
-    info.largeLodLog2   = largeLod;
-    info.aspectRatioLog2= aspectRatio;
-#endif
-    info.format         = format;
-    info.data           = data;
-
-    Textures[tmu]->DownloadMipMapPartial( startAddress, evenOdd, &info, 0, texInfo[ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(thisLod) ].height);
+    grTexDownloadMipMapLevelPartial(tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data,
+         0, texInfo[ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(thisLod) ].height);
 }
 
 //*************************************************
@@ -378,7 +365,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
 #endif
     texInfo.format      = fmt;
 
-    return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), TEXMEM_ALIGNMENT) + TEXMEM_ALIGNMENT;
+    return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), TEXMEM_ALIGNMENT);
 }
 
 //*************************************************
@@ -505,9 +492,16 @@ grTexCombine( GrChipID_t tmu,
     Glide.State.TextureCombineRGBInvert[tmu] = rgb_invert;
     Glide.State.TextureCombineAInvert[tmu]   = alpha_invert;
 
-    Glide.ValidTMUBits[tmu] =  TexSourced[tmu] &&
+    Glide.ValidTMUBits[tmu] = TexSourced[tmu] &&
         ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
     OpenGL_EnableTMU(tmu, Glide.ValidTMUBits[tmu]);
+
+    if(Glide.ValidTMUBits[tmu+1])
+    {
+        bool upstream = !(rgb_function == GR_COMBINE_FUNCTION_LOCAL &&
+            (alpha_function == GR_COMBINE_FUNCTION_LOCAL || alpha_function == GR_COMBINE_FUNCTION_LOCAL_ALPHA));
+        OpenGL_EnableTMU(tmu+1, OpenGL.ActiveTMUBits[tmu] && upstream);
+    }
 }
 
 //*************************************************

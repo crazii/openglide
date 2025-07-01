@@ -142,6 +142,8 @@ bool InitWindow( FxU hWnd )
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OG_NUM_TMU));
     #endif
 
+    LOGM(INIT, "Enabled TMU count: %d\n", OpenGL.MultiTextureTMUs);
+
     ////////////////////////////////////////////////////////////////////////////////////
     //pure logs
     LOGM(INIT, LOG_SEPARATE );
@@ -294,14 +296,41 @@ void EnableGLTexture(int tmu, bool enable)
     {
         glEnable(GL_TEXTURE_2D);
         LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
+
+        for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
+        {
+            if(Glide.ValidTMUBits[i])
+            {
+                bool cascade = !(Glide.State.TextureCombineCFunction[i-1] == GR_COMBINE_FUNCTION_LOCAL &&
+                        (Glide.State.TextureCombineAFunction[i-1] == GR_COMBINE_FUNCTION_LOCAL || 
+                        Glide.State.TextureCombineAFunction[i-1] == GR_COMBINE_FUNCTION_LOCAL_ALPHA)
+                    );
+                if(cascade)
+                {
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
+                    glEnable(GL_TEXTURE_2D);
+                    OpenGL.ActiveTMUBits[i] = true;
+                }
+            }
+        }
     }
     else
     {
         glDisable(GL_TEXTURE_2D);
         LOGD(TEXTURE, "disable texture at tmu: %d\n", tmu);
+
+        //cascade(combine)
+        for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
+        {
+            p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
+            glDisable(GL_TEXTURE_2D);
+            OpenGL.ActiveTMUBits[i] = false;
+        }
     }
 
     //always restore to default slot
+    if(tmu == 0 && OpenGL.MultiTextureTMUs)
+        p_glActiveTextureARB(GL_TEXTURE0_ARB);
     if(tmu != 0)
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
 
