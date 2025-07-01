@@ -496,6 +496,8 @@ grTexCombine( GrChipID_t tmu,
         ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
     OpenGL_EnableTMU(tmu, Glide.ValidTMUBits[tmu]);
 
+    //Note: although OpenGL_EnableTMU will do cascade, but 
+    //it may skip the processing by check the ActiveTMUBits first, so here do the cascading manually.
     if(Glide.ValidTMUBits[tmu+1])
     {
         bool upstream = !(rgb_function == GR_COMBINE_FUNCTION_LOCAL &&

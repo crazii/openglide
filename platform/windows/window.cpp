@@ -20,6 +20,7 @@
 #include <stdio.h>
 
 #include "OpenGlide.h"
+#include <winuser.h>
 #include "GLExtensions.h"
 #include "platform/window.h"
 #include "platform/openglext.h"
@@ -32,6 +33,7 @@ static PFNWGLCREATECONTEXTATTRIBSARB p_wglCreateContextAttribsARB = NULL;
 //create window for CREATE_WINDOW_TESTINGMODE
 //otherwise might crash on client quaility settings switching.
 #define CREATE_WINDOW 1
+#define HOOK_WNDPROC 1
 
 
 ThreadLocal HGLRC hTLRC;
@@ -61,6 +63,22 @@ static WNDCLASS testmode_cls;
 static HWND testmode_wnd;
 static ATOM testmode_clsreg;
 static HWND oldActiveWnd;
+#endif
+
+#if HOOK_WNDPROC
+WNDPROC oldWndProc;
+LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if(uMsg == WM_WINDOWPOSCHANGING)
+    {
+        WINDOWPOS* wps = (WINDOWPOS*)lParam;
+        wps->flags |= SWP_NOMOVE | SWP_NOSIZE;
+        //wps->flags &= ~(SWP_FRAMECHANGED|SWP_DRAWFRAME);
+        return 0;
+    }
+    else
+        return oldWndProc(hwnd, uMsg, wParam, lParam);
+}
 #endif
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
@@ -233,6 +251,10 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     ReleaseDC( NULL, pDC );
 
+#if HOOK_WNDPROC
+    if(hwnd != testmode_wnd && full_screen != 1)
+        oldWndProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProc);
+#endif
     ENSURE_GLCONTEXT();
     return true;
 }
@@ -283,16 +305,38 @@ void FinaliseOpenGLWindow( void)
         UnregisterClass(testmode_classname, testmode_cls.hInstance);
         testmode_clsreg = 0;
     }
-    SetActiveWindow(oldActiveWnd); //restore active window or may crash on some clients
+    if(oldActiveWnd)
+        SetActiveWindow(oldActiveWnd); //restore active window or may crash on some clients
     oldActiveWnd = NULL;
 #endif
     hWND = NULL;
 }
 
+extern "C"
+{
+    extern BOOL IsCDSHooked();
+    extern DWORD DesktopWidth;
+    extern DWORD DesktopHeight;
+    extern DWORD DesktopColorDepth;
+}
+
 void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
 {
     if(full_screen == 0 || full_screen == 2) //windowed, or force desktop
-        ResetScreenMode();
+    {
+        if(!IsCDSHooked())
+        {
+            DEVMODE m;
+            EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
+            LONG w = m.dmPelsWidth;
+            LONG h = m.dmPelsHeight;
+            HDC hDC = GetDC(NULL);
+            LONG bpp = GetDeviceCaps(hDC, BITSPIXEL);
+            ReleaseDC(NULL, hDC);
+            if(w != DesktopWidth || h != DesktopHeight || bpp != DesktopColorDepth)
+                ResetScreenMode();
+        }
+    }
 
     if(fullscreen)
     {
@@ -548,13 +592,14 @@ FxBool MakeCurrent()
         return 0;
     }
 
+#if !HOOK_WNDPROC || 1 //still needs this for some clients to keep to window style (caption/borders)
     //client may resize window after grSstWinOpen, check it
     if((!full_screen || full_screen == 2) && !IsIconic(hWND))
     {
         static unsigned int tick = 0;
         static unsigned int lasttick = 0;
         tick = GetTickCount();
-        if(tick - lasttick >= 1000) //no need to check every time, don't care about overflow
+        if(tick - lasttick >= 100) //no need to check every time, don't care about overflow
         {
             //LOGD(INIT, "full_screen=%d\n", full_screen);
             RECT rect;
@@ -566,7 +611,7 @@ FxBool MakeCurrent()
             {
                 if(wrect.left != 0 || wrect.top != 0 || wrect.right != (int)OpenGL.DesktopWidth || wrect.bottom != (int)OpenGL.DesktopHeight)
                 {
-                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
+                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_FRAMECHANGED|SWP_NOREDRAW);
                     LOGD(INIT, "Set desktop %d %d %d %d\n", 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight);
                 }
             }
@@ -588,12 +633,13 @@ FxBool MakeCurrent()
                 int h = rect.bottom - rect.top;
                 int x = (workarea_w - w)/2;
                 int y = (workarea_h - h)/2;
-                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
+                SetWindowPos(hWND, HWND_NOTOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_FRAMECHANGED|SWP_NOREDRAW);
                 LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
             }
             lasttick = tick;
         }
     }
+#endif
 
     if(hCurrentRC == hTLRC)
         return true;
