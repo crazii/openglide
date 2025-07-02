@@ -94,7 +94,7 @@ void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
 				VirtualQuery(Thunk, &mbi, sizeof(MEMORY_BASIC_INFORMATION));
 				if (!VirtualProtect(mbi.BaseAddress, mbi.RegionSize, PAGE_READWRITE, &mbi.Protect))
                 {
-                    LOGD(INIT, "VirtualProtect failed.\n");
+                    //LOGD(INIT, "VirtualProtect failed.\n");
 					return NULL;
                 }
 
@@ -104,8 +104,8 @@ void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
                 ULONG dwDummy = 0;
 				if (VirtualProtect(mbi.BaseAddress, mbi.RegionSize, mbi.Protect, &dwDummy))
 					return oriFunc;
-                else
-                    LOGD(INIT, "VirtualProtect failed.\n");
+                //else
+                    //LOGD(INIT, "VirtualProtect failed.\n");
 			}
 
 			Thunk++;
@@ -114,7 +114,7 @@ void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
 
 		iid++;
 	}
-    LOGD(INIT, "hook %s failed.\n", name);
+    //LOGD(INIT, "hook %s failed.\n", name);
 	return NULL;
 }
 
@@ -206,13 +206,18 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
 #if HOOK_EDS
         EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
         oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, _EnumDisplaySettingsA);
-        oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, _EnumDisplaySettingsW);
+        oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings("EnumDisplaySettingsW", NULL, _EnumDisplaySettingsW);
 #endif
 
 #if HOOK_CDS
         oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings("ChangeDisplaySettingsA", NULL, _ChangeDisplaySettingsA);
         oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings("ChangeDisplaySettingsW", NULL, _ChangeDisplaySettingsW);
 #endif
+
+        if(oldEDSA) LOGD(INIT, "EnumDisplaySettingsA hooked.\n");
+        if(oldEDSW) LOGD(INIT, "EnumDisplaySettingsW hooked.\n");
+        if(oldCDSA) LOGD(INIT, "ChangeDisplaySettingsA hooked.\n");
+        if(oldCDSW) LOGD(INIT, "ChangeDisplaySettingsW hooked.\n");
 
         break;
 

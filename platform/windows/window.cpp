@@ -37,7 +37,7 @@
 //the other window, as the main window, gained foreground focus again. 
 //but that doesn't happen after hook ChangeDisplaySettings, IF there is other WINE app window exist.
 //needs to find the cause and better solution.
-#define FOREGROUND_FIXUP 0
+#define FOREGROUND_FIXUP 0 //not working properly, WIP.
 
 #define WGL_CONTEXT_FLAGS_ARB 0x2094 
 typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARB)(HDC dc, HGLRC share, const GLint *attribs);
@@ -735,21 +735,18 @@ BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
                 ShowWindow(hWnd, SW_HIDE);
                 //ShowWindow(hWnd, SW_SHOW);
 
-                int safecount = 256; //msg queue never empty in WINE?
+                int safecount = 256;
                 MSG msg;
                 while(PeekMessage(&msg, hWnd, 0, 0, PM_REMOVE) && (--safecount > 0))
                 {
-                    //LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); //0xF? WM_PAINT
                     TranslateMessage(&msg); 
                     DispatchMessage(&msg);
                 }
                 SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE|SWP_NOMOVE|SWP_SHOWWINDOW);
                 Sleep_millisec(50);
-                safecount = 256; //msg queue never empty in WINE?
-                //MSG msg;
+                safecount = 256;
                 while(PeekMessage(&msg, hWnd, 0, 0, PM_REMOVE) && (--safecount > 0))
                 {
-                    //LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); //0xF? WM_PAINT
                     TranslateMessage(&msg); 
                     DispatchMessage(&msg);
                 }

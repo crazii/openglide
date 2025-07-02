@@ -17,8 +17,6 @@
 #include "PGTexture.h"
 #include "PGUTexture.h"
 
-#define TEXMEM_ALIGNMENT 8
-
 static bool TexSourced[OG_NUM_TMU];
 
 // Functions
@@ -29,20 +27,24 @@ static bool TexSourced[OG_NUM_TMU];
 FX_ENTRY FxU32 FX_CALL
 grTexMinAddress( GrChipID_t tmu )
 {
-    #if 0
-    if ( tmu >= OpenGL.MultiTextureTMUs )
-    {
-        return 0;
-    }
-    #else
-    if ( tmu >= 1 )
-    {
-        return 0;
-    }
-    #endif
+    static int uma = CFG_GetInt("glide.UMA");
 
-    LOGD(DONE|TEXTURE, "grTexMinAddress( %d ) = %d\n", tmu, Textures[tmu]->GetTMUStartAddr());
-    return Textures[tmu]->GetTMUStartAddr();
+#ifdef GLIDE3
+    if(uma)
+    {
+        return 0;
+    }
+    else
+#endif
+    {
+        if ( tmu >= OpenGL.MultiTextureTMUs )
+        {
+            return 0;
+        }
+
+        LOGD(DONE|TEXTURE, "grTexMinAddress( %d ) = %d\n", tmu, Textures[tmu]->GetTMUStartAddr());
+        return Textures[tmu]->GetTMUStartAddr();
+    }
 }
 
 //*************************************************
@@ -51,27 +53,26 @@ grTexMinAddress( GrChipID_t tmu )
 FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu )
 {
-    #if 0
+    static int uma = CFG_GetInt("glide.UMA");
 
-    if ( tmu >= OpenGL.MultiTextureTMUs )
+#ifdef GLIDE3
+    if(uma)
     {
-        return 0;
+        if ( tmu >= 1 )
+            return 0;
+
+        return ALIGNUP(TexDB_Instance->GetMemSize() - 1, 32);
     }
-    LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
-
-    return Textures[tmu]->GetTMUEndAddr();
-
-    #else
-
-    LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, tmu >= 1 ? 0 : Textures[tmu]->GetTMUEndAddr() );
-
-    if ( tmu >= 1 )
+    else
+#endif
     {
-        return 0;
-    }
-    return Textures[tmu]->GetTMUEndAddr() ;
+        if ( tmu >= OpenGL.MultiTextureTMUs )
+            return 0;
 
-    #endif
+        LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
+
+        return Textures[tmu]->GetTMUEndAddr();
+    }
 }
 
 //*************************************************
@@ -116,7 +117,7 @@ grTexTextureMemRequired( FxU32 dwEvenOdd, GrTexInfo *texInfo )
     LOGD(DONE, "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
 
 
-    return ALIGN( PGTexture::TextureMemRequired( dwEvenOdd, texInfo ), TEXMEM_ALIGNMENT);
+    return ALIGN( PGTexture::TextureMemRequired( dwEvenOdd, texInfo ), OG_TEXALIGNMENT);
 }
 
 //*************************************************
@@ -369,7 +370,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
 #endif
     texInfo.format      = fmt;
 
-    return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), TEXMEM_ALIGNMENT);
+    return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), OG_TEXALIGNMENT);
 }
 
 //*************************************************

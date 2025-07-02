@@ -91,7 +91,7 @@ struct GlideGetTable
     { {0, 0, 0, 0,},                        1, VAL, }, //0x10 GR_NUM_POWER_OF_TWO_TEXTURES
     { {1, 0, 0, 0,},                        1, VAL, }, //0x11 GR_NUM_FB
     { {0, 0, 0, 0,},                        1, VAL, }, //0x12 GR_NUM_SWAP_HISTORY_BUFFER
-    { {(FxI)&OpenGL.MultiTextureTMUs, 0, 0, 0,}, 1, VAL, }, //0x13 GR_NUM_TMU
+    { {(FxI)&OpenGL.MultiTextureTMUs, 0, 0, 0,}, 1, LINK, }, //0x13 GR_NUM_TMU
     { {(FxI)&grBufferNumPending, 0, 0, 0,},      1, FUNC, }, //0x14 GR_PENDING_BUFFERSWAPS. safe to cast: stdcall no parameters, caller treat it as cdecl
     { {1, 0, 0, 0,},                        1, VAL, }, //0x15 GR_REVISION_FB
     { {1, 0, 0, 0,},                        1, VAL, }, //0x16 GR_REVISION_TMU
@@ -108,7 +108,7 @@ struct GlideGetTable
     { {0, 0, 0, 0,},                        1, VAL, }, //0x21 GR_STATS_TRIANGLES
     { {0, 0, 0, 0,},                        1, FAIL, }, //0x22 GR_SWAP_HISTORY
     { {0, 0, 0, 0,},                        1, VAL, }, //0x23 GR_SUPPORTS_PASSTHRU
-    { {2, 0, 0, 0,},                        1, VAL, }, //0x24 GR_TEXTURE_ALIGN
+    { {OG_TEXALIGNMENT, 0, 0, 0,},          1, VAL, }, //0x24 GR_TEXTURE_ALIGN
     { {0, 0, 0, 0,},                        2, VAL, }, //0x25 GR_VIDEO_POSITION ---------------------------------------- TODO
     { {(FxI)&GetViewport, 0, 0, 0,},        4, FUNC, }, //0x26 GR_VIEWPORT
     { {GR_WDEPTHVALUE_NEAREST, GR_WDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //0x27 GR_WDEPTH_MIN_MAX
@@ -174,7 +174,7 @@ grGetString( FxU32 pname )
     else if(pname == GR_RENDERER)
         return "Glide";
     else if(pname == GR_HARDWARE)
-        return "Voodoo5 5500 (tm)";
+        return "Voodoo3 (tm)"; //"Voodoo5 5500 (tm)"; //Voodoo2/3 works for RTCW (glide3x), but with some texture artifacts.
     else if(pname == GR_EXTENSION)
         return "TEXMIRROR"
     #if OG_FOG_EXT
@@ -190,11 +190,6 @@ grReset( FxU32 what )
 {
     if(what == GR_VERTEX_PARAMETER)
     {
-        // for(int i = 0; i < ARRAYSIZE(Glide.v3.VLayout); ++i)
-        // {
-        //     Glide.v3.VLayout[i].offset = 0;
-        //     Glide.v3.VLayout[i].enabled = false;
-        // }
         memset(Glide.v3.VLayout, 0, sizeof(Glide.v3.VLayout));
         Glide.v3.VLayoutDirty = FXTRUE;
     }

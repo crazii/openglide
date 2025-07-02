@@ -190,6 +190,12 @@ grGlideShutdown( void )
     grSstWinClose( );
     #endif
     DeleteAllContexts();
+
+#if GLIDE3
+    //dirty hack for NFS3 exit (probably WINE only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
+    if(context)
+        exit(0);
+#endif
 }
 
 //*************************************************
@@ -260,6 +266,7 @@ grGlideShamelessPlug( const FxBool on )
 //*************************************************
 //* Returns the number of Voodoo Boards Instaled
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY FxBool FX_CALL
 grSstQueryBoards( GrHwConfiguration *hwConfig )
 {
@@ -270,6 +277,7 @@ grSstQueryBoards( GrHwConfiguration *hwConfig )
 
     return FXTRUE;
 }
+#endif
 
 //*************************************************
 #ifdef GLIDE3
@@ -486,7 +494,7 @@ FX_ENTRY void FX_CALL
 grSstWinClose( void )
 #endif
 {
-    RenderDrawPrimitives( );
+    //RenderDrawPrimitives( );
 
     #ifdef GLIDE3
     LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
@@ -607,6 +615,7 @@ grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
 //*************************************************
 //* Returns the Hardware Configuration
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY FxBool FX_CALL
 grSstQueryHardware( GrHwConfiguration *hwconfig )
 {
@@ -627,6 +636,7 @@ grSstQueryHardware( GrHwConfiguration *hwconfig )
     }
     return FXTRUE;
 }
+#endif
 
 //*************************************************
 //* Selects which Voodoo Board is Active
@@ -644,6 +654,7 @@ grSstSelect( int which_sst )
 //*************************************************
 //* Returns the Screen Height
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY FxU32 FX_CALL
 grSstScreenHeight( void )
 {
@@ -666,6 +677,7 @@ grSstScreenWidth( void )
 
     return Glide.WindowWidth;
 }
+#endif
 
 //*************************************************
 //* Sets the Y Origin
@@ -688,6 +700,7 @@ grSstOrigin( GrOriginLocation_t  origin )
 
 }
 
+#ifndef GLIDE3
 //*************************************************
 FX_ENTRY void FX_CALL
 grSstPerfStats( GrSstPerfStats_t * pStats )
@@ -727,6 +740,7 @@ grSstVRetraceOn( void )
 
     return Glide.State.VRetrace;
 }
+#endif
 
 //*************************************************
 FX_ENTRY FxBool FX_CALL 
@@ -738,6 +752,7 @@ grSstIsBusy( void )
 
     return FXFALSE; 
 }
+
 
 //*************************************************
 FX_ENTRY FxBool FX_CALL
@@ -775,6 +790,7 @@ grSstControlMode( GrControl_t mode )
 //*************************************************
 //* Return the Value of the graphics status register
 //*************************************************
+#ifndef GLIDE3
 FX_ENTRY FxU32 FX_CALL 
 grSstStatus( void )
 {
@@ -800,6 +816,7 @@ grSstStatus( void )
 // 30:28    Number of swap buffers commands pending
 // 31       PCI interrupt generated ( not implemented )
 }
+#endif
 
 //*************************************************
 //* Returns when Glides is Idle

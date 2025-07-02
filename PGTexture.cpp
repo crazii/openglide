@@ -135,13 +135,13 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
 
     //some clients assumed unified texture memroy space,
     //they will sumup the spaces of each TMU, and use tmu0 to access the whole space
-    if ( end >= m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
+    if ( end > m_db->GetMemSize() ) //if ( mip_offset <= m_tmu_endaddr )
     {
-        LOGE(TEXTURE, "DownloadMipMap: mem out of range: a=%x s=%x e=%x f=%x w=%d h=%d tmu=%x,%x\n", 
+        LOGE(TEXTURE, "DownloadMipMap: mem out of range: a=%x s=%x e=%x f=%x w=%d h=%d texmem=%x,%x\n", 
             startAddress, size, end, info->format,
             texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].width, texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].height,
-            m_tmu_startaddr, m_tmu_endaddr);
-        size = min(size, m_db->GetMemSize()-1-startAddress);
+            0, m_db->GetMemSize());
+        size = min(size, m_db->GetMemSize()-startAddress);
     }
     
     // Any texture based on memory crossing this range
@@ -151,6 +151,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
     {
         r->mip_dirty_mask = MAKE_DIRTY_MASK(r->info.smallLod, r->info.largeLod);
+        //TexDB_TMU[m_tmu] = NULL; //invalidate
     }
     else
     {
@@ -227,17 +228,18 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
     FxU32 mip_offset = startAddress + LodOffset(evenOdd, info->smallLod, info);
     FxU32 mip_end = mip_offset+mip_size;
 
-    if(mip_end >= m_db->GetMemSize())
+    if(mip_end > m_db->GetMemSize())
     {
         LOGE(TEXTURE, "DownloadMipMapPartial: mem out of range: a=%x s=%x mipa=%x, mipe=%x fmt=%x aspect=%x, lod=%x texmem=%x,%x\n", 
-            startAddress, mip_size, mip_offset, mip_end, info->format, info->aspectRatio, info->smallLod, 0, m_db->GetMemSize()-1);
-        mip_size = min(mip_size, m_db->GetMemSize() - 1 - mip_offset);
+            startAddress, mip_size, mip_offset, mip_end, info->format, info->aspectRatio, info->smallLod, 0, m_db->GetMemSize());
+        mip_size = min(mip_size, m_db->GetMemSize() - mip_offset);
     }
 
     const TexDB::Record* r = m_db->Find(startAddress);
     if(r && r->endAddress == mip_end  && r->info.format == info->format && r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
     {
         r->mip_dirty_mask |= (1<<info->smallLod);
+        //TexDB_TMU[m_tmu] = NULL; //invalidate
     }
     else
     {
@@ -309,7 +311,7 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 
     m_wAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].w;
     m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
-    m_valid = ( ( m_startAddress + TextureMemRequired( evenOdd, info ) ) < m_db->GetMemSize() );
+    m_valid = ( ( m_startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
     if(!m_valid)
         LOGE(TEXTURE, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, 
             m_startAddress + TextureMemRequired( evenOdd, info ), m_tmu, m_tmu_startaddr, m_db->GetMemSize());
@@ -453,7 +455,7 @@ bool PGTexture::MakeReady( void )
         break;
     }
 
-    const TexDB::Record* r = m_db->Find(m_startAddress);
+    const TexDB::Record* r = TexDB_TMU[m_tmu] ? TexDB_TMU[m_tmu] : m_db->Find(m_startAddress);
     if(r && (r->info.format != m_info.format || r->info.largeLod != m_info.largeLod || r->info.aspectRatio != m_info.aspectRatio) )
     {
         LOGD(TEXTURE|DEFAULT, "going to wipe texture %d, f=%x:%x, l=%x:%x, a=%x:%d\n", r->texNum,
@@ -718,7 +720,7 @@ FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
             total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
 
-    LOGD(TEXTURE, "lodoffset: eo=%x llod=%x lod=%x, sz=%x\n", evenOdd, info->largeLod, thisLod, total);
+    LOGD(TEXTURE, "lodoffset: eo=%x llod=%x lod=%x, offset=%x\n", evenOdd, info->largeLod, thisLod, total);
     return total;
 }
 
@@ -743,7 +745,7 @@ FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
             size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
-    //LOGD(TEXTURE|DEFAULT, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
+    LOGD(TEXTURE, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
     return size;
 }
 
@@ -755,8 +757,8 @@ FxU32 PGTexture::MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, Gr
     // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
     // Reduces the size by 2
     //
-    //LOGD(TEXTURE, "mipmap mem: lod=%d aspect=%d, fmt=%d, size=%d\n", lod, aspectRatio, format, 
-    //    nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ]);
+    LOGD(TEXTURE, "mipmap mem: lod=%d aspect=%d, fmt=%d, size=%d\n", lod, aspectRatio, format, 
+        nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ]);
 
     return nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
 }
