@@ -111,7 +111,6 @@ grGlideInit( void )
     //init window (testing mode) to fully init glext related values, i.e. OpenGL.MultiTextureTMUs
     //this is because glGetString() only works when a window&context is present.
     //this also added the related config entry to config file
-    //TODO: it may not work because some clients will hook window destroy and quit... (i.e.NFS3 voodoo2a.dll, but it hook after the test mode so its safe)
     if(FristTimeTest)
     {
         LOGD(INIT, "firs time testing mode for GL extensions.\n");
@@ -174,14 +173,6 @@ grGlideShutdown( void )
         LOGD(GLIDE_DEBUG, "FPS = %f\n", Fps);
     }
 
-    #ifdef GLIDE3
-    GrContext_t context = (GrContext_t)GetContext();
-    if(context)
-        grSstWinClose(context);
-    #else
-    grSstWinClose( );
-    #endif
-
     RenderFree( );
     
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
@@ -191,6 +182,14 @@ grGlideShutdown( void )
     }
     delete TexDB_Instance;
     TexDB_Instance = NULL;
+
+    #ifdef GLIDE3
+    GrContext_t context = (GrContext_t)GetContext();
+    grSstWinClose(context);
+    #else
+    grSstWinClose( );
+    #endif
+    DeleteAllContexts();
 }
 
 //*************************************************
@@ -297,7 +296,7 @@ grSstWinOpen(   FxU hwnd,
     }
     #endif
 
-    LOGD(DONE|INIT, "grSstWinOpen( %d, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(DONE|INIT, "grSstWinOpen( %x, %d, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
     if (!InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight))
@@ -325,7 +324,7 @@ grSstWinOpen(   FxU hwnd,
     if((cfg_fullscreen == 2 || cfg_fullscreen == 0) && resolution != 0) //also scale for windowed mode
     {
         int scalemode = CFG_GetInt("mode.Scale");
-        LOGD(INIT, "scalemode=%d\n", scalemode);
+        //LOGD(INIT, "scalemode=%d\n", scalemode);
 
         if(scalemode == 0) //don't keep aspect ratio, fit whole screen
         {
@@ -489,14 +488,14 @@ grSstWinClose( void )
 {
     RenderDrawPrimitives( );
 
-    LOGD(INIT, "grSstWinClose()\n" );
-
     #ifdef GLIDE3
+    LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
     if ( --OpenGL.WinOpen != 0 )
     {
-        return OpenGL.WinOpen > 0 && DeleteContext(context);
+        return DeleteContext(context);
     }
     #else
+    LOGD(INIT, "grSstWinClose()\n" );
     if(!OpenGL.WinOpen)
         return;
     #endif
@@ -543,12 +542,12 @@ grSstWinClose( void )
 
     TexDB_Instance->Clear( );
     LFB_Close();
-    FinaliseOpenGLWindow( );
 
 #if OG_INIT_LOGONCE && !defined(GLIDE3)
     log_init_mask = LOG_EnableChannel(INIT, false);
 #endif
 
+    FinaliseOpenGLWindow( ); //should be the last one being called
 #ifdef GLIDE3
     return FXTRUE;
 #endif

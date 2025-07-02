@@ -326,7 +326,7 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
     {
         for ( int i = count - 1; i >= 0; i-- )
         {
-              m_palette[ first + i ] = data[ i ]; 
+            m_palette[ first + i ] = data[ i ]; 
         }
         
         m_table_dirty[GR_TEXTABLE_PALETTE] = true;

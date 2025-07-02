@@ -52,10 +52,13 @@ void SwapBuffers(int swap_interval);
 //get context bound to current thread
 void* GetContext();
 void* CreateContext();
-void DeleteContext();
+void DeleteContext(); //delet context bound to current thread
+
 #ifdef GLIDE3
 bool DeleteContext(GrContext_t context);
 #endif
+int DeleteAllContexts(); //return deleted count
+
 FxBool MakeCurrent();
 
 //this is a rather lazy way to handle client threading, but few glide apps use threading anyways

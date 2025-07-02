@@ -143,6 +143,8 @@ grTexDownloadMipMap( GrChipID_t tmu,
         return;
     }
 
+    RenderDrawPrimitives(); //regression on dadba911ddfb6a8d5d89b39ab933af7d9345eb3d
+
     //info->smallLod = info->largeLod;
     Textures[tmu]->DownloadMipMap( startAddress, evenOdd, info );
 }
@@ -188,6 +190,8 @@ grTexDownloadMipMapLevelPartial( GrChipID_t        tmu,
     {
         return;
     }
+
+    RenderDrawPrimitives();
 
     GrTexInfo info;
 #ifndef GLIDE3

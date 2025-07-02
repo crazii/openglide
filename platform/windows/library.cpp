@@ -14,11 +14,22 @@
 #include "OpenGlide.h"
 #include <winuser.h>
 
+#define HOOK_CDS 1
+#define HOOK_EDS 0 //bug no fixed
+
 typedef LONG (WINAPI *PFN_CHANGEDISPLAYSETTINGSA)(DEVMODEA *lpDevMode, DWORD dwFlags);
 typedef LONG (WINAPI *PFN_CHANGEDISPLAYSETTINGSW)(DEVMODEW *lpDevMode, DWORD dwFlags);
+typedef BOOL (WINAPI *PFN_ENUMDISPLAYSETTINGSA)(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode);
+typedef BOOL (WINAPI *PFN_ENUMDISPLAYSETTINGSW)(const wchar_t* lpszDeviceName, DWORD iModeNum, DEVMODEW *lpDevMode);
 
 static PFN_CHANGEDISPLAYSETTINGSA oldCDSA;
 static PFN_CHANGEDISPLAYSETTINGSW oldCDSW;
+
+static PFN_ENUMDISPLAYSETTINGSA oldEDSA;
+static PFN_ENUMDISPLAYSETTINGSW oldEDSW;
+
+static DEVMODEW currentModeW;
+static DEVMODEA currentModeA;
 
 extern "C"
 {
@@ -103,27 +114,70 @@ void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
 
 		iid++;
 	}
-    //LOGD(INIT, "hook cds failed.\n");
+    LOGD(INIT, "hook %s failed.\n", name);
 	return NULL;
 }
 
 static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 {
-    static bool windowed = (CFG_GetInt("mode.FullScreen") != 1);
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
     //LOGD(INIT, "CDS called.\n");
-    if(windowed)
+    if(!app_controlled)
+    {
+        if(lpDevMode != NULL)
+            currentModeA = *lpDevMode; //don't convert currentModeA to currentModeW, clients are not likely to use 2 versions at the same time.
+        else
+        {
+            if(oldEDSA)
+                oldEDSA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+            else
+                EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+        }
         return DISP_CHANGE_SUCCESSFUL;
+    }
     else
         return oldCDSA(lpDevMode, dwFlags);
 }
 
 static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
 {
-    static bool windowed = (CFG_GetInt("mode.FullScreen") != 1);
-    if(windowed)
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    if(!app_controlled)
+    {
+        if(lpDevMode != NULL)
+            currentModeW = *lpDevMode;
+        else
+        {
+            if(oldEDSW)
+                oldEDSW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
+            else
+                EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
+        }
         return DISP_CHANGE_SUCCESSFUL;
+    }
     else
         return oldCDSW(lpDevMode, dwFlags);
+}
+
+static BOOL WINAPI _EnumDisplaySettingsA(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode)
+{
+    if(iModeNum == ENUM_CURRENT_SETTINGS)
+    {
+        *lpDevMode = currentModeA;
+        return TRUE;
+    }
+    else
+        return oldEDSA(lpszDeviceName, iModeNum, lpDevMode);
+}
+static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iModeNum, DEVMODEW *lpDevMode)
+{
+    if(iModeNum == ENUM_CURRENT_SETTINGS)
+    {
+        *lpDevMode = currentModeW;
+        return TRUE;
+    }
+    else
+        return oldEDSW(lpszDeviceName, iModeNum, lpDevMode);
 }
 
 BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
@@ -140,18 +194,26 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         //so better put it here.
         InitLib();
 
-        oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings("ChangeDisplaySettingsA", NULL, _ChangeDisplaySettingsA);
-        oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings("ChangeDisplaySettingsW", NULL, _ChangeDisplaySettingsW);
-
         {
-            DEVMODE m;
-            EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
-            DesktopWidth = m.dmPelsWidth;
-            DesktopHeight = m.dmPelsHeight;
+            EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+            DesktopWidth = currentModeA.dmPelsWidth;
+            DesktopHeight = currentModeA.dmPelsHeight;
             HDC hDC = GetDC(NULL);
             DesktopColorDepth = GetDeviceCaps(hDC, BITSPIXEL);
             ReleaseDC(NULL, hDC);
         }
+
+#if HOOK_EDS
+        EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
+        oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, _EnumDisplaySettingsA);
+        oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, _EnumDisplaySettingsW);
+#endif
+
+#if HOOK_CDS
+        oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings("ChangeDisplaySettingsA", NULL, _ChangeDisplaySettingsA);
+        oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings("ChangeDisplaySettingsW", NULL, _ChangeDisplaySettingsW);
+#endif
+
         break;
 
     case DLL_THREAD_DETACH:
@@ -160,10 +222,20 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         break;
 
     case DLL_PROCESS_DETACH:
+#if HOOK_CDS
         if(oldCDSA)
             Hook_DisplaySettings("ChangeDisplaySettingsA", _ChangeDisplaySettingsA, oldCDSA);
         if(oldCDSW)
             Hook_DisplaySettings("ChangeDisplaySettingsW", _ChangeDisplaySettingsW, oldCDSW);
+#endif
+
+#if HOOK_EDS
+        if(oldEDSA)
+            Hook_DisplaySettings("EnumDisplaySettingsA", _EnumDisplaySettingsA, oldEDSA);
+        if(oldEDSW)
+            Hook_DisplaySettings("EnumDisplaySettingsW", _EnumDisplaySettingsW, oldEDSW);
+#endif
+
         grGlideShutdown();
         CFG_Close();
         LOG_Close();

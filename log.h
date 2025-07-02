@@ -37,7 +37,6 @@ namespace Log
 {
     extern int channel_mask;
     extern int prefix_mask[26];
-    extern bool print_prefix;
 }
 
 bool LOG_Init(const char* logfile);

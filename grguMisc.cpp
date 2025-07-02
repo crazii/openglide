@@ -282,14 +282,14 @@ guMovieSetName( const char *name )
 FX_ENTRY void FX_CALL 
 grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
 {
-    LOGE(MISC|DEFAULT|GLIDE3X, "grViewport %d %d %d %d.\n", x, y , width, height);
+    LOGD(MISC|GLIDE3X, "grViewport %d %d %d %d.\n", x, y , width, height);
     grClipWindow(x, y, x+width, y+height);
 }
 
 FX_ENTRY void FX_CALL 
 grCoordinateSpace( GrCoordinateSpaceMode_t mode )
 {
-    LOGE(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace %d.\n", mode);
+    LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace %d.\n", mode);
     Glide.State.v3.CS = mode;
     UpdateProjectionViewport(false);
 }

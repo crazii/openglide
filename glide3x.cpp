@@ -156,11 +156,9 @@ grGet( FxU32 pname, FxU32 plength, FxI32 *params )
     if(LOG_ENABLED(GLIDE3X, 'D'))
     {
         LOGD(GLIDE3X, "grGet 0x%x %d ", pname, plength);
-        Log::print_prefix = false;
         for(FxU32 i = 0; i < count; ++i)
             LOGD(GLIDE3X, "[%d]=0x%x", i, params[i]);
         LOGD(GLIDE3X, "\n");
-        Log::print_prefix = true;
     }
     return count;
 }

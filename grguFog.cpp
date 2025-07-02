@@ -28,11 +28,9 @@ grFogTable( const GrFog_t *ft )
     LOGD(FOG|DONE, "grFogTable( --- )\n" );
     if(LOG_ENABLED(FOG, 'D'))
     {
-        Log::print_prefix = false;
         for(int j = 0; j < GR_FOG_TABLE_SIZE; ++j)
             LOGD(FOG, "%d ", ft[j]);
         LOGD(FOG, "\n");
-        Log::print_prefix = true;
     }
 
     if ( GLExt._GL_EXT_fog_coord )
