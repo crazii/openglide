@@ -151,7 +151,6 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
     {
         r->mip_dirty_mask = MAKE_DIRTY_MASK(r->info.smallLod, r->info.largeLod);
-        //TexDB_TMU[m_tmu] = NULL; //invalidate
     }
     else
     {
@@ -186,27 +185,24 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         }
         else if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
         {
-            //if ( info->smallLod == info->largeLod )
+            switch ( info->format )
             {
-                switch ( info->format )
-                {
-                case GR_TEXFMT_RGB_332:             Num_332_Tex++;                  break;
-                case GR_TEXFMT_YIQ_422:             Num_YIQ_Tex++;                  break;
-                case GR_TEXFMT_ALPHA_8:             Num_Alpha_Tex++;                break;
-                case GR_TEXFMT_INTENSITY_8:         Num_Intensity_Tex++;            break;
-                case GR_TEXFMT_ALPHA_INTENSITY_44:  Num_AlphaIntensity44_Tex++;     break;
-                case GR_TEXFMT_P_8:                 Num_565_Tex++;                  break;
-                case GR_TEXFMT_ARGB_8332:           Num_8332_Tex++;                 break;
-                case GR_TEXFMT_AYIQ_8422:           Num_AYIQ_Tex++;                 break;
-                case GR_TEXFMT_RGB_565:             Num_565_Tex++;                  break;
-                case GR_TEXFMT_ARGB_1555:           Num_1555_Tex++;                 break;
-                case GR_TEXFMT_ARGB_4444:           Num_4444_Tex++;                 break;
-                case GR_TEXFMT_ALPHA_INTENSITY_88:  Num_AlphaIntensity88_Tex++;     break;
-                case GR_TEXFMT_AP_88:               Num_AlphaPalette_Tex++;         break;
-                case GR_TEXFMT_RSVD0:
-                case GR_TEXFMT_RSVD1:
-                case GR_TEXFMT_RSVD2:               Num_Other_Tex++;                break;
-                }
+            case GR_TEXFMT_RGB_332:             Num_332_Tex++;                  break;
+            case GR_TEXFMT_YIQ_422:             Num_YIQ_Tex++;                  break;
+            case GR_TEXFMT_ALPHA_8:             Num_Alpha_Tex++;                break;
+            case GR_TEXFMT_INTENSITY_8:         Num_Intensity_Tex++;            break;
+            case GR_TEXFMT_ALPHA_INTENSITY_44:  Num_AlphaIntensity44_Tex++;     break;
+            case GR_TEXFMT_P_8:                 Num_565_Tex++;                  break;
+            case GR_TEXFMT_ARGB_8332:           Num_8332_Tex++;                 break;
+            case GR_TEXFMT_AYIQ_8422:           Num_AYIQ_Tex++;                 break;
+            case GR_TEXFMT_RGB_565:             Num_565_Tex++;                  break;
+            case GR_TEXFMT_ARGB_1555:           Num_1555_Tex++;                 break;
+            case GR_TEXFMT_ARGB_4444:           Num_4444_Tex++;                 break;
+            case GR_TEXFMT_ALPHA_INTENSITY_88:  Num_AlphaIntensity88_Tex++;     break;
+            case GR_TEXFMT_AP_88:               Num_AlphaPalette_Tex++;         break;
+            case GR_TEXFMT_RSVD0:
+            case GR_TEXFMT_RSVD1:
+            case GR_TEXFMT_RSVD2:               Num_Other_Tex++;                break;
             }
         }
         m_db->WipeRange( startAddress, end, r );
@@ -239,7 +235,6 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
     if(r && r->endAddress == mip_end  && r->info.format == info->format && r->info.largeLod == info->largeLod && r->info.aspectRatio == info->aspectRatio)
     {
         r->mip_dirty_mask |= (1<<info->smallLod);
-        //TexDB_TMU[m_tmu] = NULL; //invalidate
     }
     else
     {
@@ -527,7 +522,7 @@ bool PGTexture::MakeReady( void )
         #ifndef GLIDE3
         for(int lod = m_info.largeLod; lod <= m_info.smallLod; ++lod)
         #else
-        for(int lod = m_info.smallLod; lod <= m_info.largeLod; ++lod)
+        for(int lod = m_info.largeLod; lod >= m_info.smallLod; --lod)
         #endif
         {
             if(!(r->mip_dirty_mask&(1<<lod)))

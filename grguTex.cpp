@@ -61,7 +61,8 @@ grTexMaxAddress( GrChipID_t tmu )
         if ( tmu >= 1 )
             return 0;
 
-        return ALIGNUP(TexDB_Instance->GetMemSize() - 1, 32);
+        //return ALIGNUP(TexDB_Instance->GetMemSize() - 1, 32);
+        return Textures[tmu]->GetTMUEndAddr();
     }
     else
 #endif

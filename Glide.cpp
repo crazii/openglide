@@ -137,7 +137,7 @@ bool InitWindow( FxU hWnd )
     GLEXT_Init();
 
     #ifdef GLIDE3
-    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, OG_NUM_TMU);
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, OG_NUM_TMU); //TOOD: RTCW doesn't recognize the value and fallback to 1
     #else
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OG_NUM_TMU));
     #endif

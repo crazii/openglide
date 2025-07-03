@@ -289,7 +289,7 @@ grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
 FX_ENTRY void FX_CALL 
 grCoordinateSpace( GrCoordinateSpaceMode_t mode )
 {
-    LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace %d.\n", mode);
+    LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace: %s.\n", mode == 0 ? "window" : "clip");
     Glide.State.v3.CS = mode;
     UpdateProjectionViewport(false);
 }
