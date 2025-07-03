@@ -124,6 +124,10 @@ typedef void (*ExtFn)();
 #define ALIGN(x,a) (((x)+(a)-1)&(~(a-1)))
 #define ALIGNUP(x, a) ((x)&(~(a-1)))
 
+#ifndef offsetof
+#define offsetof(st, m) ((size_t)&(((st *)0)->m))
+#endif
+
 //get path of current dll/so
 bool GetLocalPath(char* buf, unsigned int size);
 

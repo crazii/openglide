@@ -1,5 +1,6 @@
 #ifdef GLIDE3
 #include "OpenGlide.h"
+#include "GLExtensions.h"
 
 typedef FxI32 (*PFNGET)(int);
 #define LINK 0
@@ -26,7 +27,7 @@ static FxI32 GetMemoryFB(int)
     if(uma)
         return 0;
     else
-        return Glide.FBMemory;
+        return Glide.FBMemBytes;
 }
 
 static FxI32 GetMemoryTMU(int)
@@ -35,7 +36,7 @@ static FxI32 GetMemoryTMU(int)
     if(uma)
         return 0;
     else
-        return Glide.TextureMemory / OpenGL.MultiTextureTMUs;
+        return Glide.TexMemBytes / OpenGL.MultiTextureTMUs;
 }
 
 static FxI32 GetMemoryUMA(int)
@@ -44,7 +45,7 @@ static FxI32 GetMemoryUMA(int)
     if(!uma)
         return 0;
     else
-        return Glide.TextureMemory + Glide.FBMemory;
+        return Glide.TexMemBytes + Glide.FBMemBytes;
 }
 
 static FxI32 GetViewport(int i)
@@ -80,7 +81,7 @@ struct GlideGetTable
     { {0, 0, 0, 0,},                        1, VAL, }, //0x5 GR_GAMMA_TABLE_ENTRIES
     { {sizeof(GlideState), 0, 0, 0,},       1, VAL, }, //0x6 GR_GLIDE_STATE_SIZE
     { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //0x7 GR_GLIDE_VERTEXLAYOUT_SIZE
-    { {(FxI)&grSstIsBusy, 0, 0, 0,},        1, FUNC,}, //0x8 GR_IS_BUSY. safe to cast: stdcall no parameters, caller treat it as cdecl
+    { {(FxI)&grSstIsBusy, 0, 0, 0,},        1, FUNC,}, //0x8 GR_IS_BUSY. safe to cast: stdcall no parameters, caller treat it as cdecl (int)
     { {OG_LFB_PIXELPIPELINE, 0, 0, 0,},     1, VAL, }, //0x9 GR_LFB_PIXEL_PIPE
     { {256, 0, 0, 0,},                      1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE
     { {3, 0, 0, 0,},                        1, VAL, }, //0xb GR_MAX_TEXTURE_ASPECT_RATIO
@@ -88,7 +89,7 @@ struct GlideGetTable
     { {(FxI)&GetMemoryTMU, 0, 0, 0,},       1, FUNC, }, //0xd GR_MEMORY_TMU
     { {(FxI)&GetMemoryUMA, 0, 0, 0,},       1, FUNC, }, //0xe GR_MEMORY_UMA
     { {1, 0, 0, 0,},                        1, VAL, }, //0xf GR_NUM_BOARDS
-    { {0, 0, 0, 0,},                        1, VAL, }, //0x10 GR_NUM_POWER_OF_TWO_TEXTURES
+    { {(FxI)&GLExt._GL_ARB_texture_non_power_of_two, 0, 0, 0,},   1, LINK, }, //0x10 GR_NON_POWER_OF_TWO_TEXTURES
     { {1, 0, 0, 0,},                        1, VAL, }, //0x11 GR_NUM_FB
     { {0, 0, 0, 0,},                        1, VAL, }, //0x12 GR_NUM_SWAP_HISTORY_BUFFER
     { {(FxI)&OpenGL.MultiTextureTMUs, 0, 0, 0,}, 1, LINK, }, //0x13 GR_NUM_TMU
@@ -113,7 +114,7 @@ struct GlideGetTable
     { {(FxI)&GetViewport, 0, 0, 0,},        4, FUNC, }, //0x26 GR_VIEWPORT
     { {GR_WDEPTHVALUE_NEAREST, GR_WDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //0x27 GR_WDEPTH_MIN_MAX
     { {GR_ZDEPTHVALUE_NEAREST, GR_ZDEPTHVALUE_FARTHEST, 0, 0,}, 2, VAL, }, //0x28 GR_ZDEPTH_MIN_MAX
-    { {0, 0, 0, 0,},                        1, VAL, }, //0x29 GR_VERTEX_PARAMETER
+    { {0, 0, 0, 0,},                        1, VAL, }, //0x29 GR_VERTEX_PARAMETER, for reset
     { {0, 0, 0, 0,},                        1, FAIL, }, //0x2a GR_BITS_GAMMA
 };
 
@@ -170,11 +171,21 @@ grGetString( FxU32 pname )
     if(pname == GR_VERSION)
         return "3.10.00.";
     else if(pname == GR_VENDOR)
-        return "3Dfx Interactive";//OG_LIBNAME " " OG_LIBVERSION;
+        return "3Dfx Interactive";
     else if(pname == GR_RENDERER)
         return "Glide";
     else if(pname == GR_HARDWARE)
-        return "Voodoo3 (tm)"; //"Voodoo5 5500 (tm)"; //Voodoo2/3 works for RTCW (glide3x), but with some texture artifacts.
+    {
+        static int TMUs = CFG_GetInt("glide.TMUs")-1;
+        static const char* voodooHW[OG_NUM_TMU] = 
+        {
+            "Voodoo (tm)",
+            "Voodoo3 (tm)",
+            "Voodoo5 5500 (tm)",
+            "Voodoo5 5500 (tm)",
+        };
+        return voodooHW[TMUs]; //Voodoo2/3 works for RTCW
+    }
     else if(pname == GR_EXTENSION)
         return "TEXMIRROR"
     #if OG_FOG_EXT

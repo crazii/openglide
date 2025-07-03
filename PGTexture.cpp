@@ -453,7 +453,7 @@ bool PGTexture::MakeReady( void )
     const TexDB::Record* r = TexDB_TMU[m_tmu] ? TexDB_TMU[m_tmu] : m_db->Find(m_startAddress);
     if(r && (r->info.format != m_info.format || r->info.largeLod != m_info.largeLod || r->info.aspectRatio != m_info.aspectRatio) )
     {
-        LOGD(TEXTURE|DEFAULT, "going to wipe texture %d, f=%x:%x, l=%x:%x, a=%x:%d\n", r->texNum,
+        LOGD(TEXTURE, "going to wipe texture %d, f=%x:%x, l=%x:%x, a=%x:%d\n", r->texNum,
             r->info.format, m_info.format, r->info.largeLod, m_info.largeLod, r->info.aspectRatio, m_info.aspectRatio);
 
         // Any existing textures crossing this memory range

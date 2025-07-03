@@ -339,7 +339,11 @@ int Read3dfHeader( const char *filename, Gu3dfInfo *data )
 
         data->mem_required = 0;
         
+        #ifdef GLIDE3
+        for ( l = data->header.small_lod; l <= data->header.large_lod; l++ )
+        #else
         for ( l = data->header.large_lod; l <= data->header.small_lod; l++ )
+        #endif
             data->mem_required += GetTexSize( l, data->header.aspect_ratio, data->header.format );
     }
 

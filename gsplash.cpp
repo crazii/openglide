@@ -75,6 +75,7 @@
 #include <sdk2_glide.h>
 #include <math.h>
 #include "OpenGlide.h"
+#include "OGLTables.h"
 
 /*-----------------------------
   Constants
@@ -92,8 +93,13 @@
 /*-----------------------------
   Macros
   -----------------------------*/
+#ifdef GLIDE3 //glide3 doesn't require snap
+#define SNAP_BIAS     0
+#define SNAP_COORD(X) (X)
+#else
 #define SNAP_BIAS     ((float)(3<<18))
 #define SNAP_COORD(X) ((X)+SNAP_BIAS)
+#endif
 
 /*-----------------------------
   Types
@@ -197,14 +203,16 @@ static GrTexTable_t texTableType( GrTextureFormat_t format ) {
 
 static void downloadTexture( Texture *texture, Gu3dfInfo *info ) {
   texture->info.data        = info->data;
+
   #ifndef GLIDE3
   texture->info.smallLod    = info->header.small_lod;
   texture->info.largeLod    = info->header.large_lod;
   texture->info.aspectRatio = info->header.aspect_ratio;
   #else
-  texture->info.smallLodLog2    = info->header.small_lod;
-  texture->info.largeLodLog2    = info->header.large_lod;
-  texture->info.aspectRatioLog2 = info->header.aspect_ratio;
+  //Note: this is raw 3df from binary, need change values
+  texture->info.smallLodLog2    = LOD2INDEX(info->header.small_lod);
+  texture->info.largeLodLog2    = LOD2INDEX(info->header.large_lod);
+  texture->info.aspectRatioLog2 = ASPECT2INDEX(info->header.aspect_ratio);
   #endif
   texture->info.format      = info->header.format;
 
@@ -739,10 +747,37 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
   };
   GrFog_t fogTable[GR_FOG_TABLE_SIZE];
   int fadeInFrames, fadeOutFrames;
- 
-    LOGD(DONE, "grSplash( %-4.2f, %-4.2f, %-4.2f, %-4.2f, %lu )\n",
-        x, y, w, h, _frame );
 
+  FxU32 WFAR = GR_WDEPTHVALUE_FARTHEST;
+
+  #ifdef GLIDE3
+  grCoordinateSpace(GR_WINDOW_COORDS);
+  
+  FxI32 wnf[2];
+  grGet(GR_WDEPTH_MIN_MAX, sizeof(wnf), wnf);
+  WFAR = wnf[1];
+
+  int layoutsize = 0;
+  grGet(GR_GLIDE_VERTEXLAYOUT_SIZE, sizeof(layoutsize), &layoutsize);
+  void* vlb = malloc(layoutsize);
+  if(!vlb)
+    return;
+  grGlideGetVertexLayout(vlb);
+  grReset(GR_VERTEX_PARAMETER);
+  //setup glide2x grVertex layout
+  grVertexLayout(GR_PARAM_XY, 0, GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_RGB, offsetof(GrVertex, r), GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_Z, offsetof(GrVertex,z), GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_A, offsetof(GrVertex,a), GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_Q, offsetof(GrVertex,oow), GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_ST0, offsetof(GrVertex,tmuvtx[0].sow), GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_Q0, offsetof(GrVertex,tmuvtx[0].oow), GR_PARAM_ENABLE);
+  #endif
+ 
+  LOGD(DONE, "grSplash( %-4.2f, %-4.2f, %-4.2f, %-4.2f, %lu )\n",
+      x, y, w, h, _frame );
+
+  static int fmmem = CFG_GetInt("glide.fbmemMB");
   /* Check Screen Dimensions and Check Avail of Depth Buffer */
   if ( (x > Glide.WindowWidth) || 
       ((x+w) > Glide.WindowWidth) ||
@@ -750,12 +785,12 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
       ((y+h) > Glide.WindowHeight) ) 
     return;
   if ( Glide.WindowWidth == 640 ) {
-    if ( CFG_GetInt("glide.MemFBSize") == 1 ) {
+    if ( fmmem == 1 ) {
       return;
     }
   } else if ( Glide.WindowWidth == 800 ) {
-    if ( ( CFG_GetInt("glide.MemFBSize") == 1 ) ||
-        ( CFG_GetInt("glide.MemFBSize") == 2 ) ) {
+    if ( ( fmmem == 1 ) ||
+        ( fmmem == 2 ) ) {
       return;
     }
   }
@@ -848,7 +883,7 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
         grFogMode( GR_FOG_DISABLE );
         fog = 0;
       }
-      grBufferClear( 0x00000000, 0, GR_WDEPTHVALUE_FARTHEST );
+      grBufferClear( 0x00000000, 0, WFAR );
         
       pass = 1;
 
@@ -901,7 +936,7 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
     frame = ((_frame>>1) % SPIN_FRAMES)+SPIN_START;
         
     grColorMask( FXFALSE, FXFALSE );
-    grBufferClear( 0x00000000, 0, GR_WDEPTHVALUE_FARTHEST );
+    grBufferClear( 0x00000000, 0, WFAR );
     grColorMask( FXTRUE, FXFALSE );
         
     pass = 0xbeef;
@@ -919,7 +954,7 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
     int i;
 
     for(i = 0; i < Glide.NumBuffers; i++) {
-      grBufferClear(0x00000000, 0, GR_WDEPTHVALUE_FARTHEST);
+      grBufferClear(0x00000000, 0, WFAR);
       grBufferSwap(0);
     }
   }
@@ -936,6 +971,11 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
    * although they may restore the variable
    */
   grSstOrigin(((GlideState*)&oldState)->OriginInformation);
+
+  #ifdef GLIDE3
+  grGlideSetVertexLayout(vlb);
+  free(vlb);
+  #endif
 }
 
 

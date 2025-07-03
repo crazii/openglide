@@ -694,7 +694,14 @@ static inline void Render_Internal_DrawPrimitives()
 {
     if ( GLExt._GL_EXT_vertex_array )
     {
-        p_glVertexPointerEXT(3, GL_FLOAT, sizeof(Position), OGLRender.VertexCount, OGLRender.Positions);
+#ifdef GLIDE3
+        if(Glide.State.v3.CS == GR_CLIP_COORDS)
+            p_glVertexPointerEXT(4, GL_FLOAT, sizeof(Position), OGLRender.VertexCount, OGLRender.Positions);
+        else
+#endif
+        {
+            p_glVertexPointerEXT(3, GL_FLOAT, sizeof(Position), OGLRender.VertexCount, OGLRender.Positions);
+        }
 
 #ifdef GLIDE3
         if(OGLRender.VLInfo.HasColor)
@@ -1016,6 +1023,17 @@ static inline void RenderUpdateLayout()
     OGLRender.VLInfo.HasColor = rgb || a || OGLRender.VLInfo.VColorPacked;
 
     Glide.v3.VLayoutDirty = FXFALSE;
+
+    if(OGLRender.VLInfo.HasColor)
+    {
+        glEnableClientState(GL_COLOR_ARRAY_EXT);
+        glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+    }
+    else
+    {
+        glDisableClientState(GL_COLOR_ARRAY_EXT);
+        glDisableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+    }
 }
 
 #if OG_ENABLE_SHADER
@@ -1222,7 +1240,6 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
        ++OGLRender.VertexCount;
 
-
         #define COPY_DATA(p, param) do{ \
             assert(sizeof(*p) == OGLRender.VLInfo.param.size); \
             if(OGLRender.VLInfo. param .enabled) \
@@ -1237,20 +1254,16 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
                 *(p) = (def); \
         }while(0)
 
-        memcpy(pV, (const char*)pointer+OGLRender.VLInfo.XY.offset, OGLRender.VLInfo.XY.size);
+        memcpy(pV, pointer, 8); //xy
 
         float q;
         COPY_DATA_DEF(&q, Q, 1.0f);
         COPY_DATA_DEF(&pV->z, Z, 1.0f);
 
         if(Glide.State.v3.CS == GR_CLIP_COORDS)
-        {
             COPY_DATA_DEF(&pV->w, W, 1.0f);
-        }
         else
-        {
             pV->w = 1.0f;
-        }
 
         if(OpenGL.DepthBufferType == 1)
         {
@@ -1260,23 +1273,28 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         else if(OpenGL.DepthBufferType == 2)
             pV->z = q * pV->w;
 
-        //LOGD(DRAW|GLIDE3X, "xyzw=%f,%f,%f,%f \n", pV->x, pV->y, pV->z, pV->w);
+        //LOGD(DRAW|GLIDE3X|DEFAULT, "xyzw=%f,%f,%f,%f \n", pV->x, pV->y, pV->z, pV->w);
 
         if(OGLRender.VLInfo.VColorPacked)
             COPY_DATA(&pPC_1->abgr, PARGB); //TODO: swap
-        else
+        else if(OGLRender.VLInfo.HasColor)
         {
-            if(OGLRender.VLInfo.HasColor)
-                pC_1->a = pC_1->b = pC_1->g = pC_1->r = 1.0f;
-            COPY_DATA(pC_1, RGB);
-            COPY_DATA(&pC_1->a, A);
+            static const Color defclip = {1.0f,1.0f,1.0f,1.0f};
+            static const Color defwindow = {255.0f,255.0f,255.0f,255.0f};
+            const Color& def = ((Glide.State.v3.CS == GR_WINDOW_COORDS) ? defwindow : defclip);
+            COPY_DATA_DEF(pC_1, RGB, def); //redundant copy of A
+            COPY_DATA_DEF(&pC_1->a, A, def.a);
+            if(Glide.State.v3.CS == GR_WINDOW_COORDS)
+            {
+                pC_1->r *= D1OVER255; pC_1->g *= D1OVER255; pC_1->b *= D1OVER255; pC_1->a *= D1OVER255;
+            }
         }
 
         for(int j = 0; j < OpenGL.ActiveTMUs; ++j)
         {
             if(OGLRender.VLInfo.STn[j].enabled)
             {
-                COPY_DATA(pST[j], STn[j]);
+                COPY_DATA(pST[j], STn[j]); //redundant copy of R,Q
                 pST[j]->r = 0;
                 COPY_DATA_DEF(&pST[j]->q, Qn[j], q /* interited from Q */);
             }

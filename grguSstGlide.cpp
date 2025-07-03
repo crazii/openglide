@@ -126,10 +126,10 @@ grGlideInit( void )
     OGLTables_Init();
     RenderInitialize( );
 
-    Glide.TextureMemory = CFG_GetInt("glide.MemTexSize") * 1024 * 1024;
-    Glide.FBMemory = CFG_GetInt("glide.MemFBSize") * 1024 * 1024;
+    Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * CFG_GetInt("glide.TMUs") * 1024 * 1024;
+    Glide.FBMemBytes = CFG_GetInt("glide.fbmemMB") * 1024 * 1024;
 
-    TexDB_Instance = new TexDB(Glide.TextureMemory);
+    TexDB_Instance = new TexDB(Glide.FBMemBytes);
     if ( TexDB_Instance == NULL || TexDB_Instance->GetMem() == NULL)
     {
         LOGE(INIT, "%s\n", "Cannot allocate enough memory for Texture Buffer." );
@@ -625,14 +625,14 @@ grSstQueryHardware( GrHwConfiguration *hwconfig )
     hwconfig->num_sst = 1;
     // hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
     hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
-    hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbRam = CFG_GetInt("glide.MemFBSize");
+    hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbRam = CFG_GetInt("glide.fbmemMB");
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbiRev = 2;
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = OpenGL.MultiTextureTMUs;
     hwconfig->SSTs[0].sstBoard.Voodoo2Config.sliDetect = FXFALSE;
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
     {
         hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRev = 1;
-        hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRam = CFG_GetInt("glide.MemTexSize")/OpenGL.MultiTextureTMUs;
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRam = CFG_GetInt("glide.tmumemMB");
     }
     return FXTRUE;
 }

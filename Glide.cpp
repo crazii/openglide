@@ -95,33 +95,39 @@ void InitLib( void )
         "2: integer scale, no precision loss", 1);
     CFG_AddInt("render.PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
         "Only needed if your desktop color is 16 bit.", 1);
-    CFG_AddInt("texture.GenMipMaps", "Generate mipmaps if games don't provide them.\n"
+    CFG_AddInt("texture.GenMipMaps", "Generate mipmaps if games don't provide them (legacy support).\n"
         "Disabling mipmaps may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
     //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
-    CFG_AddInt("texture.Wrap565to5551", "", 0);
-    snprintf(buff, sizeof(buff)-1, "Texture memory size in MB, range [%d-%d]",OG_MIN_TEXTURE_BUFFER, OG_MAX_TEXTURE_BUFFER);
-    CFG_AddInt("glide.MemTexSize", buff, 16 /*OG_MAX_TEXTURE_BUFFER*/);
-    snprintf(buff, sizeof(buff)-1, "Framebuffer memory size in MB, range [%d-%d]", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER);
-    CFG_AddInt("glide.MemFBSize", buff, 8 /*OG_MAX_FRAME_BUFFER*/);
-    CFG_AddInt("glide.SkipSplash", "skip 3DFX logo on startup", 0);
-    CFG_AddInt("glide.UMA", "(glide3) enable UMA configuration, framebuffer/TMUs memory are in a unified space.", 1);
-    CFG_AddInt("debug.debugOpenGL", "debug OpenGL by adding debug message callbacks may cause black screens on some games.\n"
+    CFG_AddInt("texture.Wrap565to5551", "Use 5551 texture format if your HW doesn't support RGB565 (legacy support).", 0);
+    snprintf(buff, sizeof(buff)-1, "Texture memory size (MB) for each TMU, range [%d-%d], recommended: %d.",OG_MIN_TMU_BUFFER, OG_MAX_TMU_BUFFER, OG_DEF_TMU_BUFFER);
+    CFG_AddInt("glide.tmumemMB", buff, OG_DEF_TMU_BUFFER);
+    snprintf(buff, sizeof(buff)-1, "Framebuffer memory size (MB), range [%d-%d], recommended: %d.", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER, OG_DEF_FRAME_BUFFER);
+    CFG_AddInt("glide.fbmemMB", buff, OG_DEF_FRAME_BUFFER);
+    CFG_AddInt("glide.SkipSplash", "Skip 3DFX logo on startup", 0);
+    snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d", OG_NUM_TMU, OG_DEF_TMU);
+    CFG_AddInt("glide.TMUs", buff, OG_DEF_TMU);
+    CFG_AddInt("glide.UMA", "Enable UMA configuration, framebuffer/TMUs memory are in a unified space (glide3x only) .", 1);
+    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks may cause black screens on some games.\n"
         "needs log channel 'gldbg' enabled.", 0);
 
     //verify existed config
-    int texmem = CFG_GetInt("glide.MemTexSize", OG_MAX_TEXTURE_BUFFER);
-    int fbmem = CFG_GetInt("glide.MemFBSize", OG_MAX_FRAME_BUFFER);
+    int texmem = CFG_GetInt("glide.tmumemMB", OG_DEF_TMU_BUFFER);
+    int fbmem = CFG_GetInt("glide.fbmemMB", OG_DEF_FRAME_BUFFER);
+    int tmus = CFG_GetInt("glide.TMUs", OG_DEF_TMU);
     
-    if ( ( texmem < OG_MIN_TEXTURE_BUFFER ) || 
-         ( texmem > OG_MAX_TEXTURE_BUFFER ) )
+    if ( ( texmem < OG_MIN_TMU_BUFFER ) || 
+         ( texmem > OG_MAX_TMU_BUFFER ) )
     {
-        CFG_SetInt("glide.MemTexSize", OG_MAX_TEXTURE_BUFFER);
+        CFG_SetInt("glide.tmumemMB", OG_DEF_TMU_BUFFER);
     }
 
     if ( ( fbmem < OG_MIN_FRAME_BUFFER ) || ( fbmem > OG_MAX_FRAME_BUFFER ) )
     {
-        CFG_SetInt("glide.MemFBSize", OG_MAX_FRAME_BUFFER);
+        CFG_SetInt("glide.fbmemMB", OG_DEF_FRAME_BUFFER);
     }
+
+    if(tmus <= 0 || tmus >= OG_NUM_TMU)
+        CFG_SetInt("glide.TMUs", OG_DEF_TMU);
 }
 
 bool InitWindow( FxU hWnd )
@@ -136,10 +142,12 @@ bool InitWindow( FxU hWnd )
 
     GLEXT_Init();
 
+    int tmus = CFG_GetInt("glide.TMUs");
+
     #ifdef GLIDE3
-    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, OG_NUM_TMU); //TOOD: RTCW doesn't recognize the value and fallback to 1
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus); //TOOD: RTCW doesn't recognize the value and fallback to 1
     #else
-    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, OG_NUM_TMU));
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, tmus));
     #endif
 
     LOGM(INIT, "Enabled TMU count: %d\n", OpenGL.MultiTextureTMUs);
@@ -221,8 +229,8 @@ void InitOpenGL( void )
 
     if(GLExt._GL_EXT_vertex_array)
     {
-        glEnable(GL_VERTEX_ARRAY_EXT);
-        glEnable(GL_COLOR_ARRAY_EXT);
+        glEnableClientState(GL_VERTEX_ARRAY_EXT);
+        glEnableClientState(GL_COLOR_ARRAY_EXT);
     }
         
     if (GLExt._GL_EXT_fog_coord)

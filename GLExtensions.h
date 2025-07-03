@@ -28,7 +28,7 @@ struct GLExtensions
     int     MultiTexCount; //make it self contained
     bool    MMXEnable;
 
-    #define GLEXT_REF(n, r, t, d) bool _##n; //need a prefix to avoid conflict with GLEXT defined macros
+    #define GLEXT_REF(n, r, t, d) FxBool _##n; //need a prefix to avoid conflict with GLEXT defined macros
     #include "glext_list.h"
     #undef GLEXT_REF
 };

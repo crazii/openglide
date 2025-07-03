@@ -38,7 +38,7 @@ struct stExtensionSupport
     const char*    name;
     EExtensionType type;
     ETunableType tunable;
-    bool* val;
+    FxBool* val;
     const char* desc;
 };
 
