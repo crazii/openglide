@@ -104,7 +104,7 @@ void InitLib( void )
     snprintf(buff, sizeof(buff)-1, "Framebuffer memory size (MB), range [%d-%d], recommended: %d.", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER, OG_DEF_FRAME_BUFFER);
     CFG_AddInt("glide.fbmemMB", buff, OG_DEF_FRAME_BUFFER);
     CFG_AddInt("glide.SkipSplash", "Skip 3DFX logo on startup", 0);
-    snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d", OG_NUM_TMU, OG_DEF_TMU);
+    snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d. (3 and 4 not supported yet).", OG_NUM_TMU, OG_DEF_TMU);
     CFG_AddInt("glide.TMUs", buff, OG_DEF_TMU);
     CFG_AddInt("glide.UMA", "Enable UMA configuration, framebuffer/TMUs memory are in a unified space (glide3x only) .", 1);
     CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks may cause black screens on some games.\n"
@@ -126,7 +126,7 @@ void InitLib( void )
         CFG_SetInt("glide.fbmemMB", OG_DEF_FRAME_BUFFER);
     }
 
-    if(tmus <= 0 || tmus >= OG_NUM_TMU)
+    if(tmus <= 0 || tmus > OG_NUM_TMU)
         CFG_SetInt("glide.TMUs", OG_DEF_TMU);
 }
 
@@ -145,7 +145,7 @@ bool InitWindow( FxU hWnd )
     int tmus = CFG_GetInt("glide.TMUs");
 
     #ifdef GLIDE3
-    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus); //TOOD: RTCW doesn't recognize the value and fallback to 1
+    OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus);
     #else
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, tmus));
     #endif

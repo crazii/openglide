@@ -16,6 +16,7 @@
 #include "sdk2_glide.h"
 #include "TexDB.h"
 #include "openglide_config.h" //make this header self contained.
+#include "OGLTables.h"
 
 class PGTexture  
 {
@@ -34,8 +35,6 @@ public:
 	void NCCTable( GrNCCTable_t tab );
 
     static FxU32 LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info );
-    static FxU32 MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, 
-                                    GrTextureFormat_t format );
     void ChromakeyMode( GrChromakeyMode_t mode );
     void ChromakeyValue( GrColor_t value );
     void GetAspect( float *hAspect, float *wAspect );
@@ -59,6 +58,17 @@ public:
     inline bool IsValid() const {return m_valid;}
     inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL && TexDB_TMU[m_tmu]->mip_dirty_mask == 0;}
     inline void Reapply() {if(!IsReady()) return; TexDB_TMU[m_tmu] = NULL; MakeReady();}
+    static inline FxU32 MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, 
+                                    GrTextureFormat_t format )
+    {
+        //
+        // If the format is one of these:
+        // GR_TEXFMT_RGB_332, GR_TEXFMT_YIQ_422, GR_TEXFMT_ALPHA_8
+        // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
+        // Reduces the size by 2
+        //
+        return nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
+    }
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();

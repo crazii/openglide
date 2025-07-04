@@ -384,6 +384,14 @@ typedef FxI32 GrLOD_t;
 #define GR_LOD_1                0x8
 #endif
 
+/* Napalm extensions to GrLOD_t */
+#ifdef GLIDE3
+#define GR_LOD_LOG2_2048        0xb
+#define GR_LOD_LOG2_1024        0xa
+#define GR_LOD_LOG2_512         0x9
+#endif
+
+
 typedef FxI32 GrMipMapMode_t;
 #define GR_MIPMAP_DISABLE               0x0 /* no mip mapping  */
 #define GR_MIPMAP_NEAREST               0x1 /* use nearest mipmap */
@@ -434,6 +442,20 @@ typedef FxI32 GrTextureFormat_t;
 #define GR_TEXFMT_ALPHA_INTENSITY_88    0xd
 #define GR_TEXFMT_AP_88                 0xe /* 8-bit alpha 8-bit palette */
 #define GR_TEXFMT_RSVD2                 0xf
+#ifdef GLIDE3
+/* Napalm extensions to GrTextureFormat_t */
+#define GR_TEXFMT_ARGB_CMP_FXT1           0x11
+#define GR_TEXFMT_ARGB_8888               0x12
+#define GR_TEXFMT_YUYV_422                0x13
+#define GR_TEXFMT_UYVY_422                0x14
+#define GR_TEXFMT_AYUV_444                0x15
+#define GR_TEXFMT_ARGB_CMP_DXT1           0x16
+#define GR_TEXFMT_ARGB_CMP_DXT2           0x17
+#define GR_TEXFMT_ARGB_CMP_DXT3           0x18
+#define GR_TEXFMT_ARGB_CMP_DXT4           0x19
+#define GR_TEXFMT_ARGB_CMP_DXT5           0x1A
+#define GR_TEXTFMT_RGB_888                0xFF
+#endif
 
 typedef FxU32 GrTexTable_t;
 #define GR_TEXTABLE_NCC0    0x0

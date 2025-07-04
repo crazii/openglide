@@ -1276,7 +1276,10 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         //LOGD(DRAW|GLIDE3X|DEFAULT, "xyzw=%f,%f,%f,%f \n", pV->x, pV->y, pV->z, pV->w);
 
         if(OGLRender.VLInfo.VColorPacked)
-            COPY_DATA(&pPC_1->abgr, PARGB); //TODO: swap
+        {
+            COPY_DATA(&pPC_1->abgr, PARGB);
+            GLubyte t = pPC_1->r; pPC_1->r = pPC_1->b; pPC_1->b = t; //swap. really need a shader to save the cpu processing
+        }
         else if(OGLRender.VLInfo.HasColor)
         {
             static const Color defclip = {1.0f,1.0f,1.0f,1.0f};

@@ -384,5 +384,22 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
+#if 0 //keep code for future use
+    if(GLExt._GL_ARB_texture_compression)
+    {
+        GLint fmtnum = 0;
+        glGetIntegerv(NUM_COMPRESSED_TEXTURE_FORMATS_ARB, &fmtnum);
+        GLint* fmts = new GLint[fmtnum];
+        glGetIntegerv(COMPRESSED_TEXTURE_FORMATS_ARB, fmts);
+        LOGD(INIT, "Compressed image formats: ");
+        for(int i = 0; i < fmtnum; ++i)
+        {
+            LOGD(INIT, "%x ", fmts[i]); //TODO: use a name table to make it readable.
+        }
+        LOGD(INIT, "\n");
+        delete[] fmts;
+    }
+#endif
+
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );
 }

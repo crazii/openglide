@@ -118,7 +118,7 @@ grTexTextureMemRequired( FxU32 dwEvenOdd, GrTexInfo *texInfo )
     LOGD(DONE, "grTexTextureMemRequired( %u, --- )\n", dwEvenOdd );
 
 
-    return ALIGN( PGTexture::TextureMemRequired( dwEvenOdd, texInfo ), OG_TEXALIGNMENT);
+    return PGTexture::TextureMemRequired( dwEvenOdd, texInfo );
 }
 
 //*************************************************
@@ -371,7 +371,7 @@ grTexCalcMemRequired( GrLOD_t lodmin, GrLOD_t lodmax,
 #endif
     texInfo.format      = fmt;
 
-    return ALIGN( PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo ), OG_TEXALIGNMENT);
+    return PGTexture::TextureMemRequired( GR_MIPMAPLEVELMASK_BOTH, &texInfo );
 }
 
 //*************************************************

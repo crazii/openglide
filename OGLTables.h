@@ -3,7 +3,6 @@
 #define __OGL_TABLES_H__
 
 #include "OpenGlide.h"
-#include "GLRender.h"
 
 typedef struct 
 {

@@ -59,6 +59,7 @@ static inline int BSR(int v)
 #ifdef WIN32
 #include <windows.h>
 #include <io.h>
+#include <stddef.h>
 
 //NOMINMAX should be defined in mingw or vc6 cmdline options
 #define min(a, b) ((a) < (b) ? (a) : (b))

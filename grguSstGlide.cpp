@@ -129,7 +129,7 @@ grGlideInit( void )
     Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * CFG_GetInt("glide.TMUs") * 1024 * 1024;
     Glide.FBMemBytes = CFG_GetInt("glide.fbmemMB") * 1024 * 1024;
 
-    TexDB_Instance = new TexDB(Glide.FBMemBytes);
+    TexDB_Instance = new TexDB(Glide.TexMemBytes);
     if ( TexDB_Instance == NULL || TexDB_Instance->GetMem() == NULL)
     {
         LOGE(INIT, "%s\n", "Cannot allocate enough memory for Texture Buffer." );

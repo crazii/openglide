@@ -14,7 +14,6 @@
 #include "PGTexture.h"
 #include "GLExtensions.h"
 #include "FormatConversion.h"
-#include "OGLTables.h"
 
 #define OGL_LOAD_CREATE_TEXTURE( compnum, compformat, comptype, texdata )   \
     {                                                                       \
@@ -132,6 +131,8 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     
     FxU32 size = TextureMemRequired( evenOdd, info );
     FxU32 end = startAddress+size;
+
+    //LOGD(DEFAULT, "download mipmap: s=%x f=%x l=%d a=%x e=%x\n", size, info->format, info->largeLod, info->data, (char*)info->data + size);
 
     //some clients assumed unified texture memroy space,
     //they will sumup the spaces of each TMU, and use tmu0 to access the whole space
@@ -726,8 +727,11 @@ FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
     // GR_TEXFMT_RGB_332, GR_TEXFMT_YIQ_422, GR_TEXFMT_ALPHA_8
     // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
     // Reduces the size by 2
-    //
-    //return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
+    
+    //nSquareTexLod is already aligned to 8
+    if(evenOdd == (GR_MIPMAPLEVELMASK_EVEN|GR_MIPMAPLEVELMASK_ODD))
+        return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
+
     FxU32 size = 0;
     #ifndef GLIDE3
     for(int i = info->largeLod; i <= info->smallLod; i++ )
@@ -740,22 +744,12 @@ FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
             size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
+    #ifdef GLIDE3
+    if(info->largeLod > 8)
+        LOGW(TEXTURE, "texmem req: largeLOD: %d\n", info->largeLod);
+    #endif
     LOGD(TEXTURE, "tex mem req: eo=%x llod=%x slod=%x, sz=%x\n", evenOdd, info->largeLod, info->smallLod, size);
-    return size;
-}
-
-FxU32 PGTexture::MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, GrTextureFormat_t format )
-{
-    //
-    // If the format is one of these:
-    // GR_TEXFMT_RGB_332, GR_TEXFMT_YIQ_422, GR_TEXFMT_ALPHA_8
-    // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
-    // Reduces the size by 2
-    //
-    LOGD(TEXTURE, "mipmap mem: lod=%d aspect=%d, fmt=%d, size=%d\n", lod, aspectRatio, format, 
-        nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ]);
-
-    return nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
+    return ALIGN(size, OG_TEXALIGNMENT);
 }
 
 void PGTexture::GetTexValues( TexValues * tval )

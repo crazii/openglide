@@ -153,6 +153,10 @@ typedef void (APIENTRY *PFNDEBUGMESSAGECONTROLARB)(GLenum source,
 
 extern PFNDEBUGMESSAGECONTROLARB p_glDebugMessageControlARB;
 
+
+#define NUM_COMPRESSED_TEXTURE_FORMATS_ARB              0x86A2
+#define COMPRESSED_TEXTURE_FORMATS_ARB                  0x86A3
+
 void APIENTRY DummyV( const void *a );
 
 #endif

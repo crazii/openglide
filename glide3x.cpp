@@ -11,7 +11,7 @@ typedef FxI32 (*PFNGET)(int);
 
 static FxI32 GetColorBits(int channel_rgba)
 {
-    if(Glide.ColorBits == 32)
+    if(Glide.ColorBits == 32 && 0) //not sure but better stick to 565 for LFB compatibility
         return 8;
     else
     {
@@ -177,14 +177,34 @@ grGetString( FxU32 pname )
     else if(pname == GR_HARDWARE)
     {
         static int TMUs = CFG_GetInt("glide.TMUs")-1;
-        static const char* voodooHW[OG_NUM_TMU] = 
+        static const char* voodooHW_Napalm[OG_NUM_TMU] = 
         {
-            "Voodoo (tm)",
-            "Voodoo3 (tm)",
-            "Voodoo5 5500 (tm)",
-            "Voodoo5 5500 (tm)",
+            "Voodoo (tm)", //1 TMU
+            "Voodoo3 (tm)", //2 TMU
+            "Voodoo5 5500 (tm)", //Napalm (VSA-100)
+            "Voodoo5 5500 (tm)", //Napalm (VSA-100)
         };
-        return voodooHW[TMUs]; //Voodoo2/3 works for RTCW
+        static const char* voodooHW[OG_NUM_TMU] =
+        {
+            "Voodoo (tm)", //1 TMU
+            "Voodoo2 (tm)", // 2 TMU
+            "Voodoo3 (tm)", // 2 TMU
+            "Voodoo3 (tm)", // 2 TMU
+        };
+
+        //s3tc is available on morden GPU. needed for GR_TEXFMT_ARGB_CMP_DXTn
+        //GL_EXT_texture_env_combine is needed to emulate DXT2/4
+        //https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_compression_s3tc.txt
+        //still need FXT1 software decoding.
+        // - better with a recompressing to DXT config option - I think it's too much for openglide, maybe
+        //another new wrapper using blade, which have cpu DXT encoding and decoding and shaders already.
+        #if 0
+        bool Napalm = GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine;
+        #else
+        bool Napalm = false;
+        #endif
+
+        return Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]; //Voodoo2/3 works for RTCW, Voodoo5 won't work because RTCW uses FXT1
     }
     else if(pname == GR_EXTENSION)
         return "TEXMIRROR"
@@ -216,6 +236,7 @@ grGetProcAddress( char *procName )
 FX_ENTRY void FX_CALL 
 grEnable( GrEnableMode_t mode )
 {
+    LOGD(GLIDE3X, "grEnable: %x\n", mode);
     if(mode < ARRAYSIZE(GlideModes))
         GlideModes[mode] = FXTRUE;
 }
