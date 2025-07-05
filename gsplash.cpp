@@ -210,8 +210,8 @@ static void downloadTexture( Texture *texture, Gu3dfInfo *info ) {
   texture->info.aspectRatio = info->header.aspect_ratio;
   #else
   //Note: this is raw 3df from binary, need change values
-  texture->info.smallLodLog2    = LOD2INDEX(info->header.small_lod);
-  texture->info.largeLodLog2    = LOD2INDEX(info->header.large_lod);
+  texture->info.smallLodLog2    = LOD2INDEX(info->header.small_lod) - 3;
+  texture->info.largeLodLog2    = LOD2INDEX(info->header.large_lod) - 3;
   texture->info.aspectRatioLog2 = ASPECT2INDEX(info->header.aspect_ratio);
   #endif
   texture->info.format      = info->header.format;

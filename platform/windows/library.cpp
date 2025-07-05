@@ -43,7 +43,7 @@ extern "C"
     DWORD DesktopColorDepth = 0;
 }
 
-void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
+void* Hook_DisplaySettings(const char* name, FARPROC oldfunc, FARPROC newfunc)
 {
 	HANDLE hModule = GetModuleHandle(NULL);
 	if (!hModule)
@@ -84,7 +84,11 @@ void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
 
 			const PIMAGE_IMPORT_BY_NAME imp = (PIMAGE_IMPORT_BY_NAME)((DWORD)MZHeader + (DWORD)oriThunk->u1.AddressOfData);
 
-			if (Thunk->u1.Function == oldfunc)
+#ifdef _MSC_VER
+			if (Thunk->u1.Function == (ULONG*)oldfunc)
+#else
+			if (Thunk->u1.Function == (ULONG)oldfunc)
+#endif
             //if (stricmp((const char*)imp->Name, name) == 0)
 			{
                 //LOGD(INIT, "FN=%s, addr=%x,%x\n", imp->Name, Thunk->u1.Function, oldfunc);
@@ -99,7 +103,11 @@ void* Hook_DisplaySettings(const char* name, void* oldfunc, void* newfunc)
                 }
 
 				void* oriFunc = (void*)Thunk->u1.Function;
+#ifdef _MSC_VER
 				Thunk->u1.Function = (ULONG*)newfunc;
+#else
+				Thunk->u1.Function = (ULONG)newfunc;
+#endif
 
                 ULONG dwDummy = 0;
 				if (VirtualProtect(mbi.BaseAddress, mbi.RegionSize, mbi.Protect, &dwDummy))
@@ -205,13 +213,13 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
 
 #if HOOK_EDS
         EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
-        oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, _EnumDisplaySettingsA);
-        oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings("EnumDisplaySettingsW", NULL, _EnumDisplaySettingsW);
+        oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, (FARPROC)_EnumDisplaySettingsA);
+        oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings("EnumDisplaySettingsW", NULL, (FARPROC)_EnumDisplaySettingsW);
 #endif
 
 #if HOOK_CDS
-        oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings("ChangeDisplaySettingsA", NULL, _ChangeDisplaySettingsA);
-        oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings("ChangeDisplaySettingsW", NULL, _ChangeDisplaySettingsW);
+        oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings("ChangeDisplaySettingsA", NULL, (FARPROC)_ChangeDisplaySettingsA);
+        oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings("ChangeDisplaySettingsW", NULL, (FARPROC)_ChangeDisplaySettingsW);
 #endif
 
         if(oldEDSA) LOGD(INIT, "EnumDisplaySettingsA hooked.\n");
@@ -229,16 +237,16 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
     case DLL_PROCESS_DETACH:
 #if HOOK_CDS
         if(oldCDSA)
-            Hook_DisplaySettings("ChangeDisplaySettingsA", _ChangeDisplaySettingsA, oldCDSA);
+            Hook_DisplaySettings("ChangeDisplaySettingsA", (FARPROC)_ChangeDisplaySettingsA, (FARPROC)oldCDSA);
         if(oldCDSW)
-            Hook_DisplaySettings("ChangeDisplaySettingsW", _ChangeDisplaySettingsW, oldCDSW);
+            Hook_DisplaySettings("ChangeDisplaySettingsW", (FARPROC)_ChangeDisplaySettingsW, (FARPROC)oldCDSW);
 #endif
 
 #if HOOK_EDS
         if(oldEDSA)
-            Hook_DisplaySettings("EnumDisplaySettingsA", _EnumDisplaySettingsA, oldEDSA);
+            Hook_DisplaySettings("EnumDisplaySettingsA", (FARPROC)_EnumDisplaySettingsA, (FARPROC)oldEDSA);
         if(oldEDSW)
-            Hook_DisplaySettings("EnumDisplaySettingsW", _EnumDisplaySettingsW, oldEDSW);
+            Hook_DisplaySettings("EnumDisplaySettingsW", (FARPROC)_EnumDisplaySettingsW, (FARPROC)oldEDSW);
 #endif
 
         grGlideShutdown();

@@ -14,6 +14,7 @@
 #include "PGTexture.h"
 #include "GLExtensions.h"
 #include "FormatConversion.h"
+#include "comppb.h" //TODO: license issue (GPL vs LGPL)
 
 #define OGL_LOAD_CREATE_TEXTURE( compnum, compformat, comptype, texdata )   \
     {                                                                       \
@@ -132,7 +133,8 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     FxU32 size = TextureMemRequired( evenOdd, info );
     FxU32 end = startAddress+size;
 
-    //LOGD(DEFAULT, "download mipmap: s=%x f=%x l=%d a=%x e=%x\n", size, info->format, info->largeLod, info->data, (char*)info->data + size);
+    LOGD(TEXTURE, "download mipmap: sz=%x f=%x l=%d s=%d aspect=%d a=%x e=%x\n", 
+        size, info->format, info->largeLod, info->smallLod, info->aspectRatio, info->data, (char*)info->data + size);
 
     //some clients assumed unified texture memroy space,
     //they will sumup the spaces of each TMU, and use tmu0 to access the whole space
@@ -423,7 +425,13 @@ bool PGTexture::MakeReady( void )
 
     data            = m_db->GetMem() + m_startAddress;
     size            = m_size;
-    auto_mipmap     = genmip && (m_info.smallLod == m_info.largeLod || texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.smallLod) ].numPixels != 1);
+    auto_mipmap     = genmip && (m_info.smallLod == m_info.largeLod || 
+                                    texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.smallLod) ].numPixels != 1
+#ifdef GLIDE3
+                                    || m_info.format == GR_TEXFMT_ARGB_CMP_FXT1
+                                    || (m_info.format >= GR_TEXFMT_ARGB_CMP_DXT1 && m_info.format <= GR_TEXFMT_ARGB_CMP_DXT5)
+#endif
+                                );
     hash = 0;
     table_index  = -1;
     dirty = false;
@@ -667,9 +675,21 @@ bool PGTexture::MakeReady( void )
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
                 break;
                 
+            #ifdef GLIDE3
+            case GR_TEXFMT_ARGB_CMP_FXT1:
+                LOGW(TEXTURE, "emulating FXT1 texture.\n");
+                decode4x8(texVals.width, texVals.height, data, m_tex_temp); //HxW
+                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
+                break;
+            case GR_TEXFMT_ARGB_8888:
+                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data );
+                break;
+            #endif
+
             case GR_TEXFMT_RSVD0:
             case GR_TEXFMT_RSVD1:
             case GR_TEXFMT_RSVD2:
+            default:
                 LOGE(TEXTURE, "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
                 memset( m_tex_temp, 255, texVals.nPixels * 2 );
                 OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, m_tex_temp );
@@ -715,9 +735,9 @@ FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
     #endif
     {
         if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
-            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
+            total += nSquareLod[ (GrTextureFormat_t)(char)info->format + 1 ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
-            total += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
+            total += nSquareLod[ (GrTextureFormat_t)(char)info->format + 1 ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
 
     LOGD(TEXTURE, "lodoffset: eo=%x llod=%x lod=%x, offset=%x\n", evenOdd, info->largeLod, thisLod, total);
@@ -740,9 +760,9 @@ FxU32 PGTexture::TextureMemRequiredImpl( FxU32 evenOdd, GrTexInfo *info )
     #endif
     {
         if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
-            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
+            size += nSquareLod[ (GrTextureFormat_t)(char)info->format + 1 ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
         if( (evenOdd&GR_MIPMAPLEVELMASK_ODD) && (i&0x1) )
-            size += nSquareLod[ info->format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
+            size += nSquareLod[ (GrTextureFormat_t)(char)info->format + 1 ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(i) ];
     }
     #ifdef GLIDE3
     if(info->largeLod > 8)

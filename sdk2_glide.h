@@ -471,6 +471,13 @@ typedef FxU32 GrTexBaseRange_t;
 #define GR_TEXBASE_128      0x1
 #define GR_TEXBASE_64       0x2
 #define GR_TEXBASE_32_TO_1  0x3
+#ifdef GLIDE3
+#define GR_TEXBASE_2048     0x7
+#define GR_TEXBASE_1024     0x6
+#define GR_TEXBASE_512      0x5
+#define GR_TEXBASE_256_TO_1 0x4
+#endif
+
 
 #ifdef GLIDE3
 

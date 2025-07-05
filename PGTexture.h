@@ -61,17 +61,22 @@ public:
         // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
         // Reduces the size by 2
         //
-        return nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
+        //nSquareTexLod is already aligned to 8
+        //LOGD(TEXTURE, "MipMapMemRequired: l=%x a=%d, f=%x, sz=%x\n", lod, aspectRatio, format, nSquareLod[ (GrTextureFormat_t)(char)format+1][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ]);
+        return nSquareLod[ (GrTextureFormat_t)(char)format  + 1 ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
     }
     static inline FxU32 TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
     {
-        //nSquareTexLod is already aligned to 8
+
         if(evenOdd == (GR_MIPMAPLEVELMASK_EVEN|GR_MIPMAPLEVELMASK_ODD))
         {
         #ifdef GLIDE3
-            return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatioLog2) ][ LOD2INDEX(info->largeLodLog2) ][ LOD2INDEX(info->smallLodLog2) ];
+            //LOGD(TEXTURE, "TextureMemRequired: l=%x s=%x a=%d, f=%x, sz=%x\n", 
+            //    info->largeLodLog2, info->smallLodLog2, info->aspectRatioLog2, (GrTextureFormat_t)(char)info->format, 
+            //    nSquareTexLod[ (GrTextureFormat_t)(char)info->format+1][ ASPECT2INDEX(info->aspectRatioLog2) ][ LOD2INDEX(info->largeLodLog2) ][ LOD2INDEX(info->smallLodLog2) ]);
+            return nSquareTexLod[ (GrTextureFormat_t)(char)info->format + 1 ][ ASPECT2INDEX(info->aspectRatioLog2) ][ LOD2INDEX(info->largeLodLog2) ][ LOD2INDEX(info->smallLodLog2) ];
         #else
-            return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
+            return nSquareTexLod[ (GrTextureFormat_t)(char)info->format + 1 ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
         #endif
         }
         return TextureMemRequiredImpl(evenOdd, info);
@@ -115,7 +120,7 @@ protected:
     float           m_wAspect;
     float           m_hAspect;
 
-    FxU32           m_tex_temp[ 256 * 256 ];
+    FxU32           m_tex_temp[ 2048 * 2048 ];
     bool            m_valid;
     FxU32           m_startAddress;
     FxU32           m_evenOdd;

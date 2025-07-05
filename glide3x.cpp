@@ -198,11 +198,13 @@ grGetString( FxU32 pname )
         //still need FXT1 software decoding.
         // - better with a recompressing to DXT config option - I think it's too much for openglide, maybe
         //another new wrapper using blade, which have cpu DXT encoding and decoding and shaders already.
-        #if 0
+        #if 1
         bool Napalm = GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine;
         #else
         bool Napalm = false;
         #endif
+
+        //LOGD(GLIDE3X, "grGetString GR_HARDWARE=%s\n", Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]);
 
         return Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]; //Voodoo2/3 works for RTCW, Voodoo5 won't work because RTCW uses FXT1
     }

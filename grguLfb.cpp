@@ -67,7 +67,7 @@ static inline FxU32 int_log2 (FxU32 val) {
 static void LFB_DrawTexture(float s, float t, float w, float h, bool flip)
 {
     //setup projection and viewport
-    int viewports[4] = {OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight};
+    int viewports[4] = {(int)OpenGL.ViewOffsetX, (int)OpenGL.ViewOffsetY, (int)OpenGL.ViewWidth, (int)OpenGL.ViewHeight};
     glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
     glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight);
 

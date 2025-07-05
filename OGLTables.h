@@ -21,16 +21,16 @@ typedef struct
 // OGLTextureTables.cpp
 #ifdef GLIDE3
 #define ASPECT2INDEX(aspectratio) (3-(aspectratio))
-#define LOD2INDEX(lod) (8-(lod))
+#define LOD2INDEX(lod) (11-(lod))
 #else
 #define ASPECT2INDEX(aspectratio) (aspectratio)
-#define LOD2INDEX(lod) (lod)
+#define LOD2INDEX(lod) ((lod)+3)
 #endif
 
 extern OGLAspect texAspects[ 7 ];
-extern OGLTexInfo texInfo[ 7 ][ 9 ];
-extern FxU32 nSquareLod[ 2 ][ 7 ][ 9 ];
-extern FxU32 nSquareTexLod[ 2 ][ 7 ][ 9 ][ 9 ];
+extern OGLTexInfo texInfo[ 7 ][ 12 ];
+extern FxU32 nSquareLod[ 0x1C ][ 7 ][ 12 ];
+extern FxU32 nSquareTexLod[ 0x1C ][ 7 ][ 12 ][ 12 ];
 
 // OGLColorAlphaTables.cpp
 namespace CombineFloat
@@ -106,6 +106,7 @@ extern FxU32 intStartEnd[ GR_FOG_TABLE_SIZE + 1 ];
 extern FxU32 intEndMinusStart[ GR_FOG_TABLE_SIZE ];
 extern float tableIndexToW[ GR_FOG_TABLE_SIZE ];
 
-void OGLTables_Init();
+void OGLTables_InitCombine();
+void OGLTables_InitTexture();
 
 #endif

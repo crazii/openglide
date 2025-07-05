@@ -6,7 +6,7 @@
 bool alphaCombineIterated[14][17][3][3];
 bool colorCombineIterated[14][17][3][3];
 
-void OGLTables_Init()
+void OGLTables_InitCombine()
 {
     for(int fa = 0; fa < 14; ++fa)
     {

@@ -123,7 +123,8 @@ grGlideInit( void )
         FristTimeTest = false;
     }
 
-    OGLTables_Init();
+    OGLTables_InitCombine();
+    OGLTables_InitTexture();
     RenderInitialize( );
 
     Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * CFG_GetInt("glide.TMUs") * 1024 * 1024;
@@ -229,7 +230,11 @@ grGlideSetState( const GrState *state )
                     StateTemp.ColorCombineLocal, StateTemp.ColorCombineOther, StateTemp.ColorCombineInvert );
     grAlphaCombine( StateTemp.AlphaFunction, StateTemp.AlphaFactor, StateTemp.AlphaLocal, StateTemp.AlphaOther, StateTemp.AlphaInvert );
 
+    #ifdef GLIDE3
     for(int i = 0; i < OG_NUM_TMU; ++i)
+    #else
+    for(int i = 0; i < GLIDE_NUM_TMU; ++i)
+    #endif
     {
         grTexClampMode( GR_TMU0+i, StateTemp.SClampMode[i], StateTemp.TClampMode[i] );
         grTexFilterMode( GR_TMU0+i, StateTemp.MinFilterMode[i], StateTemp.MagFilterMode[i] );

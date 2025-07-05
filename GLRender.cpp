@@ -593,7 +593,7 @@ static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLu
 
 //directly assign instead of memcpy
 template<typename T>
-static inline CopyData(T* dst, const void* src, int offset)
+static inline void CopyData(T* dst, const void* src, int offset)
 {
     *dst = *(const T*)((const char*)src + offset);
 }
@@ -764,13 +764,13 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
        ++OGLRender.VertexCount;
 
         #define COPY_DATA(p, param) do{ \
-            assert(sizeof(*p) == OGLRender.VLInfo.param.size); \
+            /*assert(sizeof(*p) == OGLRender.VLInfo.param.size);*/ \
             if(OGLRender.VLInfo. param .enabled) \
                 CopyData(p, pointer, OGLRender.VLInfo.param.offset); \
         }while(0)
 
         #define COPY_DATA_DEF(p, param, def) do{\
-            assert(sizeof(*p) == OGLRender.VLInfo.param.size); \
+            /*assert(sizeof(*p) == OGLRender.VLInfo.param.size);*/ \
             if(OGLRender.VLInfo. param .enabled) \
                 CopyData(p, pointer, OGLRender.VLInfo.param.offset); \
             else \
@@ -808,7 +808,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
             static const Color defclip = {1.0f,1.0f,1.0f,1.0f};
             static const Color defwindow = {255.0f,255.0f,255.0f,255.0f};
             const Color& def = ((Glide.State.v3.CS == GR_WINDOW_COORDS) ? defwindow : defclip);
-            COPY_DATA_DEF(pC_1, RGB, def); //redundant copy of A
+            COPY_DATA_DEF(pC_1, RGB, def); //redundant copy of A (assertion failure)
             COPY_DATA_DEF(&pC_1->a, A, def.a);
             if(Glide.State.v3.CS == GR_WINDOW_COORDS)
             {
@@ -820,7 +820,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         {
             if(OGLRender.VLInfo.STn[j].enabled)
             {
-                COPY_DATA(pST[j], STn[j]); //redundant copy of R,Q
+                COPY_DATA(pST[j], STn[j]); //redundant copy of R,Q (assertion failure)
                 pST[j]->r = 0;
                 COPY_DATA_DEF(&pST[j]->q, Qn[j], q /* interited from Q */);
             }

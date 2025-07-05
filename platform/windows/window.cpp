@@ -479,7 +479,7 @@ void* CreateContext()
     //NOTE: OGLGetProcAddress needs a context, 
     //we create a normal context, make it current, then get proc addr, and create another debug context,
     //and delete the initial context
-    int debugOGL = CFG_GetInt("debug.debugOpenGL");
+    static int debugOGL = CFG_GetInt("debug.debugOpenGL");
     if(debugOGL && GLExt._GL_ARB_debug_output) //GLExt._GL_ARB_debug_output will be inited after initial testing mode
     {
         HGLRC hglrc = NULL;

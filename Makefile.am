@@ -67,6 +67,7 @@ glide3x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 	log.o \
 	cfg.o \
 	glide3x.o \
+	commonpb.o \
 	./platform/windows/.libs/libwindows.a
 
 	$(CXX) -shared $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LIBS) -static -lmsvcrt -lwinpthread -dynamic -Wl,--enable-auto-image-base \

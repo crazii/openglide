@@ -158,7 +158,7 @@ FxU32 GetTexSize( const int Lod, const int aspectRatio, const int format )
     ** GR_TEXFMT_P_8
     ** Reduces the size by 2
     */
-    return nSquareLod[ format > GR_TEXFMT_RSVD1 ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(Lod) ];
+    return nSquareLod[ (GrTextureFormat_t)(char)format + 1 ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(Lod) ];
 }
 
 FX_ENTRY void FX_CALL setConfig(const char* name, const char*val)

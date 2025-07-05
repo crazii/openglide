@@ -29,6 +29,6 @@
 #define OG_LFB_PIXELPIPELINE    0 //temporarily disable for glide3
 #define OG_ENABLE_SHADER        0 //not implemented yet
 
-#define OG_TEXALIGNMENT         8 //legacy (minimal) 8, not tested other values
+#define OG_TEXALIGNMENT         8 //legacy (minimal) 8, other values not tested
 
 #endif
