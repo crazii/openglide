@@ -144,16 +144,6 @@ void RenderInitialize( void )
     OGLRender.Mode = -1;
 #ifdef GLIDE3
     OGLRender.Last.Mode = -1;
-
-    OGLRender.Glide3Vertices.Mode = 0xFFFFFFFF;
-    OGLRender.Glide3Vertices.Size = MAX_VERTCIES*(sizeof(Position)+sizeof(Color)+sizeof(float)/*fog*/+sizeof(TexStrq)*OG_NUM_TMU);
-    OGLRender.Glide3Vertices.Data = new char[OGLRender.Glide3Vertices.Size];
-    if(!OGLRender.Glide3Vertices.Data)
-    {
-        LOGE(INIT, "%s", error_msg);
-        ReportError(error_msg);
-        exit(1);
-    }
 #endif
 }
 
@@ -175,665 +165,248 @@ void RenderFree( void )
     memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
     delete[] OGLRender.Fogs;
     OGLRender.Fogs = NULL;
-    
-#ifdef GLIDE3
-    delete[] OGLRender.Glide3Vertices.Data;
-    OGLRender.Glide3Vertices.Data = NULL;
-#endif
 }
 
-void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap )
+void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
 {
-    if(OGLRender.VertexCount && OGLRender.Mode != GL_TRIANGLES || OGLRender.VertexCount >= MAX_VERTCIES-3)
+    if(count == 0) return;
+    //extra 2 for triangle added by 1 vertex. don't break 3 verteices
+    const int TRIANGLE_LEFT =2 ;
+    if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES)
         RenderDrawPrimitives();
-    OGLRender.Mode = GL_TRIANGLES;
+    OGLRender.Mode = mode;
+    //LOGD(OPENGL_DEBUG|DEFAULT, "RenderAddPrimitives %d\n", mode);
 
-    TexStrq* pST[OG_NUM_TMU];
-    Position* pV = &OGLRender.Positions[OGLRender.VertexCount];
-    Color* pC_1 = &OGLRender.Color1[OGLRender.VertexCount];
-    PackedColor* pPC_1 = &OGLRender.PColor1[OGLRender.VertexCount];
-    {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        pST[i] = &OGLRender.TexCoords[i][OGLRender.VertexCount];}
-    float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
-    OGLRender.VertexCount += 3;
+    bool do_unsnap =  (v[0].x > vertex_snap_compare);
 
-    pC_1[0].r = a->r*D1OVER255; pC_1[0].g = a->g*D1OVER255; pC_1[0].b = a->b*D1OVER255; pC_1[0].a = a->a*D1OVER255;
-    pC_1[1].r = b->r*D1OVER255; pC_1[1].g = b->g*D1OVER255; pC_1[1].b = b->b*D1OVER255; pC_1[1].a = b->a*D1OVER255;
-    pC_1[2].r = c->r*D1OVER255; pC_1[2].g = c->g*D1OVER255; pC_1[2].b = c->b*D1OVER255; pC_1[2].a = c->a*D1OVER255;
+    for(int i = 0; i < count; ++i)
+    {
+        TexStrq* pST[OG_NUM_TMU];
+        Position* pV = &OGLRender.Positions[OGLRender.VertexCount];
+        Color* pC_1 = &OGLRender.Color1[OGLRender.VertexCount];
+        PackedColor* pPC_1 = &OGLRender.PColor1[OGLRender.VertexCount];
+        {for(int k = 0; k < OpenGL.ActiveTMUs; ++k)
+            pST[k] = &OGLRender.TexCoords[k][OGLRender.VertexCount];}
+        float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
+        ++OGLRender.VertexCount;
+
+        pC_1->r = v[i].r*D1OVER255; pC_1->g = v[i].g*D1OVER255; pC_1->b = v[i].b*D1OVER255; pC_1->a = v[i].a*D1OVER255;
     
-    // Z-Buffering
-    /*
-    if ( ( Glide.State.DepthBufferMode == GR_DEPTHBUFFER_DISABLE ) || 
-         ( Glide.State.DepthFunction == GR_CMP_ALWAYS ) )
-    */
-    /*
-    NOTE: the intention of this condition is probably to avoid unnecessary calculattion of z,
-    although setting z=0 (infinite far) doesn't affect the result of this draw call,
-    this also making later blocked-by-z draws appear, if no ojbects drawn before.
-    special effects may set depthfunc to always but still write depth, on weird cases.
-    so, if z-buffering is enabled, then the 100 % correct way is to caluculate depth.
-    for now, just leave GL_ALWAYS here, to be removed
-    */
-    if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
-    {
-        pV[0].z = 0.0f;
-        pV[1].z = 0.0f;
-        pV[2].z = 0.0f;
-    }
-    else if ( OpenGL.DepthBufferType == 1 )
-    {
-        pV[0].z = a->ooz * D1OVER65535;
-        pV[1].z = b->ooz * D1OVER65535;
-        pV[2].z = c->ooz * D1OVER65535;
-    }
-    else
-    {
-        static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
-       /*
-        * For silly values of oow, depth buffering doesn't
-        * seem to work, so map them to a sensible z.  When
-        * games use these silly values, they probably don't
-        * use z buffering anyway.
+        // Z-Buffering
+        /*
+        if ( ( Glide.State.DepthBufferMode == GR_DEPTHBUFFER_DISABLE ) || 
+            ( Glide.State.DepthFunction == GR_CMP_ALWAYS ) )
         */
-
-        //oow can > 1 of client's (software transformations) near plane < 1.. 
-        //what's the near plane used by games? guessed from this code, it is 1.
-        // if ( a->oow > 1.0f )
-        // {
-        //     pV->az = pV->bz = pV->cz = 1.0f;
-        // }
-        //else 
-        if ( precisionFix )
-        {   // Fix precision to 16 integer bits.
-            // this round the depth to nearest integer. no effect on my PC (16 bit depth). I checked the OpenGL 1.0/1.1 spec,
-            // whether OpenGL will round the float-points to integer is no specfied (not mentioned, only mentioned for color)
-            // so this could be useful, probably for old hardware.
-            FxU32 w;
-            w      = (FxU32)((a->oow * 65535.0f) + 0.5f);
-            pV[0].z = (float)w * D1OVER65535;
-            w      = (FxU32)((b->oow * 65535.0f) + 0.5f);
-            pV[1].z = (float)w * D1OVER65535;
-            w      = (FxU32)((c->oow * 65535.0f) + 0.5f);
-            pV[2].z = (float)w * D1OVER65535;
-        }
-        else
-        {
-            pV[0].z = a->oow;
-            pV[1].z = b->oow;
-            pV[2].z = c->oow;
-        }
-    }
-
-    if ( ( unsnap ) &&
-         ( a->x > vertex_snap_compare ) )
-    {
-        pV[0].x = a->x - vertex_snap;
-        pV[0].y = a->y - vertex_snap;
-        pV[1].x = b->x - vertex_snap;
-        pV[1].y = b->y - vertex_snap;
-        pV[2].x = c->x - vertex_snap;
-        pV[2].y = c->y - vertex_snap;
-    }
-    else
-    {
-        pV[0].x = a->x;
-        pV[0].y = a->y;
-        pV[1].x = b->x;
-        pV[1].y = b->y;
-        pV[2].x = c->x;
-        pV[2].y = c->y;
-    }
-    
-    float atmuoow,btmuoow,ctmuoow;
-    int lastst = 0;
-    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-    {
-        int st = i;
-        //GR_STWHINT_ST_DIFF_TMU0+i
-        if(i > 0 && ((Glide.State.STWHint & FXBIT(i*2+2)) == 0) )
-            st = lastst;
-        else
-            lastst = i;
-
-        //GR_STWHINT_W_DIFF_TMU0+i
-        if ( ( Glide.State.STWHint & FXBIT(i*2+1) ) == 0 )
-        {
-            atmuoow = a->oow;
-            btmuoow = b->oow;
-            ctmuoow = c->oow;
-        }
-        else
-        {
-            atmuoow = a->tmuvtx[i].oow;
-            btmuoow = b->tmuvtx[i].oow;
-            ctmuoow = c->tmuvtx[i].oow;
-        }
-
-        pST[i][0].s = a->tmuvtx[ st ].sow;
-        pST[i][0].t = a->tmuvtx[ st ].tow;
-        pST[i][0].r = 0;
-        pST[i][0].q = atmuoow;
-
-        pST[i][1].s = b->tmuvtx[ st ].sow;
-        pST[i][1].t = b->tmuvtx[ st ].tow;
-        pST[i][1].r = 0;
-        pST[i][1].q = btmuoow;
-        
-        pST[i][2].s = c->tmuvtx[ st ].sow;
-        pST[i][2].t = c->tmuvtx[ st ].tow;
-        pST[i][2].r = 0;
-        pST[i][2].q = ctmuoow;
-    }
-
-    if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-    {
-        if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
-        {
-            pF[0] = FogWithTableOnQ(a->oow);
-            pF[1] = FogWithTableOnQ(b->oow);
-            pF[2] = FogWithTableOnQ(c->oow);
-        }
-        else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA)
-        {
-            pF[0] = a->a * D1OVER255;
-            pF[1] = b->a * D1OVER255;
-            pF[2] = c->a * D1OVER255;
-        }
-        else //GR_FOG_WITH_ITERATED_Z
-        {
-            pF[0] = a->z * D1OVER65535;
-            pF[1] = b->z * D1OVER65535;
-            pF[2] = c->z * D1OVER65535;
-        }
-
-//        if ( Glide.State.FogMode & GR_FOG_ADD2 )
-//        {
-//        }
-        
-        if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-        {
-            DEBUG_MIN_MAX( pF[0], OGLRender.MaxF, OGLRender.MinF );
-            DEBUG_MIN_MAX( pF[1], OGLRender.MaxF, OGLRender.MinF );
-            DEBUG_MIN_MAX( pF[2], OGLRender.MaxF, OGLRender.MinF );
-        }
-    }
-
-    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-    {
-        DEBUG_MIN_MAX( pC_1[0].r, OGLRender.MaxR, OGLRender.MinR );
-        DEBUG_MIN_MAX( pC_1[1].r, OGLRender.MaxR, OGLRender.MinR );
-        DEBUG_MIN_MAX( pC_1[2].r, OGLRender.MaxR, OGLRender.MinR );
-        
-        DEBUG_MIN_MAX( pC_1[0].g, OGLRender.MaxG, OGLRender.MinG );
-        DEBUG_MIN_MAX( pC_1[1].g, OGLRender.MaxG, OGLRender.MinG );
-        DEBUG_MIN_MAX( pC_1[2].g, OGLRender.MaxG, OGLRender.MinG );
-
-        DEBUG_MIN_MAX( pC_1[0].b, OGLRender.MaxB, OGLRender.MinB );
-        DEBUG_MIN_MAX( pC_1[1].b, OGLRender.MaxB, OGLRender.MinB );
-        DEBUG_MIN_MAX( pC_1[2].b, OGLRender.MaxB, OGLRender.MinB );
-
-        DEBUG_MIN_MAX( pC_1[0].a, OGLRender.MaxA, OGLRender.MinA );
-        DEBUG_MIN_MAX( pC_1[1].a, OGLRender.MaxA, OGLRender.MinA );
-        DEBUG_MIN_MAX( pC_1[2].a, OGLRender.MaxA, OGLRender.MinA );
-
-        DEBUG_MIN_MAX( pV[0].z, OGLRender.MaxZ, OGLRender.MinZ );
-        DEBUG_MIN_MAX( pV[1].z, OGLRender.MaxZ, OGLRender.MinZ );
-        DEBUG_MIN_MAX( pV[2].z, OGLRender.MaxZ, OGLRender.MinZ );
-
-        DEBUG_MIN_MAX( pV[0].x, OGLRender.MaxX, OGLRender.MinX );
-        DEBUG_MIN_MAX( pV[1].x, OGLRender.MaxX, OGLRender.MinX );
-        DEBUG_MIN_MAX( pV[2].x, OGLRender.MaxX, OGLRender.MinX );
-
-        DEBUG_MIN_MAX( pV[0].y, OGLRender.MaxY, OGLRender.MinY );
-        DEBUG_MIN_MAX( pV[1].y, OGLRender.MaxY, OGLRender.MinY );
-        DEBUG_MIN_MAX( pV[2].y, OGLRender.MaxY, OGLRender.MinY );
-
-        if(OpenGL.ActiveTMUs)
-        {
-            DEBUG_MIN_MAX( pST[0][0].s, OGLRender.MaxS, OGLRender.MinS );
-            DEBUG_MIN_MAX( pST[0][1].s, OGLRender.MaxS, OGLRender.MinS );
-            DEBUG_MIN_MAX( pST[0][2].s, OGLRender.MaxS, OGLRender.MinS );
-
-            DEBUG_MIN_MAX( pST[0][0].t, OGLRender.MaxT, OGLRender.MinT );
-            DEBUG_MIN_MAX( pST[0][1].t, OGLRender.MaxT, OGLRender.MinT );
-            DEBUG_MIN_MAX( pST[0][2].t, OGLRender.MaxT, OGLRender.MinT );
-        }
-        ++OGLRender.FrameTriangles;
-    }
-    
-    OGLRender.PrimitiveCount++;
-    //LOGD(OPENGL_DEBUG, "Render::AddTriangle" );
-}
-
-void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap )
-{
-    if(OGLRender.VertexCount && OGLRender.Mode != GL_LINES || OGLRender.VertexCount >= MAX_VERTCIES-2)
-        RenderDrawPrimitives();
-    OGLRender.Mode = GL_LINES;
-
-    TexStrq* pST[OG_NUM_TMU];
-    Position* pV = &OGLRender.Positions[OGLRender.VertexCount];
-    Color* pC_1 = &OGLRender.Color1[OGLRender.VertexCount];
-    Color* pC_2 = &OGLRender.Color2[OGLRender.VertexCount];
-    PackedColor* pPC_1 = &OGLRender.PColor1[OGLRender.VertexCount];
-    PackedColor* pPC_2 = &OGLRender.PColor2[OGLRender.VertexCount];
-    {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        pST[i] = &OGLRender.TexCoords[i][OGLRender.VertexCount];}
-    float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
-    OGLRender.VertexCount += 2;
-
-    pC_1[0].r = a->r*D1OVER255; pC_1[0].g = a->g*D1OVER255; pC_1[0].b = a->b*D1OVER255; pC_1[0].a = a->a*D1OVER255;
-    pC_1[1].r = b->r*D1OVER255; pC_1[1].g = b->g*D1OVER255; pC_1[1].b = b->b*D1OVER255; pC_1[1].a = b->a*D1OVER255;
-    
-    // Z-Buffering
-    if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
-    {
-        pV[0].z = 0.0f;
-        pV[1].z = 0.0f;
-    }
-    else if ( OpenGL.DepthBufferType == 1 )
-    {
-        pV[0].z = a->ooz * D1OVER65535;
-        pV[1].z = b->ooz * D1OVER65535;
-    }
-    else
-    {
-        static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
-       /*
-        * For silly values of oow, depth buffering doesn't
-        * seem to work, so map them to a sensible z.  When
-        * games use these silly values, they probably don't
-        * use z buffering anyway.
+        /*
+        NOTE: the intention of this condition is probably to avoid unnecessary calculattion of z,
+        although setting z=0 (infinite far) doesn't affect the result of this draw call,
+        this also making later blocked-by-z draws appear, if no ojbects drawn before.
+        special effects may set depthfunc to always but still write depth, on weird cases.
+        so, if z-buffering is enabled, then the 100 % correct way is to caluculate depth.
+        for now, just leave GL_ALWAYS here, to be removed
         */
-        // if ( a->oow > 1.0f )
-        // {
-        //     pV->az = pV->bz = 1.0f;
-        // }
-        // else 
-        if ( precisionFix )
-        {   // Fix precision to 16 integer bits.
-            FxU32 w;
-            w      = (FxU32)((a->oow * 65535.0f) + 0.5f);
-            pV[0].z = (float)w * D1OVER65535;
-            w      = (FxU32)((b->oow * 65535.0f) + 0.5f);
-            pV[1].z = (float)w * D1OVER65535;
-        }
+        if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
+            pV->z = 0.0f;
+        else if ( OpenGL.DepthBufferType == 1 )
+            pV->z = v[i].ooz * D1OVER65535;
         else
         {
-            pV[0].z = a->oow;
-            pV[1].z = b->oow;
-        }
-    }
+            static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
+            /*
+            * For silly values of oow, depth buffering doesn't
+            * seem to work, so map them to a sensible z.  When
+            * games use these silly values, they probably don't
+            * use z buffering anyway.
+            */
 
-    if ( ( unsnap ) &&
-         ( a->x > vertex_snap_compare ) )
-    {
-        pV[0].x = a->x - vertex_snap;
-        pV[0].y = a->y - vertex_snap;
-        pV[1].x = b->x - vertex_snap;
-        pV[1].y = b->y - vertex_snap;
-    }
-    else
-    {
-        pV[0].x = a->x;
-        pV[0].y = a->y;
-        pV[1].x = b->x;
-        pV[1].y = b->y;
-    }
-
-    float atmuoow,btmuoow;
-    int lastst = 0;
-    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-    {
-        int st = i;
-        //GR_STWHINT_ST_DIFF_TMU0+i
-        if(i > 0 && ((Glide.State.STWHint & FXBIT(i*2+2)) == 0) )
-            st = lastst;
-        else
-            lastst = i;
-
-        //GR_STWHINT_W_DIFF_TMU0+i
-        if ( ( Glide.State.STWHint & FXBIT(i*2+1) ) == 0 )
-        {
-            atmuoow = a->oow;
-            btmuoow = b->oow;
-        }
-        else
-        {
-            atmuoow = a->tmuvtx[i].oow;
-            btmuoow = b->tmuvtx[i].oow;
-        }
-
-        pST[i][0].s = a->tmuvtx[ st ].sow;
-        pST[i][0].t = a->tmuvtx[ st ].tow;
-        pST[i][0].r = 0;
-        pST[i][0].q = atmuoow;
-
-        pST[i][1].s = b->tmuvtx[ st ].sow;
-        pST[i][1].t = b->tmuvtx[ st ].tow;
-        pST[i][1].r = 0;
-        pST[i][1].q = btmuoow;
-    }
-
-    if ( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-    {
-        if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
-        {
-            pF[0] = FogWithTableOnQ(a->oow);
-            pF[1] = FogWithTableOnQ(b->oow);
-        }
-        else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA)
-        {
-            pF[0] = a->a * D1OVER255;
-            pF[1] = b->a * D1OVER255;
-        }
-        else //GR_FOG_WITH_ITERATED_Z
-        {
-            pF[0] = a->z * D1OVER65535;
-            pF[1] = b->z * D1OVER65535;
-        }
-
-        if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-        {
-            DEBUG_MIN_MAX( pF[0], OGLRender.MaxF, OGLRender.MinF );
-            DEBUG_MIN_MAX( pF[1], OGLRender.MaxF, OGLRender.MinF );
-        }
-    }
-
-    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-    {
-        DEBUG_MIN_MAX( pC_1[0].r, OGLRender.MaxR, OGLRender.MinR );
-        DEBUG_MIN_MAX( pC_1[1].r, OGLRender.MaxR, OGLRender.MinR );
-        
-        DEBUG_MIN_MAX( pC_1[0].g, OGLRender.MaxG, OGLRender.MinG );
-        DEBUG_MIN_MAX( pC_1[1].g, OGLRender.MaxG, OGLRender.MinG );
-
-        DEBUG_MIN_MAX( pC_1[0].b, OGLRender.MaxB, OGLRender.MinB );
-        DEBUG_MIN_MAX( pC_1[1].b, OGLRender.MaxB, OGLRender.MinB );
-
-        DEBUG_MIN_MAX( pC_1[0].a, OGLRender.MaxA, OGLRender.MinA );
-        DEBUG_MIN_MAX( pC_1[1].a, OGLRender.MaxA, OGLRender.MinA );
-
-        DEBUG_MIN_MAX( pV[0].z, OGLRender.MaxZ, OGLRender.MinZ );
-        DEBUG_MIN_MAX( pV[1].z, OGLRender.MaxZ, OGLRender.MinZ );
-
-        DEBUG_MIN_MAX( pV[0].x, OGLRender.MaxX, OGLRender.MinX );
-        DEBUG_MIN_MAX( pV[1].x, OGLRender.MaxX, OGLRender.MinX );
-
-        DEBUG_MIN_MAX( pV[0].y, OGLRender.MaxY, OGLRender.MinY );
-        DEBUG_MIN_MAX( pV[1].y, OGLRender.MaxY, OGLRender.MinY );
-
-        if(OpenGL.ActiveTMUs)
-        {
-            DEBUG_MIN_MAX( pST[0][0].s, OGLRender.MaxS, OGLRender.MinS );
-            DEBUG_MIN_MAX( pST[0][1].s, OGLRender.MaxS, OGLRender.MinS );
-
-            DEBUG_MIN_MAX( pST[0][0].t, OGLRender.MaxT, OGLRender.MinT );
-            DEBUG_MIN_MAX( pST[0][1].t, OGLRender.MaxT, OGLRender.MinT );
-        }
-    }
-
-    LOGD(OPENGL_DEBUG, "Render::AddLine" );
-}
-
-void RenderAddPoint( const GrVertex *a, bool unsnap )
-{
-    if(OGLRender.VertexCount && OGLRender.Mode != GL_POINTS || OGLRender.VertexCount >= MAX_VERTCIES-1 )
-        RenderDrawPrimitives();
-    OGLRender.Mode = GL_POINTS;
-
-    TexStrq* pST[OG_NUM_TMU];
-    Position* pV = &OGLRender.Positions[OGLRender.VertexCount];
-    Color* pC_1 = &OGLRender.Color1[OGLRender.VertexCount];
-    Color* pC_2 = &OGLRender.Color2[OGLRender.VertexCount];
-    PackedColor* pPC_1 = &OGLRender.PColor1[OGLRender.VertexCount];
-    PackedColor* pPC_2 = &OGLRender.PColor2[OGLRender.VertexCount];
-    {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        pST[i] = &OGLRender.TexCoords[i][OGLRender.VertexCount];}
-    float* pF = &OGLRender.Fogs[OGLRender.VertexCount];
-    ++OGLRender.VertexCount;
-
-    pC_1[0].r = a->r*D1OVER255; pC_1[0].g = a->g*D1OVER255; pC_1[0].b = a->b*D1OVER255; pC_1[0].a = a->a*D1OVER255;
-    
-    // Z-Buffering
-    if (OpenGL.DepthBufferType == 0 || OpenGL.DepthFunction == GL_ALWAYS)
-    {
-        pV[0].z = 0.0f;
-    }
-    else if ( OpenGL.DepthBufferType == 1 )
-    {
-        pV[0].z = a->ooz * D1OVER65535;
-    }
-    else
-    {
-        static bool precisionFix = !!CFG_GetInt("render.PrecisionFix");
-        // if ( a->oow > 1.0f )
-        // {
-        //     pV->az = 1.0f;
-        // }
-        // else 
-        if ( precisionFix )
-        {   // Fix precision to 16 integer bits.
-            FxU32 w;
-            w      = (FxU32)((a->oow * 65535.0f) + 0.5f);
-            pV[0].z = (float)w * D1OVER65535;
-        }
-        else
-        {
-            pV[0].z = a->oow;
-        }
-    }
-
-    if ( ( unsnap ) &&
-         ( a->x > vertex_snap_compare ) )
-    {
-        pV[0].x = a->x - vertex_snap;
-        pV[0].y = a->y - vertex_snap;
-    }
-    else
-    {
-        pV[0].x = a->x;
-        pV[0].y = a->y;
-    }
-
-    int lastst = 0;
-    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-    {
-        int st = i;
-        //GR_STWHINT_ST_DIFF_TMU0+i
-        if(i > 0 && ((Glide.State.STWHint & FXBIT(i*2+2)) == 0) )
-            st = lastst;
-        else
-            lastst = i;
-
-        pST[i][0].s = a->tmuvtx[ st ].sow;
-        pST[i][0].t = a->tmuvtx[ st ].tow;
-        pST[i][0].r = 0;
-        pST[i][0].q = a->oow;
-    }
-
-    if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
-    {
-        pF[0] = FogWithTableOnQ(a->oow);
-
-        if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-            DEBUG_MIN_MAX( pF[0], OGLRender.MaxF, OGLRender.MinF );
-    }
-
-    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
-    {
-        DEBUG_MIN_MAX( pC_1[0].r, OGLRender.MaxR, OGLRender.MinR );
-        
-        DEBUG_MIN_MAX( pC_1[0].g, OGLRender.MaxG, OGLRender.MinG );
-
-        DEBUG_MIN_MAX( pC_1[0].b, OGLRender.MaxB, OGLRender.MinB );
-
-        DEBUG_MIN_MAX( pC_1[0].a, OGLRender.MaxA, OGLRender.MinA );
-
-        DEBUG_MIN_MAX( pV[0].z, OGLRender.MaxZ, OGLRender.MinZ );
-
-        DEBUG_MIN_MAX( pV[0].x, OGLRender.MaxX, OGLRender.MinX );
-
-        DEBUG_MIN_MAX( pV[0].y, OGLRender.MaxY, OGLRender.MinY );
-
-        if(OpenGL.ActiveTMUs)
-        {
-            DEBUG_MIN_MAX( pST[0][0].s, OGLRender.MaxS, OGLRender.MinS );
-            DEBUG_MIN_MAX( pST[0][1].s, OGLRender.MaxS, OGLRender.MinS );
-
-            DEBUG_MIN_MAX( pST[0][0].t, OGLRender.MaxT, OGLRender.MinT );
-            DEBUG_MIN_MAX( pST[0][1].t, OGLRender.MaxT, OGLRender.MinT );
-        }
-    }
-
-    LOGD(OPENGL_DEBUG, "Render::AddPoint" );
-}
-
-
-static inline void Render_Internal_DrawPrimitives()
-{
-    if ( GLExt._GL_EXT_vertex_array )
-    {
-#ifdef GLIDE3
-        if(Glide.State.v3.CS == GR_CLIP_COORDS)
-            p_glVertexPointerEXT(4, GL_FLOAT, sizeof(Position), OGLRender.VertexCount, OGLRender.Positions);
-        else
-#endif
-        {
-            p_glVertexPointerEXT(3, GL_FLOAT, sizeof(Position), OGLRender.VertexCount, OGLRender.Positions);
-        }
-
-#ifdef GLIDE3
-        if(OGLRender.VLInfo.HasColor)
-#endif
-        {
-#ifdef GLIDE3
-            if(OGLRender.VLInfo.VColorPacked )
-            {
-                p_glColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.VertexCount, OGLRender.PColor1);
-                if (GLExt._GL_EXT_secondary_color)
-                    p_glSecondaryColorPointerEXT(3, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor2);
+            //oow can > 1 of client's (software transformations) near plane < 1.. 
+            //what's the near plane used by games? guessed from this code, it is 1.
+            // if ( v[i].oow > 1.0f )
+            // {
+            //     pV->z = 1.0f;
+            // }
+            //else 
+            if ( precisionFix )
+            {   // Fix precision to 16 integer bits.
+                // this round the depth to nearest integer. no effect on my PC (16 bit depth). I checked the OpenGL 1.0/1.1 spec,
+                // whether OpenGL will round the float-points to integer is no specfied (not mentioned, only mentioned for color)
+                // so this could be useful, probably for old hardware.
+                FxU32 w = (FxU32)((v[i].oow * 65535.0f) + 0.5f);
+                pV->z = (float)w * D1OVER65535;
             }
             else
-#endif
-            {
-                p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color1);
-                if (GLExt._GL_EXT_secondary_color)
-                    p_glSecondaryColorPointerEXT(3, GL_FLOAT, sizeof(Color), OGLRender.Color2);
-            }
+                pV->z = v[i].oow;
         }
 
-        if(OpenGL.ActiveTMUs)
+        if ( do_unsnap )
         {
-            glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
-            #if 0 //there is a bug in OGL driver (nvdia 470xx linux) that if GL_TEXTURE0_ARB is activated at last, then GL_TEXTUREn_ARB will be lost
-                for(int i = 1; i < OpenGL.ActiveTMUs; ++i)
-                {
-                    p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
-                    //TODO: for Glie2/3 compatibility, don't need r/q, always do perspective divide
-                    p_glTexCoordPointerEXT(4, GL_FLOAT, sizeof(TexStrq), OGLRender.VertexCount, OGLRender.TexCoords[i]);
-                }
-                p_glClientActiveTexture(GL_TEXTURE0_ARB);
-            p_glTexCoordPointerEXT(4, GL_FLOAT, sizeof(TexStrq), OGLRender.VertexCount, OGLRender.TexCoords[0]);
-            #else
-            for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-            {
-                p_glClientActiveTexture(GL_TEXTURE0_ARB+i);
-                //TODO: for Glie2/3 compatibility, don't need r/q, always do perspective divide
-                p_glTexCoordPointerEXT(4, GL_FLOAT, sizeof(TexStrq), OGLRender.VertexCount, OGLRender.TexCoords[i]);
-            }
-            #endif
+            pV->x = v[i].x - vertex_snap;
+            pV->y = v[i].y - vertex_snap;
         }
         else
-            glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
-
-        if (GLExt._GL_EXT_fog_coord && OpenGL.Fog
-#if defined(GLIDE3) && OG_FOG_EXT
-                && (Glide.State.FogMode != GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT || OGLRender.VLInfo.FOG_EXT.enabled) //stream invalid
-#endif
-        )
         {
-            //glEnable does not work. //https://registry.khronos.org/OpenGL/extensions/EXT/EXT_fog_coord.txt
-            //GL_EXT_fog_coord && glEnableClientState needs OpenGL 1.1
-            glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
-            p_glFogCoordPointerEXT(GL_FLOAT, sizeof(float), OGLRender.Fogs);
+            pV->x = v[i].x;
+            pV->y = v[i].y;
         }
-        else
-            glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);        
-
-        p_glDrawArraysEXT(OGLRender.Mode, 0, OGLRender.VertexCount);
-    }
-    else
-    {
-        glBegin( OGLRender.Mode );
-        for ( int i = 0; i < OGLRender.VertexCount; i++ )
+        
+        int lastst = 0;
+        for(int j = 0; j < OpenGL.ActiveTMUs; ++j)
         {
-#ifdef GLIDE3
-            if(OGLRender.VLInfo.HasColor)
-#endif
+            int st = j;
+            //GR_STWHINT_ST_DIFF_TMU0+i
+            if(j > 0 && ((Glide.State.STWHint & FXBIT(j*2+2)) == 0) )
+                st = lastst;
+            else
+                lastst = j;
+
+            pST[j]->s = v[i].tmuvtx[ st ].sow;
+            pST[j]->t = v[i].tmuvtx[ st ].tow;
+            pST[j]->r = 0;
+            //GR_STWHINT_W_DIFF_TMU0+i
+            pST[j]->q = (( ( Glide.State.STWHint & FXBIT(j*2+1) ) ) ? v[i].tmuvtx[j].oow : v[i].oow);
+        }
+
+        if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+        {
+            if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
             {
-#ifdef GLIDE3
-                if(OGLRender.VLInfo.VColorPacked)
-                {
-                    glColor4ubv( &OGLRender.PColor1[i].r );
-                    if(GLExt._GL_EXT_secondary_color)
-                        p_glSecondaryColor3ubvEXT( &OGLRender.PColor2[i].r );
-                }
-                else
-#endif
-                {
-                    glColor4fv( &OGLRender.Color1[ i ].r );
-                    if(GLExt._GL_EXT_secondary_color)
-                        p_glSecondaryColor3fvEXT( &OGLRender.Color2[ i ].r );
-                }
+                *pF = FogWithTableOnQ(v[i].oow);
+            }
+            else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA)
+            {
+                *pF = v[i].a * D1OVER255;
+            }
+            else //GR_FOG_WITH_ITERATED_Z
+            {
+                *pF = v[i].z * D1OVER65535;
             }
 
-            if(GLExt._GL_EXT_fog_coord && OpenGL.Fog
-#if defined(GLIDE3) && OG_FOG_EXT
-                && (Glide.State.FogMode != GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT || OGLRender.VLInfo.FOG_EXT.enabled) //stream invalid
-#endif
-            )
-            {
-                p_glFogCoordfEXT( OGLRender.Fogs[ i ] );
-            }
+    //        if ( Glide.State.FogMode & GR_FOG_ADD2 )
+    //        {
+    //        }
+            
+            if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
+                DEBUG_MIN_MAX( *pF, OGLRender.MaxF, OGLRender.MinF );
+        }
+
+        if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
+        {
+            DEBUG_MIN_MAX( pC_1->r, OGLRender.MaxR, OGLRender.MinR );
+            DEBUG_MIN_MAX( pC_1->g, OGLRender.MaxG, OGLRender.MinG );
+            DEBUG_MIN_MAX( pC_1->b, OGLRender.MaxB, OGLRender.MinB );
+
+            DEBUG_MIN_MAX( pC_1->a, OGLRender.MaxA, OGLRender.MinA );
+            DEBUG_MIN_MAX( pC_1->a, OGLRender.MaxA, OGLRender.MinA );
+            DEBUG_MIN_MAX( pC_1->a, OGLRender.MaxA, OGLRender.MinA );
+
+            DEBUG_MIN_MAX( pV->z, OGLRender.MaxZ, OGLRender.MinZ );
+            DEBUG_MIN_MAX( pV->x, OGLRender.MaxX, OGLRender.MinX );
+            DEBUG_MIN_MAX( pV->y, OGLRender.MaxY, OGLRender.MinY );
 
             if(OpenGL.ActiveTMUs)
             {
-                glTexCoord4fv( &OGLRender.TexCoords[0][i].s );
-                if(p_glMultiTexCoord4fvARB)
-                {
-                    for(int j = 1; j < OpenGL.ActiveTMUs; ++j)
-                        p_glMultiTexCoord4fvARB( GL_TEXTURE0_ARB+j, &OGLRender.TexCoords[j][i].s );
-                }
+                DEBUG_MIN_MAX( pST[0]->s, OGLRender.MaxS, OGLRender.MinS );
+                DEBUG_MIN_MAX( pST[0]->t, OGLRender.MaxT, OGLRender.MinT );
             }
-            glVertex3fv( &OGLRender.Positions[ i ].x );
         }
-        glEnd( );
     }
+    //if(mode != GL_POINTS && mode != GL_LINES)
+        //++OGLRender.FrameTriangles;
+    OGLRender.PrimitiveCount++;
+    LOGD(OPENGL_DEBUG, "RenderAddPrimitives End\n" );
+}
+
+static inline void Render_Internal_DrawPrimitives()
+{
+
+#ifdef GLIDE3
+    if(Glide.State.v3.CS == GR_CLIP_COORDS)
+        glVertexPointer(4, GL_FLOAT, sizeof(Position), OGLRender.Positions);
+    else
+#endif
+    {
+        glVertexPointer(3, GL_FLOAT, sizeof(Position), OGLRender.Positions);
+    }
+
+#ifdef GLIDE3
+    if(OGLRender.VLInfo.HasColor)
+#endif
+    {
+#ifdef GLIDE3
+        if(OGLRender.VLInfo.VColorPacked )
+        {
+            glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor1);
+            if (GLExt._GL_EXT_secondary_color)
+                p_glSecondaryColorPointerEXT(3, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor2);
+        }
+        else
+#endif
+        {
+            glColorPointer(4, GL_FLOAT, sizeof(Color), OGLRender.Color1);
+            if (GLExt._GL_EXT_secondary_color)
+                p_glSecondaryColorPointerEXT(3, GL_FLOAT, sizeof(Color), OGLRender.Color2);
+        }
+    }
+
+    if(OpenGL.ActiveTMUs)
+    {
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+        {
+            p_glClientActiveTexture(GL_TEXTURE0_ARB+i); //OpenGL 1.3 function or ext
+            //TODO: for Glie2/3 compatibility, don't need r/q, always do perspective divide
+            glTexCoordPointer(4, GL_FLOAT, sizeof(TexStrq), OGLRender.TexCoords[i]);
+        }
+    }
+    else
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+
+    if (GLExt._GL_EXT_fog_coord && OpenGL.Fog
+#if defined(GLIDE3) && OG_FOG_EXT
+            && (Glide.State.FogMode != GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT || OGLRender.VLInfo.FOG_EXT.enabled) //stream invalid
+#endif
+    )
+    {
+        //glEnable does not work. //https://registry.khronos.org/OpenGL/extensions/EXT/EXT_fog_coord.txt
+        //GL_EXT_fog_coord && glEnableClientState needs OpenGL 1.1
+        //glFogCoordPointer became standard in OpenGL 1.4 (we're using 1.1 with this extension)
+        glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
+        p_glFogCoordPointerEXT(GL_FLOAT, sizeof(float), OGLRender.Fogs);
+    }
+    else
+        glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
+
+    if(!OGLRender.indices)
+        glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
+    else
+        glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices); //opengl 1.1
+}
+
+
+void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
+{
+    RenderDrawPrimitives(); //indexed mode are different, don't buffer
+
+    //if(count > MAX_VERTCIES) return; //not likely
+    OGLRender.indices = indices; //the parameter indices on 64bit platform may have problem
+    RenderAddPrimitives(mode, v, count, unsnap);
+    RenderDrawPrimitives(); 
+    OGLRender.indices = NULL;
 }
 
 // Draw the current saved geometries
 void RenderDrawPrimitives( )
 {
     ENSURE_GLCONTEXT(); //easy check context because other draws usually call this
+
     if ( !OGLRender.VertexCount)
     {
         OGLState::apply_all();
         return;
     }
 
-    // if(::GetAsyncKeyState(VK_SPACE))
-    // {
-    //     LOGE(TEXTURE, "cleanup texture.\n");
-    //     TexDB_Instance->WipeRange(0, TexDB_Instance->GetMemSize(), NULL);
-    // }
-
-    {
-        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        {
-            Textures[i]->MakeReady();
-        }
-    }
+    {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+        Textures[i]->MakeReady();}
 
 #ifdef GLIDE3
     if(OGLRender.VLInfo.VColorPacked)
@@ -879,37 +452,17 @@ void RenderDrawPrimitives( )
 
         glEnable( GL_POLYGON_OFFSET_FILL );
 
-        if (GLExt._GL_EXT_vertex_array )
-        {
 #ifdef GLIDE3
-            if(OGLRender.VLInfo.VColorPacked )
-                p_glColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.VertexCount, OGLRender.PColor2);
-            else
-#endif
-            {
-                p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color2);
-            }
-            glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
-            glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
-            p_glDrawArraysEXT( OGLRender.Mode, 0, OGLRender.VertexCount );
-        }
+        if(OGLRender.VLInfo.VColorPacked )
+            p_glColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.VertexCount, OGLRender.PColor2);
         else
-        {
-            glBegin( OGLRender.Mode );
-            for ( int i = 0; i < OGLRender.VertexCount; i++ )
-            {
-#ifdef GLIDE3
-                if(OGLRender.VLInfo.VColorPacked)
-                    glColor4ubv(&OGLRender.PColor2[i].r);
-                else
 #endif
-                {
-                    glColor4fv( &OGLRender.Color2[i].r );
-                }
-                glVertex3fv( &OGLRender.Positions[i].x );
-            }
-            glEnd( );
+        {
+            p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color2);
         }
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+        glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
+        p_glDrawArraysEXT( OGLRender.Mode, 0, OGLRender.VertexCount );
 
         //restore client states
         if ( !p_glBlendFuncSeparateEXT )
@@ -953,6 +506,9 @@ static inline void RenderUpdateLayout()
     if(!Glide.v3.VLayoutDirty)
         return;
 
+    Glide.v3.VLayoutDirty = FXFALSE;
+
+    RenderDrawPrimitives();
 
     {
         int stride = 0;
@@ -1022,8 +578,6 @@ static inline void RenderUpdateLayout()
 
     OGLRender.VLInfo.HasColor = rgb || a || OGLRender.VLInfo.VColorPacked;
 
-    Glide.v3.VLayoutDirty = FXFALSE;
-
     if(OGLRender.VLInfo.HasColor)
     {
         glEnableClientState(GL_COLOR_ARRAY_EXT);
@@ -1043,35 +597,6 @@ static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLu
 }
 #endif
 
-void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer)
-{
-    //LOGD(DRAW|GLIDE3X, "RenderAddArrayVertex %d %d %x\n", mode, count, pointer);
-
-    OGLRender.Glide3Vertices.Mode = mode;
-    //get minimal stride from vertex layout
-    RenderUpdateLayout();
-
-    FxU32 offset = OGLRender.Glide3Vertices.Count*OGLRender.VLInfo.Stride;
-    if(offset + OGLRender.VLInfo.Stride*count >= OGLRender.Glide3Vertices.Size)
-    {
-        //do nothing, calling RenderDrawArrayVertices will possibly break the primitives anyways
-    }
-    else
-    {
-        memcpy(OGLRender.Glide3Vertices.Data + offset, pointer, OGLRender.VLInfo.Stride*count);
-        OGLRender.Glide3Vertices.Count += count;
-    }
-}
-
-void RenderDrawArrayVertices()
-{
-    //LOGD(DRAW|GLIDE3X, "RenderDrawArrayVertices\n");
-
-    RenderDrawArray(OGLRender.Glide3Vertices.Mode, OGLRender.Glide3Vertices.Count, OGLRender.Glide3Vertices.Data, 0);
-    OGLRender.Glide3Vertices.Mode = 0xFFFFFFFF;
-    OGLRender.Glide3Vertices.Count = 0;
-}
-
 //directly assign instead of memcpy
 template<typename T>
 static inline CopyData(T* dst, const void* src, int offset)
@@ -1090,6 +615,10 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
     }
 
     RenderUpdateLayout();
+
+    if(OGLRender.Last.Mode != mode && OGLRender.VertexCount)
+       RenderDrawPrimitives();
+
     if(!OGLRender.VLInfo.XY.enabled || OGLRender.VLInfo.XY.offset != 0)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
@@ -1328,7 +857,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
     }
 
     OGLRender.Mode = glmode;
-    RenderDrawPrimitives();
+    //RenderDrawPrimitives();
 
     OGLRender.Last.Count = Count;
     OGLRender.Last.Mode = glmode;

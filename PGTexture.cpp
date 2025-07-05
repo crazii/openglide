@@ -300,15 +300,19 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
 
 void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
-    m_startAddress = m_tmu_startaddr + startAddress; //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
-    m_evenOdd = evenOdd;
-    m_info = *info;
     TexDB_TMU[m_tmu] = NULL;
-
-    m_wAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].w;
-    m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
-    m_valid = ( ( m_startAddress + TextureMemRequired( evenOdd, info ) ) <= m_db->GetMemSize() );
-    if(!m_valid)
+    m_startAddress = m_tmu_startaddr + startAddress; //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
+    m_size = TextureMemRequired( evenOdd, info );
+    m_valid = ( ( m_startAddress + m_size ) <= m_db->GetMemSize() );
+    
+    if(m_valid)
+    {
+        m_evenOdd = evenOdd;
+        m_info = *info;
+        m_wAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].w;
+        m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
+    }
+    else
         LOGE(TEXTURE, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, 
             m_startAddress + TextureMemRequired( evenOdd, info ), m_tmu, m_tmu_startaddr, m_db->GetMemSize());
     //if( m_tmu == 1) LOGM(TEXTURE, "source tmu 1 a=%x\n", m_startAddress);
@@ -418,7 +422,7 @@ bool PGTexture::MakeReady( void )
     }
 
     data            = m_db->GetMem() + m_startAddress;
-    size            = TextureMemRequired( m_evenOdd, &m_info );
+    size            = m_size;
     auto_mipmap     = genmip && (m_info.smallLod == m_info.largeLod || texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.smallLod) ].numPixels != 1);
     hash = 0;
     table_index  = -1;
@@ -720,17 +724,13 @@ FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
     return total;
 }
 
-FxU32 PGTexture::TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
+FxU32 PGTexture::TextureMemRequiredImpl( FxU32 evenOdd, GrTexInfo *info )
 {
     //
     // If the format is one of these:
     // GR_TEXFMT_RGB_332, GR_TEXFMT_YIQ_422, GR_TEXFMT_ALPHA_8
     // GR_TEXFMT_INTENSITY_8, GR_TEXFMT_ALPHA_INTENSITY_44, GR_TEXFMT_P_8
     // Reduces the size by 2
-    
-    //nSquareTexLod is already aligned to 8
-    if(evenOdd == (GR_MIPMAPLEVELMASK_EVEN|GR_MIPMAPLEVELMASK_ODD))
-        return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
 
     FxU32 size = 0;
     #ifndef GLIDE3

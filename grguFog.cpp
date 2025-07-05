@@ -83,7 +83,8 @@ grFogMode( GrFogMode_t mode )
 #endif
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
-    OpenGL.Fog = !!modeSource;
+    OpenGL.Fog = (!!modeSource) && GLExt._GL_EXT_fog_coord;
+    
     if(!OpenGL.Fog.changed())
        return;
 

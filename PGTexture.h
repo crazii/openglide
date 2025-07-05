@@ -39,7 +39,7 @@ public:
     void ChromakeyValue( GrColor_t value );
     void GetAspect( float *hAspect, float *wAspect );
     void Clear( void );
-    static FxU32 TextureMemRequired( FxU32 evenOdd, GrTexInfo *info );
+    static FxU32 TextureMemRequiredImpl( FxU32 evenOdd, GrTexInfo *info );
     bool MakeReady( void );
 
     #ifdef GLIDE3
@@ -52,12 +52,6 @@ public:
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
     void ApplyClampFilterChanges(); //apply Glide state changes to current texture,
 
-    inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
-    inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
-    inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
-    inline bool IsValid() const {return m_valid;}
-    inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL && TexDB_TMU[m_tmu]->mip_dirty_mask == 0;}
-    inline void Reapply() {if(!IsReady()) return; TexDB_TMU[m_tmu] = NULL; MakeReady();}
     static inline FxU32 MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, 
                                     GrTextureFormat_t format )
     {
@@ -69,6 +63,26 @@ public:
         //
         return nSquareLod[ format >= GR_TEXFMT_16BIT ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(lod) ];
     }
+    static inline FxU32 TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
+    {
+        //nSquareTexLod is already aligned to 8
+        if(evenOdd == (GR_MIPMAPLEVELMASK_EVEN|GR_MIPMAPLEVELMASK_ODD))
+        {
+        #ifdef GLIDE3
+            return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatioLog2) ][ LOD2INDEX(info->largeLodLog2) ][ LOD2INDEX(info->smallLodLog2) ];
+        #else
+            return nSquareTexLod[ info->format < GR_TEXFMT_16BIT ][ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->largeLod) ][ LOD2INDEX(info->smallLod) ];
+        #endif
+        }
+        return TextureMemRequiredImpl(evenOdd, info);
+    }
+
+    inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
+    inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
+    inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}
+    inline bool IsValid() const {return m_valid;}
+    inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL && TexDB_TMU[m_tmu]->mip_dirty_mask == 0;}
+    inline void Reapply() {if(!IsReady()) return; TexDB_TMU[m_tmu] = NULL; MakeReady();}
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();
@@ -106,6 +120,7 @@ protected:
     FxU32           m_startAddress;
     FxU32           m_evenOdd;
     GrTexInfo       m_info;
+    FxU32           m_size;
     FxU32           m_tmu_startaddr;
     FxU32           m_tmu_endaddr;
 #ifndef GLIDE3

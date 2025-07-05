@@ -22,9 +22,14 @@
 FX_ENTRY void FX_CALL
 grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
 {
-    //LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
+    LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
 
-    RenderAddTriangle( a, b, c, true );
+    //this is dirty but works, just cannot simply count the triangles
+    RenderAddPrimitives(GL_TRIANGLES, a, 1, true );
+    RenderAddPrimitives(GL_TRIANGLES, b, 1, true );
+    RenderAddPrimitives(GL_TRIANGLES, c, 1, true );
+
+    //RenderAddTriangle(a, b, c, true);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -42,14 +47,13 @@ grDrawPlanarPolygonVertexList( int nVertices, const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "grDrawPlanarPolygonVertexList( %d, --- )\n", nVertices );
 
-    for ( int i = 2; i < nVertices; i++ )
-    {
-        RenderAddTriangle( &vlist[ 0 ], &vlist[ i - 1 ], &vlist[ i ], true );
-    }
+    RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nVertices, true);
+
+    RenderDrawPrimitives( ); //triangle fan cannnot be buffered. theoretically it can be, but need extra hanlding.
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
+        
         glFlush( );
     }
 }
@@ -62,12 +66,8 @@ grDrawLine( const GrVertex *a, const GrVertex *b )
 {
     LOGD(CRITICAL, "grDrawLine( ---, --- )\n");
     
-   /*
-    * RenderAddLine actually renders the line, so
-    * we must render the queued triangles first to
-    * avoid out-of-order rendering.
-    */
-    RenderAddLine( a, b, true );
+    RenderAddPrimitives(GL_LINES, a, 1, true );
+    RenderAddPrimitives(GL_LINES, b, 1, true );
 }
 
 //*************************************************
@@ -78,7 +78,7 @@ grDrawPoint( const GrVertex *a )
 {
     LOGD(CRITICAL, "grDrawPoint( --- )\n" );
 
-    RenderAddPoint( a, true );
+    RenderAddPrimitives(GL_POINTS, a, 1, true );
 }
 
 //*************************************************
@@ -89,13 +89,7 @@ grDrawPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "grDrawPolygon( %d, ---, --- )\n" );
 
-    for ( int i = 2; i < nverts; i++ )
-    {
-        RenderAddTriangle( &vlist[ ilist[ 0 ] ], 
-                           &vlist[ ilist[ i - 1 ] ], 
-                           &vlist[ ilist[ i ] ],
-                           true );
-    }
+    RenderDrawIndexedPrimitives(GL_TRIANGLE_FAN, vlist, nverts, (const FxU32*)ilist, true);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -112,13 +106,7 @@ grDrawPlanarPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "grDrawPlanarPolygon( %d, ---, --- )\n", nverts );
 
-    for ( int i = 2; i < nverts; i++ )
-    {
-        RenderAddTriangle( &vlist[ ilist[ 0 ] ], 
-                           &vlist[ ilist[ i - 1 ] ],
-                           &vlist[ ilist[ i ] ],
-                           true );
-    }
+    RenderDrawIndexedPrimitives(GL_TRIANGLE_FAN, vlist, nverts, (const FxU32*)ilist, true);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -135,17 +123,12 @@ grDrawPolygonVertexList( int nVertices, const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "grDrawPolygonVertexList( %d, --- )\n", nVertices );
 
-    for ( int i = 2; i < nVertices; i++ )
-    {
-        RenderAddTriangle( &vlist[ 0 ],
-                           &vlist[ i - 1 ],
-                           &vlist[ i ],
-                           true );
-    }
+    RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nVertices, true);
+
+    RenderDrawPrimitives( );
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -156,7 +139,11 @@ guAADrawTriangleWithClip( const GrVertex *a, const GrVertex *b,
 {
     LOGD(CRITICAL, "guAADrawTriangleWithClip( ---, ---, --- )\n");
 
-    RenderAddTriangle( a, b, c, false );
+    RenderAddPrimitives(GL_TRIANGLES, a, 1, false );
+    RenderAddPrimitives(GL_TRIANGLES, b, 1, false );
+    RenderAddPrimitives(GL_TRIANGLES, c, 1, false );
+
+    //RenderAddTriangle(a, b, c, false);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -172,7 +159,11 @@ guDrawTriangleWithClip( const GrVertex *a,
 {
     LOGD(CRITICAL, "guDrawTriangleWithClip( ---, ---, --- )\n");
 
-    RenderAddTriangle( a, b, c, false );
+    RenderAddPrimitives(GL_TRIANGLES, a, 1, false );
+    RenderAddPrimitives(GL_TRIANGLES, b, 1, false );
+    RenderAddPrimitives(GL_TRIANGLES, c, 1, false );
+
+    //RenderAddTriangle(a, b, c, false);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -186,17 +177,12 @@ guDrawPolygonVertexListWithClip( int nverts, const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "guDrawPolygonVertexListWithClip( %d, --- )\n", nverts );
 
-    for ( int i = 2; i < nverts; i++ )
-    {
-        RenderAddTriangle( &vlist[ 0 ], 
-                           &vlist[ i - 1 ],
-                           &vlist[ i ],
-                           false );
-    }
+    RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nverts, false);
+
+    RenderDrawPrimitives( );
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -206,7 +192,8 @@ grAADrawLine( const GrVertex *a, const GrVertex *b )
 {
     LOGD(CRITICAL, "grAADrawLine( ---, --- )\n" );
 
-    RenderAddLine( a, b, true );
+    RenderAddPrimitives(GL_LINES, a, 1, true );
+    RenderAddPrimitives(GL_LINES, b, 1, true );
 }
 
 FX_ENTRY void FX_CALL
@@ -214,7 +201,7 @@ grAADrawPoint(const GrVertex *a )
 {
     LOGD(CRITICAL, "grAADrawPoint( --- )\n");
 
-    RenderAddPoint( a, true );
+    RenderAddPrimitives(GL_POINTS, a, 1, true );
 }
 
 FX_ENTRY void FX_CALL
@@ -222,13 +209,7 @@ grAADrawPolygon( const int nverts, const int ilist[], const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "grAADrawPolygon( %d, ---, --- )\n", nverts );
 
-    for ( int i = 2; i < nverts; i++ )
-    {
-        RenderAddTriangle( &vlist[ ilist[ 0 ] ],
-                           &vlist[ ilist[ i - 1 ] ],
-                           &vlist[ ilist[ i ] ],
-                           true );
-    }
+    RenderDrawIndexedPrimitives(GL_TRIANGLE_FAN, vlist, nverts, (const FxU32*)ilist, true);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -242,17 +223,12 @@ grAADrawPolygonVertexList( const int nverts, const GrVertex vlist[] )
 {
     LOGD(CRITICAL, "grAADrawPolygonVertexList( %d, --- )\n", nverts );
 
-    for ( int i = 2; i < nverts; i++ )
-    {
-        RenderAddTriangle( &vlist[ 0 ],
-                           &vlist[ i - 1 ],
-                           &vlist[ i ],
-                           true );
-    }
+    RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nverts, true);
+
+    RenderDrawPrimitives( );
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -264,7 +240,11 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     LOGD(CRITICAL, "grAADrawTriangle( ---, ---, ---, %d, %d, %d )\n",
         ab_antialias, bc_antialias, ca_antialias );
 
-    RenderAddTriangle( a, b, c, true );
+    RenderAddPrimitives(GL_TRIANGLES, a, 1, true );
+    RenderAddPrimitives(GL_TRIANGLES, b, 1, true );
+    RenderAddPrimitives(GL_TRIANGLES, c, 1, true );
+
+    //RenderAddTriangle(a, b, c, true);
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
@@ -302,7 +282,7 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
         return;
     }
 
-    RenderDrawPrimitives( );
+    //RenderDrawPrimitives( ); //called in UpdateVertexLayout
 
     Glide.v3.VLayout[param].offset = offset;
     Glide.v3.VLayout[param].enabled = (mode == GR_PARAM_ENABLE);
@@ -314,8 +294,13 @@ grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[])
 {
     //LOGD(DRAW|GLIDE3X, "grDrawVertexArray %d %d %x\n", mode, Count, pointers);
     for(FxU32 i = 0; i < Count; ++i)
-        RenderAddArrayVertex(mode, 1, pointers[i]);
-    RenderDrawArrayVertices();
+        RenderDrawArray(mode, 1, pointers[i], 0);
+
+    if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
+    {
+        RenderDrawPrimitives( );
+        glFlush( );
+    }
 }
 
 FX_ENTRY void FX_CALL 

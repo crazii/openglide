@@ -60,6 +60,7 @@ struct RenderStruct
 	PackedColor* PColor2;
 	TexStrq* TexCoords[OG_NUM_TMU];
 	float* Fogs;
+	const FxU32* indices; //external
 
 	FxI32 VertexCount;
 	FxI32 PrimitiveCount;
@@ -108,15 +109,6 @@ struct RenderStruct
 		unsigned char DBuff[1024];
 
 	}Last;
-
-	//for RenderAddArrayVertex and RenderDrawArrayVertices
-	struct 
-	{
-		FxU32 Mode;
-		FxU32 Count;
-		FxU32 Size;
-		char* Data;
-	}Glide3Vertices;
 #endif
 
 	//debug
@@ -139,14 +131,13 @@ extern RenderStruct		    OGLRender;
 // Main Render functions
 void RenderInitialize( void );
 void RenderFree( void );
-void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap );
-void RenderAddLine( const GrVertex *a, const GrVertex *b, bool unsnap );
-void RenderAddPoint( const GrVertex *a, bool unsnap );
 
+void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap );
+void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap);
+void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
 void RenderDrawPrimitives( );
+
 #ifdef GLIDE3
-void RenderAddArrayVertex(FxU32 mode, FxU32 count, const void* pointer);
-void RenderDrawArrayVertices();
 void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
 #endif
 

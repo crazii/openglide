@@ -26,6 +26,7 @@
 //while defines in openglide_config.h can't changed.
 #define OPENGLFOGTABLESIZE      64 * 1024
 #define VERTEX_LAYOUT_NUM       96
+#define OGL_VER_1_1             101
 
 #ifdef GLIDE3
 #define GR_FOG_WITH_TABLE GR_FOG_WITH_TABLE_ON_Q
@@ -136,12 +137,6 @@ struct GlideState
     GrColor_t               FogColorValue;
     GrFogMode_t             FogMode;
     GrCullMode_t            CullMode;
-    FxU8                    SClampMode[OG_NUM_TMU]; //GrTextureClampMode_t
-    FxU8                    TClampMode[OG_NUM_TMU]; //GrTextureClampMode_t
-    FxU8                    MinFilterMode[OG_NUM_TMU]; //GrTextureFilterMode_t
-    FxU8                    MagFilterMode[OG_NUM_TMU]; //GrTextureFilterMode_t
-    FxU8                    MipMapMode[OG_NUM_TMU]; //GrMipMapMode_t
-    FxU8                    LodBlend[OG_NUM_TMU]; //FxBool
     GrCombineFunction_t     ColorCombineFunction;
     GrCombineFactor_t       ColorCombineFactor;
     GrCombineLocal_t        ColorCombineLocal;
@@ -152,12 +147,33 @@ struct GlideState
     GrCombineLocal_t        AlphaLocal;
     GrCombineOther_t        AlphaOther;
     FxBool                  AlphaInvert;
-    FxU8                    TextureCombineCFunction[OG_NUM_TMU]; //GrCombineFunction_t;
-    FxU8                    TextureCombineCFactor[OG_NUM_TMU]; //GrCombineFactor_t
-    FxU8                    TextureCombineAFunction[OG_NUM_TMU]; //GrCombineFunction_t;
-    FxU8                    TextureCombineAFactor[OG_NUM_TMU]; //GrCombineFactor_t
-    FxU8                    TextureCombineRGBInvert[OG_NUM_TMU]; //FxBool
-    FxU8                    TextureCombineAInvert[OG_NUM_TMU]; //FxBool
+#ifdef GLIDE3
+    GrTextureClampMode_t    SClampMode[OG_NUM_TMU];
+    GrTextureClampMode_t    TClampMode[OG_NUM_TMU];
+    GrTextureFilterMode_t   MinFilterMode[OG_NUM_TMU];
+    GrTextureFilterMode_t   MagFilterMode[OG_NUM_TMU];
+    GrMipMapMode_t          MipMapMode[OG_NUM_TMU];
+    FxBool                  LodBlend[OG_NUM_TMU];
+    GrCombineFunction_t     TextureCombineCFunction[OG_NUM_TMU];
+    GrCombineFactor_t       TextureCombineCFactor[OG_NUM_TMU];
+    GrCombineFunction_t     TextureCombineAFunction[OG_NUM_TMU];
+    GrCombineFactor_t       TextureCombineAFactor[OG_NUM_TMU];
+    FxBool                  TextureCombineRGBInvert[OG_NUM_TMU];
+    FxBool                  TextureCombineAInvert[OG_NUM_TMU];
+#else
+    GrTextureClampMode_t    SClampMode[GLIDE_NUM_TMU];
+    GrTextureClampMode_t    TClampMode[GLIDE_NUM_TMU];
+    GrTextureFilterMode_t   MinFilterMode[GLIDE_NUM_TMU];
+    GrTextureFilterMode_t   MagFilterMode[GLIDE_NUM_TMU];
+    GrMipMapMode_t          MipMapMode[GLIDE_NUM_TMU];
+    FxBool                  LodBlend[GLIDE_NUM_TMU];
+    GrCombineFunction_t     TextureCombineCFunction[GLIDE_NUM_TMU];
+    GrCombineFactor_t       TextureCombineCFactor[GLIDE_NUM_TMU];
+    GrCombineFunction_t     TextureCombineAFunction[GLIDE_NUM_TMU];
+    GrCombineFactor_t       TextureCombineAFactor[GLIDE_NUM_TMU];
+    FxBool                  TextureCombineRGBInvert[GLIDE_NUM_TMU];
+    FxBool                  TextureCombineAInvert[GLIDE_NUM_TMU];
+#endif
     GrOriginLocation_t      OriginInformation;
     GrAlphaBlendFnc_t       AlphaBlendRgbSf;
     GrAlphaBlendFnc_t       AlphaBlendRgbDf;

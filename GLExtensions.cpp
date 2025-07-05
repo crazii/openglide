@@ -348,31 +348,6 @@ void GLEXT_LoadFunctions( void )
         #endif
     }
 
-    if(GLExt._GL_EXT_vertex_array)
-    {
-        p_glArrayElementEXT = (PFNGLARRAYELEMENTEXTPROC)OGLGetProcAddress("glArrayElementEXT");
-        p_glColorPointerEXT = (PFNGLCOLORPOINTEREXTPROC)OGLGetProcAddress("glColorPointerEXT");
-        p_glDrawArraysEXT = (PFNGLDRAWARRAYSEXTPROC)OGLGetProcAddress("glDrawArraysEXT");
-        p_glEdgeFlagPointerEXT = (PFNGLEDGEFLAGPOINTEREXTPROC)OGLGetProcAddress("glEdgeFlagPointerEXT");
-        p_glGetPointervEXT = (PFNGLGETPOINTERVEXTPROC)OGLGetProcAddress("glGetPointervEXT");
-        p_glIndexPointerEXT = (PFNGLINDEXPOINTEREXTPROC)OGLGetProcAddress("glIndexPointerEXT");
-        p_glNormalPointerEXT = (PFNGLNORMALPOINTEREXTPROC)OGLGetProcAddress("glNormalPointerEXT");
-        p_glVertexPointerEXT = (PFNGLVERTEXPOINTEREXTPROC)OGLGetProcAddress("glVertexPointerEXT");
-        p_glTexCoordPointerEXT = (PFNGLTEXCOORDPOINTEREXTPROC)OGLGetProcAddress("glTexCoordPointerEXT");
-
-        if(GLExt._GL_EXT_secondary_color && !p_glSecondaryColorPointerEXT)
-        {
-            LOGE(INIT, "GL_EXT_vertex_array and GL_EXT_secondary_color present but cannot get glSecondaryColorPointerEXT.\n");
-            GLExt._GL_EXT_vertex_array = 0;
-        }
-
-        if(GLExt._GL_EXT_fog_coord && !p_glFogCoordPointerEXT)
-        {
-            LOGE(INIT, "GL_EXT_vertex_array and GL_EXT_fog_coord present but cannot get glFogCoordPointerEXT.\n");
-            GLExt._GL_EXT_vertex_array = 0;
-        }
-    }
-
     if(GLExt._GL_ARB_debug_output)
     {
         p_glDebugMessageCallbackARB = (PFNDEBUGMESSAGECALLBACKARB)OGLGetProcAddress("glDebugMessageCallbackARB");

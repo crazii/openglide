@@ -508,7 +508,7 @@ grTexCombine( GrChipID_t tmu,
     {
         bool upstream = !(rgb_function == GR_COMBINE_FUNCTION_LOCAL &&
             (alpha_function == GR_COMBINE_FUNCTION_LOCAL || alpha_function == GR_COMBINE_FUNCTION_LOCAL_ALPHA));
-        OpenGL_EnableTMU(tmu+1, OpenGL.ActiveTMUBits[tmu] && upstream);
+        OpenGL_EnableTMU(tmu+1, /*OpenGL.ActiveTMUBits[tmu] &&*/ upstream);
     }
 }
 

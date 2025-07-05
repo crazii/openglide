@@ -31,6 +31,4 @@
 
 #define OG_TEXALIGNMENT         8 //legacy (minimal) 8, not tested other values
 
-#define OGL_VER_1_1             101
-
 #endif

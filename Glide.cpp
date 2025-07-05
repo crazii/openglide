@@ -16,6 +16,7 @@
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
+#include "GLRender.h"
 
 #include "platform/clock.h"
 #include "platform/error.h"
@@ -167,6 +168,11 @@ bool InitWindow( FxU hWnd )
     LOGM(INIT, "MMX is %s\n", GLExt.MMXEnable ? "present" : "not present" );
     LOGM(INIT, LOG_SEPARATE );
 
+    if(GLExt.OGLVersion < OGL_VER_1_1)
+    {
+        ReportError("Minimal OpenGL version 1.1 is required.");
+        exit(1);
+    }
     return true;
 }
 
@@ -218,19 +224,15 @@ void InitOpenGL( void )
     //always enable scissor tests, client may change clip region using grClipWindow
     glEnable(GL_SCISSOR_TEST);
 
+    glEnableClientState(GL_VERTEX_ARRAY_EXT);
+    glEnableClientState(GL_COLOR_ARRAY_EXT);
+
     //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
     //InitOpenGL will be called in CreateContext.
     if (GLExt._GL_EXT_secondary_color)
     {
         glEnable(GL_COLOR_SUM_EXT);
-        if(GLExt._GL_EXT_vertex_array)
-            glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
-    }
-
-    if(GLExt._GL_EXT_vertex_array)
-    {
-        glEnableClientState(GL_VERTEX_ARRAY_EXT);
-        glEnableClientState(GL_COLOR_ARRAY_EXT);
+        glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
     }
         
     if (GLExt._GL_EXT_fog_coord)
