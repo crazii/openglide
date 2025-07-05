@@ -16,7 +16,6 @@
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
-#include "GLRender.h"
 
 #include "platform/clock.h"
 #include "platform/error.h"

@@ -290,6 +290,7 @@ FX_ENTRY void FX_CALL
 grCoordinateSpace( GrCoordinateSpaceMode_t mode )
 {
     LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace: %s.\n", mode == 0 ? "window" : "clip");
+    RenderDrawPrimitives( );
     Glide.State.v3.CS = mode;
     UpdateProjectionViewport(false);
 }

@@ -290,7 +290,7 @@ void GLEXT_LoadFunctions( void )
         p_glSecondaryColorPointerEXT  = (PFNGLSECONDARYCOLORPOINTEREXTPROC) OGLGetProcAddress( "glSecondaryColorPointerEXT" );
         if ( ( p_glSecondaryColor3ubvEXT == NULL ) || 
              ( p_glSecondaryColor3ubEXT == NULL )  || 
-             //( p_glSecondaryColorPointerEXT == NULL ) || 
+             ( p_glSecondaryColorPointerEXT == NULL ) || 
              ( p_glSecondaryColor3fvEXT == NULL ) ||
              p_glSecondaryColor3bvEXT == NULL ||
              p_glSecondaryColor3svEXT == NULL ||

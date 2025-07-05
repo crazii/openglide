@@ -145,6 +145,7 @@ grDepthBiasLevel( FxI16 level )
 FX_ENTRY void FX_CALL 
 grDepthRange( FxFloat n, FxFloat f )
 {
+    RenderDrawPrimitives( );
     glDepthRange(n, f);
 }
 

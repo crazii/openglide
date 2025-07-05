@@ -171,7 +171,7 @@ void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
 {
     if(count == 0) return;
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
-    const int TRIANGLE_LEFT =2 ;
+    const int TRIANGLE_LEFT = 2;
     if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES)
         RenderDrawPrimitives();
     OGLRender.Mode = mode;
@@ -249,16 +249,10 @@ void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
             pV->y = v[i].y;
         }
         
-        int lastst = 0;
         for(int j = 0; j < OpenGL.ActiveTMUs; ++j)
         {
-            int st = j;
             //GR_STWHINT_ST_DIFF_TMU0+i
-            if(j > 0 && ((Glide.State.STWHint & FXBIT(j*2+2)) == 0) )
-                st = lastst;
-            else
-                lastst = j;
-
+            int st = (j == 0 || (Glide.State.STWHint & FXBIT(j*2+2)) == 0) ? 0 : 1; //this function is for glide2x, j can be only 1,2
             pST[j]->s = v[i].tmuvtx[ st ].sow;
             pST[j]->t = v[i].tmuvtx[ st ].tow;
             pST[j]->r = 0;
@@ -266,7 +260,7 @@ void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
             pST[j]->q = (( ( Glide.State.STWHint & FXBIT(j*2+1) ) ) ? v[i].tmuvtx[j].oow : v[i].oow);
         }
 
-        if( GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+        if( OpenGL.Fog)
         {
             if ( Glide.State.FogMode == GR_FOG_WITH_TABLE )
             {
@@ -313,7 +307,7 @@ void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
     //if(mode != GL_POINTS && mode != GL_LINES)
         //++OGLRender.FrameTriangles;
     OGLRender.PrimitiveCount++;
-    LOGD(OPENGL_DEBUG, "RenderAddPrimitives End\n" );
+    //LOGD(OPENGL_DEBUG, "RenderAddPrimitives End\n" );
 }
 
 static inline void Render_Internal_DrawPrimitives()
@@ -361,7 +355,7 @@ static inline void Render_Internal_DrawPrimitives()
     else
         glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
 
-    if (GLExt._GL_EXT_fog_coord && OpenGL.Fog
+    if (OpenGL.Fog
 #if defined(GLIDE3) && OG_FOG_EXT
             && (Glide.State.FogMode != GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT || OGLRender.VLInfo.FOG_EXT.enabled) //stream invalid
 #endif
@@ -616,9 +610,6 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 
     RenderUpdateLayout();
 
-    if(OGLRender.Last.Mode != mode && OGLRender.VertexCount)
-       RenderDrawPrimitives();
-
     if(!OGLRender.VLInfo.XY.enabled || OGLRender.VLInfo.XY.offset != 0)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
@@ -649,6 +640,9 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         LOGE(DRAW|GLIDE3X, "call GR_TRIANGLE_STRIP_CONTINUE/GR_TRIANGLE_FAN_CONTINUE without previous call.\n");
         return;   
     }
+
+    if((OGLRender.Mode != glmode && OGLRender.VertexCount) || OGLRender.VertexCount+2+Count >= MAX_VERTCIES)
+       RenderDrawPrimitives();
 
     bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
 
@@ -834,7 +828,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
                 memcpy(pST[j], pST[j-1], sizeof(TexStrq));
         }
 
-        if (GLExt._GL_EXT_fog_coord && OpenGL.Fog)
+        if (OpenGL.Fog)
         {
             if ( Glide.State.FogMode == GR_FOG_WITH_TABLE_ON_Q )
                 pF[0] = FogWithTableOnQ(q);

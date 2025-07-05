@@ -295,12 +295,6 @@ grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[])
     //LOGD(DRAW|GLIDE3X, "grDrawVertexArray %d %d %x\n", mode, Count, pointers);
     for(FxU32 i = 0; i < Count; ++i)
         RenderDrawArray(mode, 1, pointers[i], 0);
-
-    if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
-    {
-        RenderDrawPrimitives( );
-        glFlush( );
-    }
 }
 
 FX_ENTRY void FX_CALL 
