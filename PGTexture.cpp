@@ -296,11 +296,11 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
                 TexDB_TMU[m_tmu]->glide_mipmap_mode, Glide.State.MipMapMode[m_tmu],
                 TexDB_TMU[m_tmu]->glide_lodblend, Glide.State.LodBlend[m_tmu]);
 
-            if(m_tmu != 0)
+            if(m_tmu != GR_TMU0)
                 p_glActiveTextureARB(GL_TEXTURE0_ARB+m_tmu);
             glBindTexture( GL_TEXTURE_2D, TexDB_TMU[m_tmu]->texNum);
             TexDB_FilterClampChanger::setClampAndFilter(m_tmu, TexDB_TMU[m_tmu]);
-            if(m_tmu != 0)
+            if(m_tmu != GR_TMU0)
                 p_glActiveTextureARB(GL_TEXTURE0_ARB);
         }
     }

@@ -323,4 +323,6 @@ int DetectMMX();
 
 #define OpenGL_EnableTMU(tmu, _enable) do {if(OpenGL.ActiveTMUBits[tmu] != (bool)(_enable)) EnableGLTexture(tmu, (_enable)); } while(0)
 
+#define OpenGL_EnableTMU_Combine(tmu, _enable) do { EnableGLTexture(tmu, (_enable)); } while(0)
+
 #endif

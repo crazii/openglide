@@ -94,7 +94,9 @@ void OGLTables_InitTexture()
         {
             {for(int l = 0; l < 12; ++l) //lod
             {
-                //nSquareLod[f][a][l] = max(1, (FmtBPP[f]*texInfo[a][l].numPixels) >> 3);
+#ifndef GLIDE3
+                nSquareLod[f][a][l] = max(1, (FmtBPP[f]*texInfo[a][l].numPixels) >> 3);
+#else
                 int w = texInfo[a][l].width;
                 int h = texInfo[a][l].height;
                 if(f == GR_TEXFMT_ARGB_CMP_FXT1+1)
@@ -102,7 +104,13 @@ void OGLTables_InitTexture()
                     w = max(8, w);
                     h = max(4, h);
                 }
+                if(f >= GR_TEXFMT_ARGB_CMP_DXT1+1 && f <= GR_TEXFMT_ARGB_CMP_DXT5+1)
+                {
+                    w = max(4, w);
+                    h = max(4, h);
+                }
                 nSquareLod[f][a][l] = max(1, (FmtBPP[f]*w*h) >> 3);
+#endif
             }}
 
             for(int l = 0; l < 12; ++l) //lod
