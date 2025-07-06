@@ -691,6 +691,19 @@ bool PGTexture::MakeReady( void )
             case GR_TEXFMT_ARGB_8888:
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data );
                 break;
+            case GR_TEXFMT_ARGB_CMP_DXT1:
+            case GR_TEXFMT_ARGB_CMP_DXT2: //pre-multiplied alpha state should set by alphacomine? 
+            case GR_TEXFMT_ARGB_CMP_DXT3:
+            case GR_TEXFMT_ARGB_CMP_DXT4: //pre-multiplied alpha state should set by alphacomine?
+            case GR_TEXFMT_ARGB_CMP_DXT5:
+                if(GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_ARB_texture_compression)
+                {
+                    static GLenum fmt_map[] = {GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT};
+                    static GLsizei blocksize[] = {8, 16, 16, 16, 16};
+                    p_glCompressedTexImage2DARB(GL_TEXTURE_2D, 0, fmt_map[m_info.format-GR_TEXFMT_ARGB_CMP_DXT1], texVals.width, texVals.height, 
+                        0, ((texVals.width+3)>>2)*((texVals.height+3)>>2)*blocksize[m_info.format-GR_TEXFMT_ARGB_CMP_DXT1], data);   
+                }
+                break;
             #endif
 
             case GR_TEXFMT_RSVD0:

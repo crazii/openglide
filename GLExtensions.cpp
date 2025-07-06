@@ -94,6 +94,8 @@ PFNGLTEXCOORDPOINTEREXTPROC p_glTexCoordPointerEXT = NULL;
 PFNDEBUGMESSAGECALLBACKARB p_glDebugMessageCallbackARB = NULL;
 PFNDEBUGMESSAGECONTROLARB p_glDebugMessageControlARB = NULL;
 
+PFNGLCOMPRESSEDTEXIMAGE2DARBPROC p_glCompressedTexImage2DARB = NULL;
+
 // Declarations
 void GLEXT_LoadFunctions( void );
 
@@ -359,9 +361,9 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
-#if 0 //keep code for future use
     if(GLExt._GL_ARB_texture_compression)
     {
+        #if 0
         GLint fmtnum = 0;
         glGetIntegerv(NUM_COMPRESSED_TEXTURE_FORMATS_ARB, &fmtnum);
         GLint* fmts = new GLint[fmtnum];
@@ -373,8 +375,16 @@ void GLEXT_LoadFunctions( void )
         }
         LOGD(INIT, "\n");
         delete[] fmts;
+        #endif
+
+        p_glCompressedTexImage2DARB = (PFNGLCOMPRESSEDTEXIMAGE2DARBPROC) OGLGetProcAddress("glCompressedTexImage2DARB");
+        if(!p_glActiveTextureARB)
+        {
+            LOGE(INIT, "cannot get glCompressedTexImage2DARB.\n");
+            GLExt._GL_ARB_texture_compression = 0;
+            GLExt._GL_EXT_texture_compression_s3tc = 0;
+        }
     }
-#endif
 
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );
 }
