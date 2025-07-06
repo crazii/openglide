@@ -208,6 +208,10 @@ SOURCE=.\wrapper_config.h
 # PROP Default_Filter ".c .cpp"
 # Begin Source File
 
+SOURCE=.\commonpb.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\FormatConversion.cpp
 # End Source File
 # Begin Source File

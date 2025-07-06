@@ -129,6 +129,10 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
 {
 
     if(m_tmu != 0) LOGW(TEXTURE, "DownloadMipMap: tmu %d used\n", m_tmu);
+
+    #if defined(GLIDE3) && OG_TEX_MIP0ONLY
+    info->smallLod = info->largeLod;
+    #endif
     
     FxU32 size = TextureMemRequired( evenOdd, info );
     FxU32 end = startAddress+size;
@@ -220,6 +224,11 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
 {
     if(m_tmu != 0) LOGW(TEXTURE, "DownloadMipMapPartial: tmu %d used\n", m_tmu);
 
+    #if defined(GLIDE3) && OG_TEX_MIP0ONLY
+    if(info->smallLod != info->largeLod)
+        return;
+    #endif
+
     FxU32 mip_size = MipMapMemRequired( info->smallLod, 
                                         info->aspectRatio, 
                                         info->format );
@@ -251,9 +260,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
         m_db->WipeRange( startAddress, mip_end, r);
     }
 
-    int stride = texInfo[ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->smallLod) ].width;
-    if (info->format >= GR_TEXFMT_16BIT)
-        stride *= 2;
+    int stride = (texInfo[ ASPECT2INDEX(info->aspectRatio) ][ LOD2INDEX(info->smallLod) ].width * FmtBPP[(GrTextureFormat_t)(char)info->format + 1 ]) >> 3;
     FxU8 *mip_memory = m_db->GetMem() + mip_offset;
     memcpy( mip_memory + start * stride, info->data, min(mip_size, (FxU32)(end - start + 1) * stride) );
 }

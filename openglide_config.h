@@ -30,5 +30,7 @@
 #define OG_ENABLE_SHADER        0 //not implemented yet
 
 #define OG_TEXALIGNMENT         8 //legacy (minimal) 8, other values not tested
+//only download mip0 and use HW generate mipmaps. helps with debug tex memories (overlaps)
+#define OG_TEX_MIP0ONLY         0
 
 #endif

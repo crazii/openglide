@@ -29,6 +29,7 @@ typedef struct
 
 extern OGLAspect texAspects[ 7 ];
 extern OGLTexInfo texInfo[ 7 ][ 12 ];
+extern FxU32 FmtBPP[0x1C];
 extern FxU32 nSquareLod[ 0x1C ][ 7 ][ 12 ];
 extern FxU32 nSquareTexLod[ 0x1C ][ 7 ][ 12 ][ 12 ];
 
