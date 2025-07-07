@@ -16,7 +16,7 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
         - Alpha/color/texture Combine functions (planned)
         - LFB improvements (testing)
         - Napalm (WIP)
-        - Shaders. shaders may greatly optimize CPU usage but current not planned.
+        - Shaders (WIP)
 
 The code still uses OpenGL 1.1 with extensions to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:

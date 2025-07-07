@@ -406,7 +406,7 @@ grSstWinOpen(   FxU hwnd,
     // Initializing Glide and OpenGL
     InitOpenGL( );
 
-    //LFB_Open(); not working for multiple contexts, moved to lfblock (delayed after actual context present)
+    LFB_Open();
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
     LOGM(INIT, LOG_SEPARATE );

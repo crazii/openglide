@@ -272,15 +272,16 @@ struct OpenGLStruct
     float                   FogTable[ OPENGLFOGTABLESIZE ];
     OGLByteColor            ChromaColor;
     OGLStateT<bool>         Fog;
+    OGLStateT<bool>         Blend;
+    bool                    ShaderSupported;
     bool                    ColorTexture;
     bool                    AlphaTexture;
-    OGLStateT<bool>         Blend;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
     bool                    ActiveTMUBits[OG_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
-    OGLStateT<int>          DepthBufferType;
     int                     WaitSignal;
+    OGLStateT<int>          DepthBufferType;
 };
 
 struct OpenGLStructEx : public OpenGLStruct

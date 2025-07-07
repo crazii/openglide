@@ -30,6 +30,7 @@
 //otherwise might crash on client quaility settings switching.
 #define CREATE_TESTWINDOW 1
 #define HOOK_WNDPROC 1
+#define SHARED_CONTEXT 1
 
 //after hooking ChangeDisplaySettings, some client didn't/failed to bring its window to foreground, do it manually:
 //tested on RTCW, it creates a window to init and destroy it, and call grSstWinClose.
@@ -53,6 +54,7 @@ static struct
 
 ThreadLocal HGLRC hTLRC;
 static HGLRC hCurrentRC;
+static HGLRC hSharedRC;
 typedef std::set<HGLRC> ContextList;
 static ContextList context_list; 
 
@@ -272,6 +274,9 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     
     //create context for window
     ENSURE_GLCONTEXT();
+#if SHARED_CONTEXT
+    hSharedRC = hTLRC;
+#endif
     return true;
 }
 
@@ -479,8 +484,8 @@ void* CreateContext()
     //NOTE: OGLGetProcAddress needs a context, 
     //we create a normal context, make it current, then get proc addr, and create another debug context,
     //and delete the initial context
-    static int debugOGL = CFG_GetInt("debug.debugOpenGL");
-    if(debugOGL && GLExt._GL_ARB_debug_output) //GLExt._GL_ARB_debug_output will be inited after initial testing mode
+    static int debugOGL = CFG_GetInt("debug.debugOpenGL") && GLExt._GL_ARB_debug_output;
+    if(debugOGL || (SHARED_CONTEXT && hSharedRC)) //GLExt._GL_ARB_debug_output will be inited after initial testing mode
     {
         HGLRC hglrc = NULL;
         LOGD(INIT, "create debug GL context.\n");
@@ -493,7 +498,8 @@ void* CreateContext()
         if(p_wglCreateContextAttribsARB)
         {
             GLint attribs[] = {WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_DEBUG_BIT_ARB, 0, 0};
-            hglrc = p_wglCreateContextAttribsARB(hDC, NULL, attribs);
+            if(!debugOGL) attribs[0] = attribs[1] = 0;
+            hglrc = p_wglCreateContextAttribsARB(hDC, hSharedRC, attribs);
         }
         else
             LOGE(INIT, "wglCreateContextAttribsARB does not exist.\n");

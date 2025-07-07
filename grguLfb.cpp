@@ -44,7 +44,6 @@ static GLuint                  LFBTextureWidth;
 static GLuint                  LFBTextureHeight;
 static GLuint                  LFBDepthTexture;
 static FxU32                   *tmpBuf;
-static FxBool                  LFB_Inited;
 
 //frame buffers
 static FxU16*                  LFB_Data;
@@ -347,8 +346,7 @@ static FxBool LFB_LockImpl(GrBuffer_t buffer, GrOriginLocation_t ori, GLuint glt
 
 void LFB_Open()
 {
-    if(LFB_Inited)
-        return;
+    LFB_Close();
 
     OpenGLWindowTotalPixels = (FxU32)( OpenGL.ViewWidth * OpenGL.ViewHeight );
     GlideWindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
@@ -371,7 +369,6 @@ void LFB_Open()
     LFB_Size = ReadTexWidth*ReadTexHeight;
     LFB_Stride = ReadTexWidth;
 
-    LFB_Inited = FXTRUE;
     tmpBuf = new FxU32[ OpenGLWindowTotalPixels ];
     LFB_Data = new FxU16[ LFB_Size ];
     LFB_Backup = new FxU16[ LFB_Size ];
@@ -441,7 +438,6 @@ void LFB_Close()
     tmpBuf = NULL;
     delete fake_tex;
     fake_tex = NULL;
-    LFB_Inited = FXFALSE;
 }
 
 //*************************************************
@@ -465,7 +461,7 @@ grLfbLock( GrLock_t dwType,
     // #ifdef WIN32
     // LOGD(LFB, "tid: %x\n", GetCurrentThreadId());
     // #endif
-    LFB_Open(); //multiple context workarounds. TODO: better ways, i.e. context resources.
+    //LFB_Open(); //multiple context workarounds. TODO: better ways, i.e. context resources. - now use shared contexts
 
     if(dwWriteMode && (dwWriteMode != GR_LFBWRITEMODE_ANY && dwWriteMode != GR_LFBWRITEMODE_565)) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
 
