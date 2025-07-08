@@ -19,15 +19,42 @@
 //*************************************************
 #ifndef GLIDE3
 
-FX_ENTRY void FX_CALL
-grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
+static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c, bool usnap)
 {
-    LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
+if(GLExt.ShaderSupported)
+    {
+        {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            Textures[i]->MakeReady();}
 
-    //this is dirty but works, just cannot simply count the triangles
-    RenderAddPrimitives(GL_TRIANGLES, a, 1, true );
-    RenderAddPrimitives(GL_TRIANGLES, b, 1, true );
-    RenderAddPrimitives(GL_TRIANGLES, c, 1, true );
+        OGLShaders_Apply();
+
+        glBegin(GL_TRIANGLES);
+        glColor3f(a->r, a->g, a->b);
+        glNormal3f(a->ooz, a->a, a->oow);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, a->tmuvtx[i].sow, a->tmuvtx[i].tow, 0, a->tmuvtx[i].oow);
+        glVertex3f(a->x, a->y, a->z);
+
+        glColor3f(b->r, b->g, b->b);
+        glNormal3f(b->ooz, b->a, b->oow);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, b->tmuvtx[i].sow, b->tmuvtx[i].tow, 0, b->tmuvtx[i].oow);
+        glVertex3f(b->x, b->y, b->z);
+
+        glColor3f(c->r, c->g, c->b);
+        glNormal3f(c->ooz, c->a, c->oow);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, c->tmuvtx[i].sow, c->tmuvtx[i].tow, 0, c->tmuvtx[i].oow);
+        glVertex3f(c->x, c->y, c->z);
+        glEnd();
+    }
+    else
+    {
+        //this is dirty but works, just cannot simply count the triangles
+        RenderAddPrimitives(GL_TRIANGLES, a, 1, usnap );
+        RenderAddPrimitives(GL_TRIANGLES, b, 1, usnap );
+        RenderAddPrimitives(GL_TRIANGLES, c, 1, usnap );
+    }
 
     //RenderAddTriangle(a, b, c, true);
 
@@ -36,6 +63,65 @@ grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
         RenderDrawPrimitives( );
         glFlush( );
     }
+}
+
+static inline void _DrawLine(GrVertex* a, GrVertex* b)
+{
+    if(GLExt.ShaderSupported)
+    {
+        {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            Textures[i]->MakeReady();}
+
+        OGLShaders_Apply();
+
+        glBegin(GL_LINES);
+        glColor3f(a->r, a->g, a->b);
+        glNormal3f(a->ooz, a->a, a->oow);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, a->tmuvtx[i].sow, a->tmuvtx[i].tow, 0, a->tmuvtx[i].oow);
+        glVertex3f(a->x, a->y, a->z);
+
+        glColor3f(b->r, b->g, b->b);
+        glNormal3f(b->ooz, b->a, b->oow);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, b->tmuvtx[i].sow, b->tmuvtx[i].tow, 0, b->tmuvtx[i].oow);
+        glVertex3f(b->x, b->y, b->z);
+        glEnd();
+    }
+    else
+    {
+        RenderAddPrimitives(GL_LINES, a, 1, true );
+        RenderAddPrimitives(GL_LINES, b, 1, true );
+    }
+}
+
+static inline void _DrawPoint(GrVertex* a)
+{
+    if(GLExt.ShaderSupported)
+    {
+        {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            Textures[i]->MakeReady();}
+
+        OGLShaders_Apply();
+
+        glBegin(GL_POINTS);
+        glColor3f(a->r, a->g, a->b);
+        glNormal3f(a->ooz, a->a, a->oow);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, a->tmuvtx[i].sow, a->tmuvtx[i].tow, 0, a->tmuvtx[i].oow);
+        glVertex3f(a->x, a->y, a->z);
+
+        glEnd();
+    }
+    else
+        RenderAddPrimitives(GL_POINTS, a, 1, true );
+}
+
+FX_ENTRY void FX_CALL
+grDrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c )
+{
+    LOGD(CRITICAL, "grDrawTriangle( ---, ---, --- )\n" );
+    _DrawTriangle(a, b, c, true);
 }
 
 
@@ -53,7 +139,6 @@ grDrawPlanarPolygonVertexList( int nVertices, const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        
         glFlush( );
     }
 }
@@ -65,9 +150,8 @@ FX_ENTRY void FX_CALL
 grDrawLine( const GrVertex *a, const GrVertex *b )
 {
     LOGD(CRITICAL, "grDrawLine( ---, --- )\n");
-    
-    RenderAddPrimitives(GL_LINES, a, 1, true );
-    RenderAddPrimitives(GL_LINES, b, 1, true );
+
+    _DrawLine(a, b, true);
 }
 
 //*************************************************
@@ -78,7 +162,7 @@ grDrawPoint( const GrVertex *a )
 {
     LOGD(CRITICAL, "grDrawPoint( --- )\n" );
 
-    RenderAddPrimitives(GL_POINTS, a, 1, true );
+    _DrawPoint(a, true);
 }
 
 //*************************************************
@@ -93,7 +177,6 @@ grDrawPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -110,7 +193,6 @@ grDrawPlanarPolygon( int nverts, const int ilist[], const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -139,17 +221,8 @@ guAADrawTriangleWithClip( const GrVertex *a, const GrVertex *b,
 {
     LOGD(CRITICAL, "guAADrawTriangleWithClip( ---, ---, --- )\n");
 
-    RenderAddPrimitives(GL_TRIANGLES, a, 1, false );
-    RenderAddPrimitives(GL_TRIANGLES, b, 1, false );
-    RenderAddPrimitives(GL_TRIANGLES, c, 1, false );
+    _DrawTriangle(a, b, c, false);
 
-    //RenderAddTriangle(a, b, c, false);
-
-    if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
-    {
-        RenderDrawPrimitives( );
-        glFlush( );
-    }
 }
 
 FX_ENTRY void FX_CALL
@@ -159,17 +232,7 @@ guDrawTriangleWithClip( const GrVertex *a,
 {
     LOGD(CRITICAL, "guDrawTriangleWithClip( ---, ---, --- )\n");
 
-    RenderAddPrimitives(GL_TRIANGLES, a, 1, false );
-    RenderAddPrimitives(GL_TRIANGLES, b, 1, false );
-    RenderAddPrimitives(GL_TRIANGLES, c, 1, false );
-
-    //RenderAddTriangle(a, b, c, false);
-
-    if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
-    {
-        RenderDrawPrimitives( );
-        glFlush( );
-    }
+    _DrawTriangle(a, b, c, false);
 }
 
 FX_ENTRY void FX_CALL
@@ -192,8 +255,7 @@ grAADrawLine( const GrVertex *a, const GrVertex *b )
 {
     LOGD(CRITICAL, "grAADrawLine( ---, --- )\n" );
 
-    RenderAddPrimitives(GL_LINES, a, 1, true );
-    RenderAddPrimitives(GL_LINES, b, 1, true );
+    _DrawLine(a, b);
 }
 
 FX_ENTRY void FX_CALL
@@ -201,7 +263,7 @@ grAADrawPoint(const GrVertex *a )
 {
     LOGD(CRITICAL, "grAADrawPoint( --- )\n");
 
-    RenderAddPrimitives(GL_POINTS, a, 1, true );
+    _DrawPoint(a);
 }
 
 FX_ENTRY void FX_CALL
@@ -213,7 +275,6 @@ grAADrawPolygon( const int nverts, const int ilist[], const GrVertex vlist[] )
 
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
-        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -240,17 +301,7 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
     LOGD(CRITICAL, "grAADrawTriangle( ---, ---, ---, %d, %d, %d )\n",
         ab_antialias, bc_antialias, ca_antialias );
 
-    RenderAddPrimitives(GL_TRIANGLES, a, 1, true );
-    RenderAddPrimitives(GL_TRIANGLES, b, 1, true );
-    RenderAddPrimitives(GL_TRIANGLES, c, 1, true );
-
-    //RenderAddTriangle(a, b, c, true);
-
-    if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
-    {
-        RenderDrawPrimitives( );
-        glFlush( );
-    }
+    _DrawTriangle(a, b, c, true);
 }
 
 #else //GLIDE3
@@ -267,7 +318,7 @@ grGlideSetVertexLayout( const void *layout )
 {
     if(!layout) return;
     
-    RenderDrawPrimitives( );
+    //RenderDrawPrimitives( );
 
     memcpy(&Glide.v3.VLayout, layout, sizeof(Glide.v3.VLayout));
     Glide.v3.VLayoutDirty = FXTRUE;
