@@ -26,6 +26,7 @@ struct GLExtensions
 {
     int     OGLVersion;
     int     MultiTexCount; //make it self contained
+    bool    ShaderSupported;
     bool    MMXEnable;
 
     #define GLEXT_REF(n, r, t, d) FxBool _##n; //need a prefix to avoid conflict with GLEXT defined macros
@@ -165,9 +166,10 @@ extern PFNGLCOMPILESHADERARBPROC p_glCompileshaderARB;
 extern PFNGLCREATEPROGRAMOBJECTARBPROC p_glCreateProgramObjectARB;
 extern PFNGLATTACHOBJECTARBPROC p_glAttachObjectARB;
 extern PFNGLLINKPROGRAMARBPROC p_glLinkProgramARB;
-extern PFNGLUSEPROGRAMOBJECTARBPROC p_glUseProgramARB;
+extern PFNGLUSEPROGRAMOBJECTARBPROC p_glUseProgramObjectARB;
 extern PFNGLVALIDATEPROGRAMARBPROC p_glValidateProgramARB;
 extern PFNGLUNIFORM4FARBPROC p_glUniform4fARB;
+extern PFNGLUNIFORM4FVARBPROC p_glUniform4fvARB;
 extern PFNGLGETUNIFORMLOCATIONARBPROC p_glGetUniformLocationARB;
 
 

@@ -96,6 +96,21 @@ PFNDEBUGMESSAGECONTROLARB p_glDebugMessageControlARB = NULL;
 
 PFNGLCOMPRESSEDTEXIMAGE2DARBPROC p_glCompressedTexImage2DARB = NULL;
 
+PFNGLDELETEOBJECTARBPROC p_glDeleteObjectARB = NULL;
+PFNGLGETHANDLEARBPROC p_glGetHandleARB = NULL;
+PFNGLDETACHOBJECTARBPROC p_glDetachObjectARB = NULL;
+PFNGLCREATESHADEROBJECTARBPROC p_glCreateShaderObjectARB = NULL;
+PFNGLSHADERSOURCEARBPROC p_glShaderSourceARB = NULL;
+PFNGLCOMPILESHADERARBPROC p_glCompileshaderARB = NULL;
+PFNGLCREATEPROGRAMOBJECTARBPROC p_glCreateProgramObjectARB = NULL;
+PFNGLATTACHOBJECTARBPROC p_glAttachObjectARB = NULL;
+PFNGLLINKPROGRAMARBPROC p_glLinkProgramARB = NULL;
+PFNGLUSEPROGRAMOBJECTARBPROC p_glUseProgramObjectARB = NULL;
+PFNGLVALIDATEPROGRAMARBPROC p_glValidateProgramARB = NULL;
+PFNGLUNIFORM4FARBPROC p_glUniform4fARB = NULL;
+PFNGLUNIFORM4FVARBPROC p_glUniform4fvARB = NULL;
+PFNGLGETUNIFORMLOCATIONARBPROC p_glGetUniformLocationARB = NULL;
+
 // Declarations
 void GLEXT_LoadFunctions( void );
 
@@ -275,7 +290,7 @@ void GLEXT_LoadFunctions( void )
              ( p_glMultiTexCoord4fvARB == NULL ) )
         {
             LOGE(INIT, "Could not get the address of MultiTexture functions!\n" );
-            GLExt._GL_ARB_multitexture = false;
+            GLExt._GL_ARB_multitexture = FXFALSE;
             GLExt.MultiTexCount = 1;
         }
     }
@@ -300,7 +315,7 @@ void GLEXT_LoadFunctions( void )
              p_glSecondaryColor3ivEXT == NULL)
         {
             LOGE(INIT, "Could not get address of function glSecondaryColorEXT.\n" );
-            GLExt._GL_EXT_secondary_color = false;
+            GLExt._GL_EXT_secondary_color = FXFALSE;
         }
     }
     
@@ -311,7 +326,7 @@ void GLEXT_LoadFunctions( void )
         if ( ( p_glFogCoordfEXT == NULL ) )
         {
             LOGE(INIT, "Could not get address of function glFogCoordEXT.\n" );
-            GLExt._GL_EXT_fog_coord = false;
+            GLExt._GL_EXT_fog_coord = FXFALSE;
         }
     }
 
@@ -330,7 +345,7 @@ void GLEXT_LoadFunctions( void )
              ( p_glGetColorTableParameterfvEXT == NULL ) )
         {
             LOGE(INIT, "Could not get address of function for PaletteEXT.\n" );
-            GLExt._GL_EXT_paletted_texture = false;
+            GLExt._GL_EXT_paletted_texture = FXFALSE;
         }
         else
         {
@@ -357,7 +372,7 @@ void GLEXT_LoadFunctions( void )
         if(!p_glDebugMessageCallbackARB || !p_glDebugMessageControlARB)
         {
             LOGE(INIT, "GL_ARB_debug_output is supported, but cannot get glDebugMessageCallbackARB/glDebugMessageControlARB.\n");
-            GLExt._GL_ARB_debug_output = 0;
+            GLExt._GL_ARB_debug_output = FXFALSE;
         }
     }
 
@@ -380,10 +395,52 @@ void GLEXT_LoadFunctions( void )
         p_glCompressedTexImage2DARB = (PFNGLCOMPRESSEDTEXIMAGE2DARBPROC) OGLGetProcAddress("glCompressedTexImage2DARB");
         if(!p_glActiveTextureARB)
         {
-            LOGE(INIT, "cannot get glCompressedTexImage2DARB.\n");
-            GLExt._GL_ARB_texture_compression = 0;
-            GLExt._GL_EXT_texture_compression_s3tc = 0;
+            LOGE(INIT, "cannot get proc addr: glCompressedTexImage2DARB.\n");
+            GLExt._GL_ARB_texture_compression = FXFALSE;
+            GLExt._GL_EXT_texture_compression_s3tc = FXFALSE;
         }
+    }
+
+    if(GLExt._GL_ARB_shader_objects && GLExt.GL_ARB_vertex_shader && GLExt.GL_ARB_fragment_shader)
+    {
+        p_glDeleteObjectARB = (PFNGLDELETEOBJECTARBPROC) OGLGetProcAddress("glDeleteObjectARB");
+        p_glGetHandleARB = (PFNGLGETHANDLEARBPROC)OGLGetProcAddress("glGetHandleARB");
+        p_glDetachObjectARB = (PFNGLDETACHOBJECTARBPROC)OGLGetProcAddress("glDetachObjectARB");
+        p_glCreateShaderObjectARB = (PFNGLCREATESHADEROBJECTARBPROC )OGLGetProcAddress("glCreateShaderObjectARB");
+        p_glShaderSourceARB = (PFNGLSHADERSOURCEARBPROC )OGLGetProcAddress("glShaderSourceARB");
+        p_glCompileshaderARB = (PFNGLCOMPILESHADERARBPROC )OGLGetProcAddress("glCompileShaderARB");
+        p_glCreateProgramObjectARB = (PFNGLCREATEPROGRAMOBJECTARBPROC )OGLGetProcAddress("glCreateProgramObjectARB");
+        p_glAttachObjectARB = (PFNGLATTACHOBJECTARBPROC)OGLGetProcAddress("glAttachObjectARB");
+        p_glLinkProgramARB = (PFNGLLINKPROGRAMARBPROC )OGLGetProcAddress("glLinkProgramARB");
+        p_glUseProgramObjectARB = (PFNGLUSEPROGRAMOBJECTARBPROC )OGLGetProcAddress("glUseProgramObjectARB");
+        p_glValidateProgramARB = (PFNGLVALIDATEPROGRAMARBPROC )OGLGetProcAddress("glValidateProgramARB");
+        p_glUniform4fARB = (PFNGLUNIFORM4FARBPROC )OGLGetProcAddress("glUniform4fARB");
+        p_glUniform4fvARB = (PFNGLUNIFORM4FVARBPROC )OGLGetProcAddress("glUniform4fvARB");
+        p_glGetUniformLocationARB = (PFNGLGETUNIFORMLOCATIONARBPROC )OGLGetProcAddress("glGetUniformLocationARB");
+
+        if(!p_glDeleteObjectARB
+            || !p_glGetHandleARB
+            || !p_glDetachObjectARB
+            || !p_glCreateShaderObjectARB
+            || !p_glShaderSourceARB
+            || !p_glCompileshaderARB
+            || !p_glCreateProgramObjectARB
+            || !p_glAttachObjectARB
+            || !p_glUseProgramObjectARB
+            || !p_glValidateProgramARB
+            || !p_glUniform4fARB
+            || !p_glUniform4fvARB
+            || !p_glGetUniformLocationARB
+        )
+        {
+            LOGE(INIT, "canno get proc addr for shader functions.\n");
+            GLExt._GL_ARB_shader_objects = FXFALSE;
+            GLExt.GL_ARB_vertex_shader = FXFALSE;
+            GLExt.GL_ARB_fragment_shader = FXFALSE;
+            GLExt.ShaderSupported = false;
+        }
+        else
+            GLExt.ShaderSupported = true;
     }
 
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );

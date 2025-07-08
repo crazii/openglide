@@ -273,7 +273,6 @@ struct OpenGLStruct
     OGLByteColor            ChromaColor;
     OGLStateT<bool>         Fog;
     OGLStateT<bool>         Blend;
-    bool                    ShaderSupported;
     bool                    ColorTexture;
     bool                    AlphaTexture;
     bool                    AlphaBuffer;
