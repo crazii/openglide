@@ -1,6 +1,8 @@
 #include "OGLShaders.h"
 #include "OpenGlide.h"
-#include "GLExtension.h"
+#include "GLExtensions.h"
+#include "PGTexture.h"
+#include <stdio.h>
 
 #ifdef GLIDE3
 #define PROGRAM_COUNT 5
@@ -23,23 +25,33 @@ const char attributes[] =
 
 
 const char uniforms[] =
-"#if TMU >= 1 \n"
 "uniform vec4 stwdiff0; \n"
+"#if TMU >= 1 \n"
 "uniform sampler2D tex0; \n"
+"uniform vec4 wh0; \n"
 "#if TMU >= 2 \n"
 "uniform vec4 stwdiff1; \n"
 "uniform sampler2D tex1; \n"
+"uniform vec4 wh1; \n"
 "#if TMU >= 3 \n"
 "uniform vec4 stwdiff2; \n"
 "uniform sampler2D tex2; \n"
+"uniform vec4 wh2; \n"
 "#if TMU >= 4 \n"
 "uniform vec4 stwdiff3; \n"
 "uniform sampler2D tex3; \n"
+"uniform vec4 wh3; \n"
 "#endif //TMU >= 4 \n"
 "#endif //TMU >= 3 \n"
 "#endif //TMU >= 2 \n"
 "#endif //TMU >= 1 \n"
-"uniform vec4 vewort; \n" //for window coord
+"uniform vec4 viewport; \n" //for window coord
+"uniform vec4 ccombine_source; \n"
+"uniform vec4 ccombine_factor; \n"
+"uniform vec4 ccombine_coeff; \n"
+"uniform vec4 acombine_source; \n"
+"uniform vec4 acombine_factor; \n"
+"uniform vec4 acombine_coeff; \n"
 //those can be set in on call
 "uniform vec4 texcombine_factor0; \n"
 "uniform vec4 texcombine_coeff0; \n"
@@ -54,12 +66,14 @@ const char uniforms[] =
 "uniform vec4 texcombine_factor2_a; \n"
 "uniform vec4 texcombine_coeff2_a; \n"
 //
-"uniform vec4 const_color; \n";
+"uniform vec4 const_color; \n"
 "uniform vec4 fog_color; \n"
-"uniform float fog_table[64] \n";
+"uniform vec4 fog_option; \n"
+"uniform float fog_table[64]; \n";
 
 const char varyings[] =
 "varying vec4 vcolor; \n"
+"varying vec4 misc; \n" //x: z, y: w, z: packed_color (GLIE3)
 "#if TMU >= 1 \n"
 "varying vec4 texcoord0; \n"
 "#if TMU >= 2 \n"
@@ -71,8 +85,7 @@ const char varyings[] =
 "#endif //TMU >= 4 \n"
 "#endif //TMU >= 3 \n"
 "#endif //TMU >= 2 \n"
-"#endif //TMU >= 1 \n"
-"varying vec4 misc; \n"; //x: z, y: w, z: packed_color (GLIE3)
+"#endif //TMU >= 1 \n";
 
 #if OG_VERTEX_ATTRIB
 #error not implemented.
@@ -81,43 +94,42 @@ const char varyings[] =
 const char vs2x[] =
 "//#version 110 \n"
 "void main() { \n"
-"    vcolor = gl_Color * 0.00392157f; \n"
-"    float W = 1.0f / gl_Normal.z; \n" // w=1/oow: always do perspective divide
-"    gl_Position.xy = (gl_Vertex.xy / viewport.xy * 2 - 1) * W; \n"
-"    gl_Position.z = gl_Normal.x * W * stwdiff0.z + 1 * stwdiff0.w; \n" /// z/w selection for depth: utilize stwdiff0.zw
-"    gl_Position.w = W;"
-"    vcolor.a = gl_Normal.y; \n"
+"    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.00392157; \n" // rgba/255
+"    float W = 1.0 / gl_Normal.z; \n" // w=1/oow: always do perspective divide
+"    gl_Position.xy = (gl_Vertex.xy / viewport.xy * 2.0 - 1.0) * W; \n"
+"    gl_Position.z = gl_Normal.x * W * stwdiff0.z + 1.0 * stwdiff0.w; \n" /// z/w selection for depth: utilize stwdiff0.zw
+"    gl_Position.w = W; \n"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(gl_MultiTexCoord0.xy, 0, 1);  \n"
-"    texcoord0.w = 1 * stwdiff0.x + stwdiff0.y * W * gl_MultiTexCoord0.z;  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
+"    texcoord0.w = 1.0 * stwdiff0.x + stwdiff0.y * W * gl_MultiTexCoord0.z;  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(gl_MultiTexCoord1.xy*stwdiff1.z + gl_MultiTexCoord0.xy*stwdiff1.w, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = 1 * stwdiff1.x + stwdiff1.y * W * gl_MultiTexCoord1.z;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4((gl_MultiTexCoord1.xy*stwdiff1.z + gl_MultiTexCoord0.xy*stwdiff1.w)*wh1.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = 1.0 * stwdiff1.x + stwdiff1.y * W * gl_MultiTexCoord1.z;  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 2\n"
-"#endif \n"
+"#endif //TMU >= 1\n"
 "   misc.x = gl_Normal.x; \n" //iterated z for alpha combine
 "   misc.y = W; \n" //for table fog
 "} \n";
 
 const char vs3x[] =
 "void main() { \n"
-"    vcolor = mix(vec4(gl_Color.rgb, gl_SecondaryColor.x) * 0.00392157f,  gl_Color.bgra, misc.z); \n"
+"    vcolor = mix(vec4(gl_Color.rgb, gl_SecondaryColor.x) * 0.00392157,  gl_Color.bgra, misc.z); \n"
 "    float W = 1.0f / gl_Normal.x; \n" // w=1/oow: always do perspective divide
-"    gl_Position.xy = (gl_Vertex.xy / viewport.xy * 2 - 1) * W; \n"
-"    gl_Position.z = gl_FogCoord.x * W * stwdiff0.z + 1 * stwdiff0.w; \n" /// z/w selection for depth: utilize stwdiff0.zw
+"    gl_Position.xy = (gl_Vertex.xy / viewport.xy * 2.0 - 1.0) * W; \n"
+"    gl_Position.z = gl_FogCoord.x * W * stwdiff0.z + 1.0 * stwdiff0.w; \n" /// z/w selection for depth: utilize stwdiff0.zw
 "    gl_Position.w = W;"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(gl_MultiTexCoord0.xy, 0, 1);  \n"
-"    texcoord0.w = 1 * stwdiff0.x + stwdiff0.y * W * gl_MultiTexCoord4.x;  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
+"    texcoord0.w = 1.0 * stwdiff0.x + stwdiff0.y * W * gl_MultiTexCoord4.x;  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(gl_MultiTexCoord1.xy*stwdiff1.z + texcoord0.xy*stwdiff1.w, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = 1 * stwdiff1.x + stwdiff1.y * W * gl_MultiTexCoord5.x;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4((gl_MultiTexCoord1.xy*stwdiff1.z + texcoord0.xy*stwdiff1.w)*wh1.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = 1.0 * stwdiff1.x + stwdiff1.y * W * gl_MultiTexCoord5.x;  \n" //GR_STWHINT_W_DIFF_TMU1
 "#if TMU >= 3 \n"
-"    texcoord2 = vec4(gl_MultiTexCoord2.xy*stwdiff2.z + texcoord1.xy*stwdiff2.w, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord2.w = 1 * stwdiff2.x + stwdiff2.y * W * gl_MultiTexCoord6.x;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord2 = vec4((gl_MultiTexCoord2.xy*stwdiff2.z + texcoord1.xy*stwdiff2.w)*wh2.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord2.w = 1.0 * stwdiff2.x + stwdiff2.y * W * gl_MultiTexCoord6.x;  \n" //GR_STWHINT_W_DIFF_TMU1
 "#if TMU >= 4 \n"
-"    texcoord3 = vec4(gl_MultiTexCoord3.xy*stwdiff3.z + texcoord2.xy*stwdiff1.w, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord3.w = 1 * stwdiff3.x + stwdiff3.y * W * gl_MultiTexCoord7.x;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord3 = vec4((gl_MultiTexCoord3.xy*stwdiff3.z + texcoord2.xy*stwdiff1.w)*wh3.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord3.w = 1.0 * stwdiff3.x + stwdiff3.y * W * gl_MultiTexCoord7.x;  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 4\n"
 "#endif //TMU >= 3\n"
 "#endif //TMU >= 2\n"
@@ -139,9 +151,9 @@ const char fs[] =
 "       #if TMU >= 3 \n"
 
 "           #if TMU >= 4 \n"
-"               vec4 other4 = texture(tex3, texcoord3.xy); \n"
+"               vec4 other4 = texture2D(tex3, texcoord3.xy); \n"
                 //tex combine 3
-"               vec4 local3 = texture(tex2, texcoord2.xy); \n"
+"               vec4 local3 = texture2D(tex2, texcoord2.xy); \n"
 "               vec4 fc3 = local3*texcombine_factor2.x + other4.a*texcombine_factor2.y + local3.a*texcombine_factor2.z + 1*texcombine_factor2.w; \n"
 "               vec4 coeff0_3 = fc3*texcombine_coeff2.x; \n" //a + b*fc3: 0,1,f,1-f
 "               vec4 coeff1_3 = fc3*texcombine_coeff2.z + texcombine_coeff2.w; \n"
@@ -151,43 +163,43 @@ const char fs[] =
 "               vec4 coeff0_3a = fa3*texcombine_coeff2_a.x + texcombine_coeff2_a.y; \n" //a + b*fa3: 0,1,f,1-f
 "               vec4 coeff1_3a = fa3*texcombine_coeff2_a.z + texcombine_coeff2_a.w; \n"
 "               other3.a = (coeff0_3a*other4 + coeff1_3a*local3).a; \n"
-"           #else //TMU >= 4"
-"               vec4 other3 = texture(tex2, texcoord2.xy); \n"
+"           #else //TMU >= 4 \n"
+"               vec4 other3 = texture2D(tex2, texcoord2.xy); \n"
 "           #endif //TMU >= 4 \n"
 
             //tex combine 2
-"           vec4 local2 = texture(tex1, texcoord1); \n"
-"           vec4 fc2 = local2*texcombine_factor1.x + other4.a*texcombine_factor1.y + local2.a*texcombine_factor1.z + 1*texcombine_factor1.w; \n"
+"           vec4 local2 = texture2D(tex1, texcoord1); \n"
+"           vec4 fc2 = local2*texcombine_factor1.x + other3.a*texcombine_factor1.y + local2.a*texcombine_factor1.z + 1.0*texcombine_factor1.w; \n"
 "           vec4 coeff0_2 = fc3*texcombine_coeff1.x; \n"
 "           vec4 coeff1_2 = fc3*texcombine_coeff1.z + texcombine_coeff1.w + texcombine_coeff1.y * local2.a; \n"
 "           vec4 other2 = coeff0_2*other3 + coeff1_2*local2; \n"
             //tex combine alpha 2
-"           vec4 fa2 = local2*texcombine_factor1_a.x + other3.a*texcombine_factor1_a.y = local2.a*texcombine_factor1_a.z + 1*texcombine_factor1_a.w; \n"
+"           vec4 fa2 = local2*texcombine_factor1_a.x + other3.a*texcombine_factor1_a.y = local2.a*texcombine_factor1_a.z + 1.0*texcombine_factor1_a.w; \n"
 "           vec4 coeff0_2a = fa2*texcombine_coeff1_a.x + texcombine_coeff1_a.y; \n"
 "           vec4 coeff1_2a = fa2*texcombine_coeff1_a.z + texcombine_coeff1_a.w; \n"
 "           other2.a = (coeff0_2a*other3 + coeff1_2a*local2).a; \n" 
 "       #else //TMU >= 3 \n"
-"           vec4 other2 = texture(tex1, texcoord1.xy); \n"
-"       #endif //TMU >= 3 \n";
+"           vec4 other2 = texture2D(tex1, texcoord1.xy); \n"
+"       #endif //TMU >= 3 \n"
 
             //tex combine 1
-"           vec4 local1 = texture(tex0, texcoord0.xy); \n"
-"           vec4 fc1 = local1*texcombine_factor0.x + other4.a*texcombine_factor0.y + local1.a*texcombine_factor0.z + 1*texcombine_factor0.w; \n"
+"           vec4 local1 = texture2D(tex0, texcoord0.xy); \n"
+"           vec4 fc1 = local1*texcombine_factor0.x + other2.a*texcombine_factor0.y + local1.a*texcombine_factor0.z + 1.0*texcombine_factor0.w; \n"
 "           vec4 coeff0_1 = fc1*texcombine_coeff0.x; \n"
 "           vec4 coeff1_1 = fc1*texcombine_coeff0.z + texcombine_coeff0.w; \n"
 "           vec4 texcolor = coeff0_1*other2 + coeff1_1*local1 + texcombine_coeff0.y * local1.a; \n"
             //tex combine alpha 1
-"           vec4 fa1 = local1*texcombine_factor0_a.x + other2.a*texcombine_factor0_a.y = local1.a*texcombine_factor0_a.z + 1*texcombine_factor0_a.w; \n"
+"           vec4 fa1 = local1*texcombine_factor0_a.x + other2.a*texcombine_factor0_a.y + local1.a*texcombine_factor0_a.z + 1.0*texcombine_factor0_a.w; \n"
 "           vec4 coeff0_1a = fa1*texcombine_coeff0_a.x + texcombine_coeff0_a.y; \n"
 "           vec4 coeff1_1a = fa1*texcombine_coeff0_a.z + texcombine_coeff0_a.w; \n"
-"           texcolor.a = (coeff0_1a*other2 + coeff1_a*local1).a; \n" 
+"           texcolor.a = (coeff0_1a*other2 + coeff1_1a*local1).a; \n" 
 "   #else //TMU >= 2 \n"
-"           vec4 texcolor = texture(tex0, texcoord0.xy); \n"
+"           vec4 texcolor = texture2D(tex0, texcoord0.xy); \n"
 "   #endif //TMU >= 2 \n"
 
 "#else //TMU >= 1 \n"
-"       vec4 texcolor = vec4(1,1,1,0); \n"
-"#endif //TMU >= 1 \n";
+"       vec4 texcolor = vec4(1.0,1.0,1.0,1.0); \n"
+"#endif //TMU >= 1 \n"
 
 //color combine
 "   vec4 clocal = mix(vcolor, const_color, ccombine_source.x); \n"
@@ -214,12 +226,12 @@ const char fs[] =
 "   float coeff1_a = afactor*acombine_coeff.z + ccombine_coeff.w; \n"
 "   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n"
 
-//fog
-"   float log2Wx4 = log2(misc.y*16); \n"
-"   float lerp = frac(log2Wx4); \n"
-"   float tablef = mix( fog_table[(int)log2Wx4], fog_table[(int)log2Wx4+1], lerp); \n"
-"   float fogf = dot( vec4(vcolor.a, misc.x, tablef, 0), fog_option); \n"
-"   oColor.rgb = lerp(oColor.rgb, fog_color.rgb, fogf); \n"
+// //fog
+// "   float log2Wx4 = log2(misc.y*16.0); \n"
+// "   float lerp = fract(log2Wx4); \n"
+// "   float tablef = mix( fog_table[int(log2Wx4)], fog_table[int(log2Wx4)+1], lerp); \n"
+// "   float fogf = dot( vec4(vcolor.a, misc.x, tablef, 0), fog_option); \n"
+// "   oColor.rgb = mix(oColor.rgb, fog_color.rgb, fogf); \n"
 
 "   gl_FragColor = oColor; \n"
 "} \n";
@@ -230,6 +242,7 @@ struct GLProgram
     GLint ActiveTMU;
     //uniform locations
     GLint STWDiffLoc[OG_NUM_TMU];
+    GLint WH[OG_NUM_TMU];
     GLint Viewport;
     GLint TexCombFactor[OG_NUM_TMU-1];
     GLint TexCombCoeff[OG_NUM_TMU-1];
@@ -262,18 +275,19 @@ union float4
         x = 0; y = 0; z = 0; w = 0;
     }
     
-    float4(float _x, float _y, float _z, float w)
+    float4(float _x, float _y, float _z, float _w)
     {
         x = _x; y = _y; z = _z; w = _w;
     }
-    float& operator[](int i) {return f4[i];}
+    inline float& operator[](int i) {return f4[i];}
+    inline operator float*() {return f4;}
 };
 
 float4 STWDiff[OG_NUM_TMU];
 float4 Viewport;
 float4 TexCombFactor[14];
 float4 TexCombCoeff[17];
-float4 TexCombAactor[14];
+float4 TexCombAFactor[14];
 float4 TexCombACoeff[17];
 float4 CCombSource;
 float4 CCombFactor[14];
@@ -289,37 +303,42 @@ void OGLShaders_Init()
     if(!GLExt.ShaderSupported)
         return;
 
-    
+
+    char buff[32768];
+    const char* pb[1] = {buff};
     for(int i = 0; i < PROGRAM_COUNT; ++i)
     {
         GLhandleARB p = p_glCreateProgramObjectARB();
-
-        char buff[8192];
-        char* p = buff;
-        p = snprintf(p, buff-p-1, "#version 110 \n");
-        p = snprintf(p, buff-p-1, "#define TMU %d \n", i);
-        p = snprintf(p, buff-p-1, "%s\n", uniforms);
-        p = snprintf(p, buff-p-1, "%s\n", varyings);
-        p = snprintf(p, buff-p-1, "%s\n", vs2x);
+        char* sp = buff;
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", i);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs2x);
+        //LOGD(INIT, "%s\n", buff);
         GLhandleARB vs = p_glCreateShaderObjectARB(GL_VERTEX_SHADER_ARB);
         int vslen = strlen(buff);
-        p_glShaderSourceARB(vs, 1, &buff, &vslen);
+        p_glShaderSourceARB(vs, 1, pb, &vslen);
         p_glCompileshaderARB(vs);
         p_glAttachObjectARB(p, vs);
 
+        sp = buff;
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", i);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs);
+        //LOGD(INIT, "%s\n", buff);
         GLhandleARB fs = p_glCreateShaderObjectARB(GL_FRAGMENT_SHADER_ARB);
-        p = buff;
-        p = snprintf(p, buff-p-1, "#version 110 \n");
-        p = snprintf(p, buff-p-1, "#define TMU %d \n", i);
-        p = snprintf(p, buff-p-1, "%s\n", uniforms);
-        p = snprintf(p, buff-p-1, "%s\n", varyings);
-        p = snprintf(p, buff-p-1, "%s\n", fs);
         int fslen = strlen(buff);
-        p_glShaderSourceARB(vs, 1, &buff, &fslen);
+        p_glShaderSourceARB(fs, 1, pb, &fslen);
         p_glCompileshaderARB(fs);
         p_glAttachObjectARB(p, fs);
 
         p_glLinkProgramARB(p); //TODO: store program binary, or lazy compile (compile on use)?
+        GLsizei len = 0;
+        p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
+        LOGD(INIT, "program %d: %s\n", i, buff);
 
         p_glDetachObjectARB(p, vs);
         p_glDetachObjectARB(p, fs);
@@ -331,19 +350,24 @@ void OGLShaders_Init()
 
         for(int j = 0; j < i; ++j)
         {
-            sprintf(buff, sizeof(buff)-1, "stwdiff%d", j);
+            snprintf(buff, sizeof(buff)-1, "stwdiff%d", j);
             programs[i].STWDiffLoc[j] = p_glGetUniformLocationARB(p, buff);
-            sprintf(buff, sizeof(buff)-1, "texcombine_factor%d", j)
+            snprintf(buff, sizeof(buff)-1, "texcombine_factor%d", j);
             programs[i].TexCombFactor[j] = p_glGetUniformLocationARB(p, buff);
-            sprintf(buff, sizeof(buff)-1, "texcombine_coeff%d", j)
+            snprintf(buff, sizeof(buff)-1, "texcombine_coeff%d", j);
             programs[i].TexCombCoeff[j] = p_glGetUniformLocationARB(p, buff);
-            sprintf(buff, sizeof(buff)-1, "texcombine_factor%d_a", j)
+            snprintf(buff, sizeof(buff)-1, "texcombine_factor%d_a", j);
             programs[i].TexCombAFactor[j] = p_glGetUniformLocationARB(p, buff);
-            sprintf(buff, sizeof(buff)-1, "texcombine_coeff%d_a", j)
+            snprintf(buff, sizeof(buff)-1, "texcombine_coeff%d_a", j);
             programs[i].TexCombACoeff[j] = p_glGetUniformLocationARB(p, buff);
+            snprintf(buff, sizeof(buff)-1, "wh%d", j);
+            programs[i].WH[j] = p_glGetUniformLocationARB(p, buff);
+
+            snprintf(buff, sizeof(buff)-1, "tex%d", j);
+            p_glUniform1iARB(p_glGetUniformLocationARB(p, buff), 0);
         }
 
-        programs[i].viewport = p_glGetUniformLocationARB(p, "viewport");
+        programs[i].Viewport = p_glGetUniformLocationARB(p, "viewport");
         programs[i].CCombSource = p_glGetUniformLocationARB(p, "ccombine_source");
         programs[i].CCombFactor = p_glGetUniformLocationARB(p, "ccombine_factor");
         programs[i].CCombCoeff = p_glGetUniformLocationARB(p, "ccombine_coeff");
@@ -393,8 +417,8 @@ void OGLShaders_Init()
     //GR_COMBINE_FACTOR_TEXTURE_ALPHA 
     //GR_COMBINE_FACTOR_TEXTURE_RGB / GR_COMBINE_FACTOR_LOD_FRACTION
     TexCombAFactor[GR_COMBINE_FACTOR_ONE] = float4(0, 0, 0, 1);
-    TexCombAactor[GR_COMBINE_FACTOR_ONE_MINUS_LOCAL] = float4(-1, 0, 0, 1);
-    TexCombAactor[GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA] = float4(0, -1, 0, 1);
+    TexCombAFactor[GR_COMBINE_FACTOR_ONE_MINUS_LOCAL] = float4(-1, 0, 0, 1);
+    TexCombAFactor[GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA] = float4(0, -1, 0, 1);
     TexCombAFactor[GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA] = float4(0, 0, -1, 1);
     //GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA / GR_COMBINE_FACTOR_ONE_MINUS_DETAIL_FACTOR
     //GR_COMBINE_FACTOR_ONE_MINUS_LOD_FRACTION
@@ -461,8 +485,11 @@ void OGLShaders_Init()
     ACombCoeff[GR_COMBINE_FUNCTION_BLEND_LOCAL] = float4(0, 0, -1, 1); //(1-f)*alocal
     ACombCoeff[GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA] = float4(0, 0, -1, 1); //f*(-clocal) + alocal
     
-    for(int u = 0; u < SU_COUNT; ++i)
+    for(int u = 0; u < SU_COUNT; ++u)
         OGLShaders_UpdateUniform((SHADER_UNIFORMS)u);
+
+    for(int t = 1; t < OpenGL.MultiTextureTMUs; ++t)
+        OGLShaders_UpdateUniform(SU_TEXCOMBINE, t);
 }
 
 void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
@@ -473,14 +500,15 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
     switch(su)
     {
         case SU_CONST_COLOR:
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 p_glUseProgramObjectARB(programs[i].Handle);
-                p_glUniform4fvARB(programs[i].ConstantColor, 1, OepnGL.ConstantColor);
+                p_glUniform4fvARB(programs[i].ConstColor, 1, OpenGL.ConstantColor);
+                LOGD(SHADER, "shader color %d: %x - %f %f %f %f\n", i, programs[i].ConstColor, OpenGL.ConstantColor[0], OpenGL.ConstantColor[1], OpenGL.ConstantColor[2], OpenGL.ConstantColor[3]);
             }
         break;
         case SU_ST_W_DIFF:
-            for(int i = 1; i < PROGRAM_COUNT; ++i)
+            for(int i = 1; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 int j = i-1;
                 #ifdef GLIDE3
@@ -503,16 +531,17 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 }
                 #endif
                 p_glUseProgramObjectARB(programs[i].Handle);
-                p_glUniform4fvARB(programs[i].STWDiffLoc[j], j, STWDiff);
+                p_glUniform4fvARB(programs[i].STWDiffLoc[j], j, STWDiff[j]);
             }
         break;
         case SU_ZBUFFER_MODE:
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 STWDiff[0][2] = OpenGL.DepthBufferType <= 1;
                 STWDiff[0][3] = !(OpenGL.DepthBufferType <= 1);
                 p_glUseProgramObjectARB(programs[i].Handle);
-                p_glUniform4fvARB(programs[i].STWDiffLoc[0], 1, STWDiff);
+                p_glUniform4fvARB(programs[i].STWDiffLoc[0], 1, STWDiff[0]);
+                LOGD(SHADER, "shader zbuffer mode %d: %x - %f %f\n", i, programs[i].STWDiffLoc[0], STWDiff[0][2], STWDiff[0][3]);
             }
         break;
         case SU_VIEWPORT:
@@ -525,10 +554,11 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 Viewport[0] = Glide.State.ClipMaxX - Glide.State.ClipMinX;
                 Viewport[1] = Glide.State.ClipMaxY - Glide.State.ClipMinY;
             }
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 p_glUseProgramObjectARB(programs[i].Handle);
                 p_glUniform4fvARB(programs[i].Viewport, 1, Viewport);
+                LOGD(SHADER, "shader viewport %d: %x - %f %f\n", i, programs[i].Viewport, Viewport[0], Viewport[1]);
             }
         break;
         case SU_FOG:
@@ -536,36 +566,37 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             FogOption[1] = (Glide.State.FogMode == GR_FOG_WITH_ITERATED_Z);
             FogOption[2] = (Glide.State.FogMode == GR_FOG_WITH_TABLE);
             FogOption[3] = 0;
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 p_glUseProgramObjectARB(programs[i].Handle);
                 p_glUniform4fvARB(programs[i].FogOption, 1, FogOption);
+                p_glUniform4fvARB(programs[i].FogColor, 1, OpenGL.FogColor);
             }
         break;
         case SU_FOGTABLE:
             {for( int i = 0; i < GR_FOG_TABLE_SIZE; ++i) FogTable[i] = Glide.FogTable[i]*D1OVER255;}
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 p_glUseProgramObjectARB(programs[i].Handle);
                 p_glUniform1fvARB(programs[i].FogTable, GR_FOG_TABLE_SIZE, FogTable);
             }
         break;
         case SU_TEXCOMBINE:
-            for(int i = 1; i < PROGRAM_COUNT; ++i)
+            for(int i = 1; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 int j = i-1;
                 if(index != j)
                     continue;
 
                 p_glUseProgramObjectARB(programs[i].Handle);
-                p_glUniform4fvARB(programs[i].TexCombFactor, 1, TexCombFactor[Glide.State.TextureCombineCFactor[j]]);
-                p_glUniform4fvARB(programs[i].TexCombCoeff, 1, TexCombCoeff[Glide.State.TextureCombineCFunction[j]]);
-                p_glUniform4fvARB(programs[i].TexCombAFactor, 1, TexCombAFactor[Glide.State.TextureCombineAFactor[j]]);
-                p_glUniform4fvARB(programs[i].TexCombACoeff, 1, TexCombACoeff[Glide.State.TextureCombineAFunction[j]]);
+                p_glUniform4fvARB(programs[i].TexCombFactor[j], 1, TexCombFactor[Glide.State.TextureCombineCFactor[j]]);
+                p_glUniform4fvARB(programs[i].TexCombCoeff[j], 1, TexCombCoeff[Glide.State.TextureCombineCFunction[j]]);
+                p_glUniform4fvARB(programs[i].TexCombAFactor[j], 1, TexCombAFactor[Glide.State.TextureCombineAFactor[j]]);
+                p_glUniform4fvARB(programs[i].TexCombACoeff[j], 1, TexCombACoeff[Glide.State.TextureCombineAFunction[j]]);
             }
         break;
         case SU_COLORCOMBINE:
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 CCombSource[0] = (Glide.State.ColorCombineLocal == GR_COMBINE_LOCAL_CONSTANT);
                 CCombSource[1] = (Glide.State.ColorCombineOther == GR_COMBINE_LOCAL_CONSTANT);
@@ -574,13 +605,13 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                     && Glide.State.ColorCombineFactor <= GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA);
                 p_glUseProgramObjectARB(programs[i].Handle);
 
-                p_glUniform4fvARB(programs[i].CCombineSource, 1, CCombSource);
-                p_glUniform4fvARB(programs[i].CCombineFactor, 1, CCombineFactor[Glide.State.ColorCombineFactor]);
-                p_glUniform4fvARB(programs[i].CCombineCoeff, 1, CCombineCoeff[Glide.State.ColorCombineFunction]);
+                p_glUniform4fvARB(programs[i].CCombSource, 1, CCombSource);
+                p_glUniform4fvARB(programs[i].CCombFactor, 1, CCombFactor[Glide.State.ColorCombineFactor]);
+                p_glUniform4fvARB(programs[i].CCombCoeff, 1, CCombCoeff[Glide.State.ColorCombineFunction]);
             }
         break;
         case SU_ALPHACOMBINE:
-            for(int i = 0; i < PROGRAM_COUNT; ++i)
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
             {
                 ACombSource[0] = (Glide.State.AlphaLocal == GR_COMBINE_LOCAL_CONSTANT);
                 ACombSource[1] = (Glide.State.AlphaOther == GR_COMBINE_LOCAL_CONSTANT);
@@ -588,9 +619,9 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 ACombSource[3] = (Glide.State.AlphaLocal == GR_COMBINE_LOCAL_DEPTH);
                 p_glUseProgramObjectARB(programs[i].Handle);
 
-                p_glUniform4fvARB(programs[i].ACombineSource, 1, ACombSource);
-                p_glUniform4fvARB(programs[i].ACombineFactor, 1, ACombineFactor[Glide.State.AlphaFactor]);
-                p_glUniform4fvARB(programs[i].ACombineCoeff, 1, ACombineCoeff[Glide.State.AlphaFunction]);
+                p_glUniform4fvARB(programs[i].ACombSource, 1, ACombSource);
+                p_glUniform4fvARB(programs[i].ACombFactor, 1, ACombFactor[Glide.State.AlphaFactor]);
+                p_glUniform4fvARB(programs[i].ACombCoeff, 1, ACombCoeff[Glide.State.AlphaFunction]);
             }
         break;
     }
@@ -619,5 +650,13 @@ void OGLShaders_Apply()
     {
         CurrentProgram = h;
         p_glUseProgramObjectARB(h);
+    }
+
+    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+    {
+        float w = 1, h = 1;
+        Textures[i]->GetAspect(&w, &h);
+        p_glUniform4fARB(programs[ OpenGL.ActiveTMUs ].WH[i], w, h, 0, 0);
+        LOGD(SHADER, "shader tex wh %d: %x - %f %f\n", i, programs[ OpenGL.ActiveTMUs ].WH[i], w, h);
     }
 }

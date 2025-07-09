@@ -16,6 +16,7 @@
 #include "OGLTables.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
+#include "OGLShaders.h"
 
 static bool TexSourced[OG_NUM_TMU];
 
@@ -502,6 +503,8 @@ grTexCombine( GrChipID_t tmu,
         ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
         
     OpenGL_EnableTMU_Combine(tmu, Glide.ValidTMUBits[tmu]);
+
+    OGLShaders_UpdateUniform(SU_TEXCOMBINE, tmu);
 }
 
 //*************************************************

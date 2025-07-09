@@ -12,7 +12,7 @@
 
 #include "OpenGlide.h"
 #include "GLRender.h"
-
+#include "OGLShaders.h"
 
 //*************************************************
 //* Sets the External Error Function to call if
@@ -163,7 +163,11 @@ grHints( GrHint_t hintType, FxU32 hintMask )
     switch( hintType )
     {
     case GR_HINT_STWHINT:
-        Glide.State.STWHint = hintMask;
+        if(Glide.State.STWHint != hintMask)
+        {
+            Glide.State.STWHint = hintMask;
+            OGLShaders_UpdateUniform(SU_ST_W_DIFF);
+        }
         break;
     }
 }

@@ -16,6 +16,7 @@
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "PGUTexture.h"
+#include "OGLShaders.h"
 
 #include "platform/clock.h"
 #include "platform/error.h"
@@ -223,26 +224,38 @@ void InitOpenGL( void )
     //always enable scissor tests, client may change clip region using grClipWindow
     glEnable(GL_SCISSOR_TEST);
 
-    glEnableClientState(GL_VERTEX_ARRAY_EXT);
-    glEnableClientState(GL_COLOR_ARRAY_EXT);
-
-    //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
-    //InitOpenGL will be called in CreateContext.
-    if (GLExt._GL_EXT_secondary_color)
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glEnableClientState(GL_COLOR_ARRAY);
+    if(GLExt.ShaderSupported)
     {
-        glEnable(GL_COLOR_SUM_EXT);
-        glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        glEnableClientState(GL_NORMAL_ARRAY);
+#ifdef GLIDE3
+        if (GLExt._GL_EXT_secondary_color)
+            glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        if (GLExt._GL_EXT_fog_coord)
+            glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
+#endif
     }
-        
-    if (GLExt._GL_EXT_fog_coord)
+    else
     {
-        //this will make GL calc fog factor as: fog_factor=(1-z)*color + z*fog_color
-        //which is the same as Glide does
-        //z (fog_coord) should be normalized to [0,1] to make it work
-        glFogi(GL_FOG_COORDINATE_SOURCE_EXT, GL_FOG_COORDINATE_EXT);
-        glFogf(GL_FOG_MODE, GL_LINEAR);
-        glFogf(GL_FOG_START, 0.0f);
-        glFogf(GL_FOG_END, 1.0f);
+        //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
+        //InitOpenGL will be called in CreateContext.
+        if (GLExt._GL_EXT_secondary_color)
+        {
+            glEnable(GL_COLOR_SUM_EXT);
+            glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        }
+            
+        if (GLExt._GL_EXT_fog_coord)
+        {
+            //this will make GL calc fog factor as: fog_factor=(1-z)*color + z*fog_color
+            //which is the same as Glide does
+            //z (fog_coord) should be normalized to [0,1] to make it work
+            glFogi(GL_FOG_COORDINATE_SOURCE_EXT, GL_FOG_COORDINATE_EXT);
+            glFogf(GL_FOG_MODE, GL_LINEAR);
+            glFogf(GL_FOG_START, 0.0f);
+            glFogf(GL_FOG_END, 1.0f);
+        }
     }
 
     //these are the initial values of glGet*() from the spec
@@ -327,49 +340,52 @@ void EnableGLTexture(int tmu, bool enable)
                     glEnable(GL_TEXTURE_2D);
                     OpenGL.ActiveTMUBits[i] = true;
 
-                    //Note: the Glide combine functions are compliated and some cannot be emulated by fixed function pipline,
-                    //here the easiest one (and probably mostly used one) is emulated.
-                    //SCALE_OTHER and BLEND_LOCAL can also be emulated.
-                    //combine functions are for the (i-1)th TMU, for GL its the current (i).
-                    if(Glide.State.TextureCombineCFunction[i-1] == GR_COMBINE_FUNCTION_BLEND && GLExt._GL_EXT_texture_env_combine)
+                    if(!GLExt.ShaderSupported)
                     {
-                        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_EXT);
-                        glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_INTERPOLATE_EXT);
-                        //those are the default settings. no need to change
-                        //glTexEnvi( GL_TEXTURE_ENV, SOURCE0_RGB_EXT, TEXTURE);
-                        //glTexEnvi( GL_TEXTURE_ENV, SOURCE1_RGB_EXT, PREVIOUS_EXT);
-
-                        switch(Glide.State.TextureCombineCFactor[i-1])
+                        //Note: the Glide combine functions are compliated and some cannot be emulated by fixed function pipline,
+                        //here the easiest one (and probably mostly used one) is emulated.
+                        //SCALE_OTHER and BLEND_LOCAL can also be emulated.
+                        //combine functions are for the (i-1)th TMU, for GL its the current (i).
+                        if(Glide.State.TextureCombineCFunction[i-1] == GR_COMBINE_FUNCTION_BLEND && GLExt._GL_EXT_texture_env_combine)
                         {
-                            case GR_COMBINE_FACTOR_LOCAL:
-                                glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT); //gl prevoius = (i-1) texture unit, glide local for tmu[i-1]
-                                glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_SRC_COLOR);
-                                break;
-                            case GR_COMBINE_FACTOR_OTHER_ALPHA:
-                                glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_TEXTURE); //other = this texture unit (i)
-                                glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_SRC_ALPHA);
-                                break;
-                            case GR_COMBINE_FACTOR_LOCAL_ALPHA:
-                                glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT);
-                                glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_SRC_ALPHA);
-                                break;
+                            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_EXT);
+                            glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_INTERPOLATE_EXT);
+                            //those are the default settings. no need to change
+                            //glTexEnvi( GL_TEXTURE_ENV, SOURCE0_RGB_EXT, TEXTURE);
+                            //glTexEnvi( GL_TEXTURE_ENV, SOURCE1_RGB_EXT, PREVIOUS_EXT);
 
-                            case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL:
-                                glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT);
-                                glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_ONE_MINUS_SRC_COLOR);
-                                break;
-                            case GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA:
-                                glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_TEXTURE); //other = this texture
-                                glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_ONE_MINUS_SRC_ALPHA);
-                                break;
-                            case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA:
-                                glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT);
-                                glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_ONE_MINUS_SRC_ALPHA);
-                                break;
+                            switch(Glide.State.TextureCombineCFactor[i-1])
+                            {
+                                case GR_COMBINE_FACTOR_LOCAL:
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT); //gl prevoius = (i-1) texture unit, glide local for tmu[i-1]
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_SRC_COLOR);
+                                    break;
+                                case GR_COMBINE_FACTOR_OTHER_ALPHA:
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_TEXTURE); //other = this texture unit (i)
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_SRC_ALPHA);
+                                    break;
+                                case GR_COMBINE_FACTOR_LOCAL_ALPHA:
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT);
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_SRC_ALPHA);
+                                    break;
+
+                                case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL:
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT);
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_ONE_MINUS_SRC_COLOR);
+                                    break;
+                                case GR_COMBINE_FACTOR_ONE_MINUS_OTHER_ALPHA:
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_TEXTURE); //other = this texture
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_ONE_MINUS_SRC_ALPHA);
+                                    break;
+                                case GR_COMBINE_FACTOR_ONE_MINUS_LOCAL_ALPHA:
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE2_RGB_EXT, GL_PREVIOUS_EXT);
+                                    glTexEnvi( GL_TEXTURE_ENV, GL_OPERAND2_RGB_EXT, GL_ONE_MINUS_SRC_ALPHA);
+                                    break;
+                            }
                         }
+                        else
+                            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texenv i
                     }
-                    else
-                        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texenv i
                 }
                 else
                 {
@@ -461,4 +477,6 @@ void UpdateProjectionViewport(bool scissor)
                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
     }
+
+    OGLShaders_UpdateUniform(SU_VIEWPORT);
 }

@@ -37,7 +37,6 @@ public:
     static FxU32 LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info );
     void ChromakeyMode( GrChromakeyMode_t mode );
     void ChromakeyValue( GrColor_t value );
-    void GetAspect( float *hAspect, float *wAspect );
     void Clear( void );
     static FxU32 TextureMemRequiredImpl( FxU32 evenOdd, GrTexInfo *info );
     bool MakeReady( void );
@@ -82,6 +81,11 @@ public:
         return TextureMemRequiredImpl(evenOdd, info);
     }
 
+    inline void GetAspect( float *hAspect, float *wAspect )
+    {
+        *hAspect = m_hAspect;
+        *wAspect = m_wAspect;
+    }
     inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
     inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}

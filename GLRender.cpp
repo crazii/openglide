@@ -87,6 +87,13 @@ static inline float FogWithTableOnQ(FxFloat q)
 //**************************************************************
 // extern variables and functions prototypes
 //**************************************************************
+void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bool unsnap) = NULL;
+static void (*Render_Internal_DrawPrimitives)() = NULL;
+static void Render_Internal_DrawPrimitivesFFP();
+static void Render_Internal_DrawPrimitivesShader();
+static void Render_Internal_DrawPrimitivesShader3x();
+static void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsnap);
+static void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool unsnap);
 
 //**************************************************************
 // Local variables
@@ -109,24 +116,6 @@ void RenderInitialize( void )
     OGLRender.PrimitiveCount = 0;
     OGLRender.VertexCount = 0;
 
-    OGLRender.Positions = new Position[MAX_VERTCIES];
-	OGLRender.Color1 = new Color[MAX_VERTCIES];
-    OGLRender.Color2 = new Color[MAX_VERTCIES];
-    OGLRender.PColor1 = new PackedColor[MAX_VERTCIES];
-    OGLRender.PColor2 = new PackedColor[MAX_VERTCIES];
-	memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
-    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-        OGLRender.TexCoords[i] = new TexStrq[MAX_VERTCIES];
-    OGLRender.Fogs = new float[MAX_VERTCIES];
-    const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
-    if(!OGLRender.Positions || !OGLRender.Color1 || !OGLRender.Color2 ||
-        !OGLRender.PColor1 || !OGLRender.PColor2 || !OGLRender.TexCoords[OpenGL.MultiTextureTMUs-1] || !OGLRender.Fogs)
-    {
-        LOGE(INIT, "%s", error_msg);
-        ReportError(error_msg);
-        exit(1);
-    }
-
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         OGLRender.FrameTriangles = 0;
@@ -145,6 +134,42 @@ void RenderInitialize( void )
 #ifdef GLIDE3
     OGLRender.Last.Mode = -1;
 #endif
+
+    if(GLExt.ShaderSupported)
+    {
+#if GLIDE3
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
+#else
+        OGLRender.glideVertices = new GrVertex[MAX_VERTCIES];
+        RenderAddPrimitives = RenderAddPrimitivesShader;
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader;
+#endif
+    }
+    else
+    {
+        OGLRender.Positions = new Position[MAX_VERTCIES];
+        OGLRender.Color1 = new Color[MAX_VERTCIES];
+        OGLRender.Color2 = new Color[MAX_VERTCIES];
+        OGLRender.PColor1 = new PackedColor[MAX_VERTCIES];
+        OGLRender.PColor2 = new PackedColor[MAX_VERTCIES];
+        memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
+        for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+            OGLRender.TexCoords[i] = new TexStrq[MAX_VERTCIES];
+        OGLRender.Fogs = new float[MAX_VERTCIES];
+        const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
+        if(!OGLRender.Positions || !OGLRender.Color1 || !OGLRender.Color2 ||
+            !OGLRender.PColor1 || !OGLRender.PColor2 || !OGLRender.TexCoords[OpenGL.MultiTextureTMUs-1] || !OGLRender.Fogs)
+        {
+            LOGE(INIT, "%s", error_msg);
+            ReportError(error_msg);
+            exit(1);
+        }
+#if GLIDE3
+#else
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
+        RenderAddPrimitives = RenderAddPrimitivesFFP;
+#endif
+    }
 }
 
 // Shutdowns the render and frees memory
@@ -167,7 +192,8 @@ void RenderFree( void )
     OGLRender.Fogs = NULL;
 }
 
-void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
+//fixed function pipeline
+void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsnap)
 {
     if(count == 0) return;
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
@@ -304,13 +330,25 @@ void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap)
             }
         }
     }
-    //if(mode != GL_POINTS && mode != GL_LINES)
-        //++OGLRender.FrameTriangles;
+
+    if(mode != GL_TRIANGLES)
+    {
+        static int n = 0;
+        if((n+=count) >= 3)
+        {
+            ++OGLRender.FrameTriangles;
+            n = n%3; //n = 0;
+        }
+    }
+    else if(mode == GL_TRIANGLE_FAN)
+        OGLRender.FrameTriangles += count - 2;
+
     OGLRender.PrimitiveCount++;
     //LOGD(OPENGL_DEBUG, "RenderAddPrimitives End\n" );
 }
 
-static inline void Render_Internal_DrawPrimitives()
+
+static void Render_Internal_DrawPrimitivesFFP()
 {
 
 #ifdef GLIDE3
@@ -376,16 +414,45 @@ static inline void Render_Internal_DrawPrimitives()
         glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices); //opengl 1.1
 }
 
-
-void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
+static void Render_Internal_DrawPrimitivesShader()
 {
-    RenderDrawPrimitives(); //indexed mode are different, don't buffer
+    glVertexPointer(3, GL_FLOAT, sizeof(GrVertex), OGLRender.glideVertices);
+    glColorPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].r);
+    glNormalPointer(GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].ooz);
 
-    //if(count > MAX_VERTCIES) return; //not likely
-    OGLRender.indices = indices; //the parameter indices on 64bit platform may have problem
-    RenderAddPrimitives(mode, v, count, unsnap);
-    RenderDrawPrimitives(); 
-    OGLRender.indices = NULL;
+    if(OpenGL.ActiveTMUs)
+    {
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+        {
+            p_glClientActiveTexture(GL_TEXTURE0_ARB+i); //OpenGL 1.3 function or ext
+            glTexCoordPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].tmuvtx[i]);
+        }
+    }
+    else
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+
+    if(!OGLRender.indices)
+        glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
+    else
+        glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices);
+}
+
+static void Render_Internal_DrawPrimitivesShader3x()
+{
+
+}
+
+void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool unsnap)
+{
+    if(count == 0) return;
+    //extra 2 for triangle added by 1 vertex. don't break 3 verteices
+    const int TRIANGLE_LEFT = 2;
+    if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES)
+        RenderDrawPrimitives();
+    OGLRender.Mode = mode;
+
+    OGLRender.glideVertices[OGLRender.VertexCount++] = *v;
 }
 
 // Draw the current saved geometries
@@ -402,13 +469,16 @@ void RenderDrawPrimitives( )
     {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
         Textures[i]->MakeReady();}
 
-#ifdef GLIDE3
-    if(OGLRender.VLInfo.VColorPacked)
-        CombinePacked::ColorAlphaCombine(&OGLRender.PColor1[0].r, &OGLRender.PColor2[0].r, &OGLRender.Positions[0].z, OGLRender.VertexCount);
-    else
-#endif
+    if(!GLExt.ShaderSupported)
     {
-        CombineFloat::ColorAlphaCombine(&OGLRender.Color1[0].r, &OGLRender.Color2[0].r, &OGLRender.Positions[0].z, OGLRender.VertexCount);
+#ifdef GLIDE3
+        if(OGLRender.VLInfo.VColorPacked)
+            CombinePacked::ColorAlphaCombine(&OGLRender.PColor1[0].r, &OGLRender.PColor2[0].r, &OGLRender.Positions[0].z, OGLRender.VertexCount);
+        else
+#endif
+        {
+            CombineFloat::ColorAlphaCombine(&OGLRender.Color1[0].r, &OGLRender.Color2[0].r, &OGLRender.Positions[0].z, OGLRender.VertexCount);
+        }
     }
    
     if( !(!OpenGL.Blend && Glide.State.ChromaKeyMode) )
@@ -428,7 +498,7 @@ void RenderDrawPrimitives( )
     }   
   
     //Note: 2nd color is needed bascically if texturing only apply to 1st color (result of color/alpha combine functions). 
-    if ( !GLExt._GL_EXT_secondary_color )
+    if ( !GLExt.ShaderSupported && !GLExt._GL_EXT_secondary_color )
     {
         glBlendFunc( GL_ONE, GL_ONE );
         glEnable( GL_BLEND );
@@ -491,6 +561,17 @@ void RenderDrawPrimitives( )
     OGLState::apply_all();
     OGLRender.VertexCount = 0;
     OGLRender.PrimitiveCount = 0;
+}
+
+void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
+{
+    RenderDrawPrimitives(); //indexed mode are different, don't buffer
+
+    //if(count > MAX_VERTCIES) return; //not likely
+    OGLRender.indices = indices; //the parameter indices on 64bit platform may have problem
+    RenderAddPrimitives(mode, v, count, unsnap);
+    RenderDrawPrimitives(); 
+    OGLRender.indices = NULL;
 }
 
 #ifdef GLIDE3

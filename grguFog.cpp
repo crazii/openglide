@@ -17,6 +17,7 @@
 #include "GLRender.h"
 #include "OGLTables.h"
 #include "GLExtensions.h"
+#include "OGLShaders.h"
 
 //*************************************************
 //* download a fog table
@@ -48,6 +49,8 @@ grFogTable( const GrFog_t *ft )
             }
         }
     }
+
+    OGLShaders_UpdateUniform(SU_FOGTABLE);
 }
 
 //*************************************************
@@ -65,6 +68,8 @@ grFogColorValue( GrColor_t fogcolor )
                    OpenGL.FogColor[ 2 ], 
                    OpenGL.FogColor[ 3 ] );
     glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[0] );
+ 
+    OGLShaders_UpdateUniform(SU_FOG);
 }
 
 //*************************************************
@@ -89,6 +94,8 @@ grFogMode( GrFogMode_t mode )
        return;
 
     RenderDrawPrimitives( );
+
+    OGLShaders_UpdateUniform(SU_FOG);
 
     if (OpenGL.Fog)
     {

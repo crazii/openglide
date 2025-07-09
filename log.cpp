@@ -31,6 +31,7 @@ static const char* channel_names[] =
     "misc",
 	"lfb",
     "v3",
+    "shader",
 };
 
 int Log::channel_mask;

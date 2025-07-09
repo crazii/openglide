@@ -13,6 +13,12 @@
 #include "OpenGlide.h"
 #include "GLRender.h"
 
+#include "GLExtensions.h"
+#include "OGLShaders.h"
+#include "PGTexture.h"
+
+#define DRAW_DIRECT 0
+
 
 //*************************************************
 //* Draws a Triangle on the screen
@@ -21,7 +27,8 @@
 
 static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c, bool usnap)
 {
-if(GLExt.ShaderSupported)
+#if DRAW_DIRECT
+    if(GLExt.ShaderSupported)
     {
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
             Textures[i]->MakeReady();}
@@ -49,6 +56,7 @@ if(GLExt.ShaderSupported)
         glEnd();
     }
     else
+#endif
     {
         //this is dirty but works, just cannot simply count the triangles
         RenderAddPrimitives(GL_TRIANGLES, a, 1, usnap );
@@ -65,8 +73,9 @@ if(GLExt.ShaderSupported)
     }
 }
 
-static inline void _DrawLine(GrVertex* a, GrVertex* b)
+static inline void _DrawLine(const GrVertex* a, const GrVertex* b)
 {
+#if DRAW_DIRECT    
     if(GLExt.ShaderSupported)
     {
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -89,14 +98,16 @@ static inline void _DrawLine(GrVertex* a, GrVertex* b)
         glEnd();
     }
     else
+#endif
     {
         RenderAddPrimitives(GL_LINES, a, 1, true );
         RenderAddPrimitives(GL_LINES, b, 1, true );
     }
 }
 
-static inline void _DrawPoint(GrVertex* a)
+static inline void _DrawPoint(const GrVertex* a)
 {
+#if DRAW_DIRECT
     if(GLExt.ShaderSupported)
     {
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -114,7 +125,10 @@ static inline void _DrawPoint(GrVertex* a)
         glEnd();
     }
     else
+#endif
+    {
         RenderAddPrimitives(GL_POINTS, a, 1, true );
+    }
 }
 
 FX_ENTRY void FX_CALL
@@ -151,7 +165,7 @@ grDrawLine( const GrVertex *a, const GrVertex *b )
 {
     LOGD(CRITICAL, "grDrawLine( ---, --- )\n");
 
-    _DrawLine(a, b, true);
+    _DrawLine(a, b);
 }
 
 //*************************************************
@@ -162,7 +176,7 @@ grDrawPoint( const GrVertex *a )
 {
     LOGD(CRITICAL, "grDrawPoint( --- )\n" );
 
-    _DrawPoint(a, true);
+    _DrawPoint(a);
 }
 
 //*************************************************

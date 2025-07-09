@@ -732,9 +732,12 @@ bool PGTexture::MakeReady( void )
 
     }//dirty
 
-    glMatrixMode(GL_TEXTURE);
-    glLoadIdentity();
-    glScaled(m_wAspect, m_hAspect, 1.0);
+    if(!GLExt.ShaderSupported)
+    {
+        glMatrixMode(GL_TEXTURE);
+        glLoadIdentity();
+        glScaled(m_wAspect, m_hAspect, 1.0);
+    }
 
     if(m_tmu != GR_TMU0)
         p_glActiveTextureARB( GL_TEXTURE0_ARB );
@@ -803,12 +806,6 @@ void PGTexture::GetTexValues( TexValues * tval )
 void PGTexture::Clear( void )
 {
 
-}
-
-void PGTexture::GetAspect( float *hAspect, float *wAspect )
-{
-    *hAspect = m_hAspect;
-    *wAspect = m_wAspect;
 }
 
 void PGTexture::ChromakeyValue( GrColor_t value )

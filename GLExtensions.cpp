@@ -107,9 +107,12 @@ PFNGLATTACHOBJECTARBPROC p_glAttachObjectARB = NULL;
 PFNGLLINKPROGRAMARBPROC p_glLinkProgramARB = NULL;
 PFNGLUSEPROGRAMOBJECTARBPROC p_glUseProgramObjectARB = NULL;
 PFNGLVALIDATEPROGRAMARBPROC p_glValidateProgramARB = NULL;
+PFNGLUNIFORM1IARBPROC p_glUniform1iARB = NULL;
 PFNGLUNIFORM4FARBPROC p_glUniform4fARB = NULL;
 PFNGLUNIFORM4FVARBPROC p_glUniform4fvARB = NULL;
+PFNGLUNIFORM1FVARBPROC p_glUniform1fvARB = NULL;
 PFNGLGETUNIFORMLOCATIONARBPROC p_glGetUniformLocationARB = NULL;
+PFNGLGETINFOLOGARBPROC p_glGetInfoLogARB = NULL;
 
 // Declarations
 void GLEXT_LoadFunctions( void );
@@ -401,7 +404,7 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
-    if(GLExt._GL_ARB_shader_objects && GLExt.GL_ARB_vertex_shader && GLExt.GL_ARB_fragment_shader)
+    if(GLExt._GL_ARB_shader_objects && GLExt._GL_ARB_vertex_shader && GLExt._GL_ARB_fragment_shader)
     {
         p_glDeleteObjectARB = (PFNGLDELETEOBJECTARBPROC) OGLGetProcAddress("glDeleteObjectARB");
         p_glGetHandleARB = (PFNGLGETHANDLEARBPROC)OGLGetProcAddress("glGetHandleARB");
@@ -414,9 +417,12 @@ void GLEXT_LoadFunctions( void )
         p_glLinkProgramARB = (PFNGLLINKPROGRAMARBPROC )OGLGetProcAddress("glLinkProgramARB");
         p_glUseProgramObjectARB = (PFNGLUSEPROGRAMOBJECTARBPROC )OGLGetProcAddress("glUseProgramObjectARB");
         p_glValidateProgramARB = (PFNGLVALIDATEPROGRAMARBPROC )OGLGetProcAddress("glValidateProgramARB");
+        p_glUniform1iARB = (PFNGLUNIFORM1IARBPROC)OGLGetProcAddress("glUniform1iARB");
         p_glUniform4fARB = (PFNGLUNIFORM4FARBPROC )OGLGetProcAddress("glUniform4fARB");
         p_glUniform4fvARB = (PFNGLUNIFORM4FVARBPROC )OGLGetProcAddress("glUniform4fvARB");
+        p_glUniform1fvARB = (PFNGLUNIFORM1FVARBPROC )OGLGetProcAddress("glUniform1fvARB");
         p_glGetUniformLocationARB = (PFNGLGETUNIFORMLOCATIONARBPROC )OGLGetProcAddress("glGetUniformLocationARB");
+        p_glGetInfoLogARB = (PFNGLGETINFOLOGARBPROC)OGLGetProcAddress("glGetInfoLogARB");
 
         if(!p_glDeleteObjectARB
             || !p_glGetHandleARB
@@ -428,15 +434,18 @@ void GLEXT_LoadFunctions( void )
             || !p_glAttachObjectARB
             || !p_glUseProgramObjectARB
             || !p_glValidateProgramARB
+            || !p_glUniform1iARB
             || !p_glUniform4fARB
             || !p_glUniform4fvARB
+            || !p_glUniform1fvARB
             || !p_glGetUniformLocationARB
+            || !p_glGetInfoLogARB
         )
         {
             LOGE(INIT, "canno get proc addr for shader functions.\n");
             GLExt._GL_ARB_shader_objects = FXFALSE;
-            GLExt.GL_ARB_vertex_shader = FXFALSE;
-            GLExt.GL_ARB_fragment_shader = FXFALSE;
+            GLExt._GL_ARB_vertex_shader = FXFALSE;
+            GLExt._GL_ARB_fragment_shader = FXFALSE;
             GLExt.ShaderSupported = false;
         }
         else

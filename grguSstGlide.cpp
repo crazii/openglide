@@ -4,6 +4,7 @@
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
+#include "OGLShaders.h"
 #include "platform/error.h"
 
 static int log_init_mask = INIT;
@@ -408,6 +409,8 @@ grSstWinOpen(   FxU hwnd,
 
     LFB_Open();
 
+    OGLShaders_Init();
+
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
     LOGM(INIT, LOG_SEPARATE );
     LOGM(INIT, "** Glide Calls **\n" );
@@ -555,6 +558,7 @@ grSstWinClose( void )
 
     TexDB_Instance->Clear( );
     LFB_Close();
+    OGLShaders_Close();
 
 #if OG_INIT_LOGONCE && !defined(GLIDE3)
     log_init_mask = LOG_EnableChannel(INIT, false);

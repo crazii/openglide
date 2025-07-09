@@ -12,6 +12,7 @@
 
 #include "OpenGlide.h"
 #include "GLRender.h"
+#include "OGLShaders.h"
 
 //*************************************************
 //* Changes Depth Buffer Mode
@@ -54,6 +55,8 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
         return;
 
     RenderDrawPrimitives( );
+
+    OGLShaders_UpdateUniform(SU_ZBUFFER_MODE);
 
     if(mode == GR_DEPTHBUFFER_DISABLE)
     {

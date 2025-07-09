@@ -17,6 +17,7 @@
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
+#include "OGLShaders.h"
 
 #include "platform/window.h"
 
@@ -62,6 +63,8 @@ grConstantColorValue( GrColor_t value )
                    OpenGL.ConstantColor[ 1 ], 
                    OpenGL.ConstantColor[ 2 ], 
                    OpenGL.ConstantColor[ 3 ] );
+
+    OGLShaders_UpdateUniform(SU_CONST_COLOR);
 }
 
 
@@ -119,61 +122,69 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.State.ColorCombineLocal       = local;
     Glide.State.ColorCombineOther       = other;
     Glide.State.ColorCombineInvert      = invert;
+
+    if(GLExt.ShaderSupported)
+    {
+        OGLShaders_UpdateUniform(SU_COLORCOMBINE);
+    }
+    else
+    {
     
-    Glide.CLocal = CombineFloat::colorCombineTable[ factor ][ function ].local;
-    Glide.COther = CombineFloat::colorCombineTable[ factor ][ function ].other;
-    if ( CombineFloat::colorCombineTable[ factor ][ function ].alocal )
-    {
-        Glide.ALocal = true;
-    }
-    if ( CombineFloat::colorCombineTable[ factor ][ function ].aother )
-    {
-        Glide.AOther = true;
-    }
-    Glide.iteratedRGB = colorCombineIterated[factor][function][local][other];
-    CombineFloat::ColorFunctionFunc = CombineFloat::colorCombineTable[ factor ][ function ].func;
-    CombineFloat::ColorFactorFunc = CombineFloat::colorCombineTable[ factor ][ function ].factorfunc;
-    CombinePacked::ColorFunctionFunc = CombinePacked::colorCombineTable[ factor ][ function ].func;
-    CombinePacked::ColorFactorFunc = CombinePacked::colorCombineTable[ factor ][ function ].factorfunc;
+        Glide.CLocal = CombineFloat::colorCombineTable[ factor ][ function ].local;
+        Glide.COther = CombineFloat::colorCombineTable[ factor ][ function ].other;
+        if ( CombineFloat::colorCombineTable[ factor ][ function ].alocal )
+        {
+            Glide.ALocal = true;
+        }
+        if ( CombineFloat::colorCombineTable[ factor ][ function ].aother )
+        {
+            Glide.AOther = true;
+        }
+        Glide.iteratedRGB = colorCombineIterated[factor][function][local][other];
+        CombineFloat::ColorFunctionFunc = CombineFloat::colorCombineTable[ factor ][ function ].func;
+        CombineFloat::ColorFactorFunc = CombineFloat::colorCombineTable[ factor ][ function ].factorfunc;
+        CombinePacked::ColorFunctionFunc = CombinePacked::colorCombineTable[ factor ][ function ].func;
+        CombinePacked::ColorFactorFunc = CombinePacked::colorCombineTable[ factor ][ function ].factorfunc;
 
-    // Need to verify the statement below because of the factor will only be used if there
-    // is need, so we may need not to enable the texture
-    if ( ( Glide.COther &&
-           ( other == GR_COMBINE_OTHER_TEXTURE ) &&
-           ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO ) ) ||
-         ( ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-           ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA ) ||
-           ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) ) )
-    {
-        OpenGL.ColorTexture = true;
-    }
-    else
-    {
-        OpenGL.ColorTexture = false;
-    }
+        // Need to verify the statement below because of the factor will only be used if there
+        // is need, so we may need not to enable the texture
+        if ( ( Glide.COther &&
+            ( other == GR_COMBINE_OTHER_TEXTURE ) &&
+            ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO ) ) ||
+            ( ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
+            ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA ) ||
+            ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) ) )
+        {
+            OpenGL.ColorTexture = true;
+        }
+        else
+        {
+            OpenGL.ColorTexture = false;
+        }
 
-    if ( ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) &&
-         ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
-    {
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL );
-    }
-    else
-    if ( ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_RGB ) &&
-         ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
-    {
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND );
-    }
-    else
-/*    if (( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_ONE ) &&
-        ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) &&
-        ( ( Glide.State.ColorCombineFunction == GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA ) || 
-        ( Glide.State.ColorCombineFunction == GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL ) ) )
-    {
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD );
-    }
-    else*/
-    {
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+        if ( ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) &&
+            ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
+        {
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL );
+        }
+        else
+        if ( ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_RGB ) &&
+            ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
+        {
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND );
+        }
+        else
+    /*    if (( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_ONE ) &&
+            ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) &&
+            ( ( Glide.State.ColorCombineFunction == GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA ) || 
+            ( Glide.State.ColorCombineFunction == GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL ) ) )
+        {
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD );
+        }
+        else*/
+        {
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+        }
     }
 
     OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
@@ -450,17 +461,24 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
 
     RenderDrawPrimitives( );
 
-    Glide.State.AlphaFunction = function;
-    Glide.State.AlphaFactor = factor;
-    Glide.State.AlphaLocal = local;
-    Glide.State.AlphaOther = other;
-    Glide.State.AlphaInvert = invert;
+    if(GLExt.ShaderSupported)
+    {
+        OGLShaders_UpdateUniform(SU_ALPHACOMBINE);
+    }
+    else
+    {
+        Glide.State.AlphaFunction = function;
+        Glide.State.AlphaFactor = factor;
+        Glide.State.AlphaLocal = local;
+        Glide.State.AlphaOther = other;
+        Glide.State.AlphaInvert = invert;
 
-    Glide.ALocal = CombineFloat::alphaCombineTable[ factor ][ function ].local;
-    Glide.AOther = CombineFloat::alphaCombineTable[ factor ][ function ].other;
-    CombineFloat::AlphaFactorFunc = CombineFloat::alphaCombineTable[ factor ][ function ].func;
-    CombinePacked::AlphaFactorFunc = CombinePacked::alphaCombineTable[ factor ][ function ].func;
-    Glide.iteratedA = alphaCombineIterated[factor][function][local][other];
+        Glide.ALocal = CombineFloat::alphaCombineTable[ factor ][ function ].local;
+        Glide.AOther = CombineFloat::alphaCombineTable[ factor ][ function ].other;
+        CombineFloat::AlphaFactorFunc = CombineFloat::alphaCombineTable[ factor ][ function ].func;
+        CombinePacked::AlphaFactorFunc = CombinePacked::alphaCombineTable[ factor ][ function ].func;
+        Glide.iteratedA = alphaCombineIterated[factor][function][local][other];
+    }
 
     OpenGL.AlphaTexture = ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) );
 

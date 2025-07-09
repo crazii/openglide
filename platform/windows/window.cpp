@@ -488,7 +488,8 @@ void* CreateContext()
     if(debugOGL || (SHARED_CONTEXT && hSharedRC)) //GLExt._GL_ARB_debug_output will be inited after initial testing mode
     {
         HGLRC hglrc = NULL;
-        LOGD(INIT, "create debug GL context.\n");
+        if(debugOGL)
+            LOGD(INIT, "create debug GL context.\n");
 
         MakeCurrent();
         
@@ -506,7 +507,7 @@ void* CreateContext()
         
         if(!hglrc)
         {
-            LOGE(INIT, "wglCreateContextAttribsARB falied.\n");
+            LOGE(INIT, "wglCreateContextAttribsARB failed.\n");
         }
         else
         {

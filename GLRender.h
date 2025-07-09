@@ -62,6 +62,12 @@ struct RenderStruct
 	float* Fogs;
 	const FxU32* indices; //external
 
+	//shader drawcall
+#ifdef GLIDE3
+#else
+	GrVertex* glideVertices;
+#endif
+
 	FxI32 VertexCount;
 	FxI32 PrimitiveCount;
 	GLenum Mode; //GL_TRIANGLES etc
@@ -132,13 +138,13 @@ extern RenderStruct		    OGLRender;
 void RenderInitialize( void );
 void RenderFree( void );
 
-void RenderAddTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap );
-void RenderAddPrimitives(GLenum mode, const GrVertex* v, int count, bool unsnap);
-void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
 void RenderDrawPrimitives( );
 
 #ifdef GLIDE3
 void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
+#else
+extern void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bool unsnap);
+void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
 #endif
 
 #endif
