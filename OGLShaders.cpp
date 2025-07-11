@@ -97,7 +97,7 @@ const char vs2x[] =
 "void main() { \n"
 "    misc.x = gl_Normal.x * 0.0000152590219; \n" //iterated z
 "    misc.y = 1.0 / gl_Normal.z; //W \n" //for table fog
-"    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.00392157; \n" // rgba/255
+"    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.003921568627451; \n" // rgba/255
 "    gl_Position.xy = gl_Vertex.xy * viewport.xy + viewport.zw; \n"
 "    gl_Position.z = mix((1.0-2.0*gl_Normal.z), (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
@@ -157,10 +157,10 @@ const char fs[] =
 "               vec4 coeff1_3 = fc3*texcombine_coeff2.z + texcombine_coeff2.w; \n"
 "               vec4 other3 = coeff0_3*other4 + coeff1_3*local3 + texcombine_coeff2.y * local3.a; \n"
                 //tex combine alpha 3
-"               vec4 fa3 = local3*texcombine_factor2_a.x + other4.a*texcombine_factor2_a.y + local3.a*texcombine_factor2_a.z + 1*texcombine_factor2_a.w; \n"
-"               vec4 coeff0_3a = fa3*texcombine_coeff2_a.x; \n" //a + b*fa3: 0,1,f,1-f
-"               vec4 coeff1_3a = fa3*texcombine_coeff2_a.z + texcombine_coeff2_a.w; \n"
-"               other3.a = (coeff0_3a*other4 + coeff1_3a*local3).a; \n"
+"               float fa3 = local3.a*texcombine_factor2_a.x + other4.a*texcombine_factor2_a.y + 1*texcombine_factor2_a.w; \n"
+"               float coeff0_3a = fa3*texcombine_coeff2_a.x; \n" //a + b*fa3: 0,1,f,1-f
+"               float coeff1_3a = fa3*texcombine_coeff2_a.z + texcombine_coeff2_a.w; \n"
+"               other3.a = coeff0_3a*other4.a + coeff1_3a*local3.a; \n"
 "           #else //TMU >= 4 \n"
 "               vec4 other3 = texture2D(tex2, texcoord2.xy/texcoord2.w); \n"
 "           #endif //TMU >= 4 \n"
@@ -172,10 +172,10 @@ const char fs[] =
 "           vec4 coeff1_2 = fc3*texcombine_coeff1.z + texcombine_coeff1.w + texcombine_coeff1.y * local2.a; \n"
 "           vec4 other2 = coeff0_2*other3 + coeff1_2*local2; \n"
             //tex combine alpha 2
-"           vec4 fa2 = local2*texcombine_factor1_a.x + other3.a*texcombine_factor1_a.y = local2.a*texcombine_factor1_a.z + 1.0*texcombine_factor1_a.w; \n"
-"           vec4 coeff0_2a = fa2*texcombine_coeff1_a.x; \n"
-"           vec4 coeff1_2a = fa2*texcombine_coeff1_a.z + texcombine_coeff1_a.w; \n"
-"           other2.a = (coeff0_2a*other3 + coeff1_2a*local2).a; \n" 
+"           float fa2 = local2.a*texcombine_factor1_a.x + other3.a*texcombine_factor1_a.y + 1.0*texcombine_factor1_a.w; \n"
+"           float coeff0_2a = fa2*texcombine_coeff1_a.x; \n"
+"           float coeff1_2a = fa2*texcombine_coeff1_a.z + texcombine_coeff1_a.w; \n"
+"           other2.a = coeff0_2a*other3.a + coeff1_2a*local2.a; \n" 
 "       #else //TMU >= 3 \n"
 "           vec4 other2 = texture2D(tex1, texcoord1.xy/texcoord1.w); \n"
 "       #endif //TMU >= 3 \n"
@@ -217,8 +217,8 @@ const char fs[] =
 "#if TMU >= 1 \n"
 "   aother = mix(aother, texcolor.a, acombine_source.z); \n"
 "#endif \n"
-"   alocal = mix(alocal, misc.x, acombine_source.w); \n" //iteralted z
-"   float afactor = dot(vec4(1, alocal, aother, texcolor.a), acombine_factor); \n"
+"   alocal = mix(alocal, misc.x, acombine_source.w); \n" //iterated z
+"   float afactor = dot(vec4(1, aother, alocal, texcolor.a), acombine_factor); \n"
 
 "   float coeff0_a = afactor*acombine_coeff.x; \n"
 "   float coeff1_a = afactor*acombine_coeff.z + ccombine_coeff.w; \n"
@@ -234,8 +234,8 @@ const char fs[] =
 //"   gl_FragColor = vec4(texcoord0.xy, 0, texture2D(tex0, texcoord0.xy/texcoord0.w).a);\n"
 //"   gl_FragColor = texture2D(tex0, texcoord0.xy/texcoord0.w); \n"
 "   gl_FragColor = oColor; \n"
-//"    gl_FragColor = vec4(oColor.aaa, 1); \n"
-//"#if TMU == 2 \n   gl_FragColor = vec4(other2.rgb, local1.a); \n #else\n gl_FragColor = oColor;\n  #endif\n"
+//"    gl_FragColor = vec4(1.0-local1.aaa, 1); \n"
+//"#if TMU == 2 \n   gl_FragColor = vec4(other2.rgb, 1); \n #else\n gl_FragColor = oColor;\n  #endif\n"
 "} \n";
 
 struct GLProgram
@@ -612,10 +612,10 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                     TexCombCoeff[Glide.State.TextureCombineCFunction[j]][0], TexCombCoeff[Glide.State.TextureCombineCFunction[j]][1], 
                     TexCombCoeff[Glide.State.TextureCombineCFunction[j]][2], TexCombCoeff[Glide.State.TextureCombineCFunction[j]][3]);
 
-                LOGD(SHADER|DEFAULT, "shader tex combine alpha factor %d: %x - %f %f %f %f\n", i, programs[i].TexCombAFactor[j], 
+                LOGD(SHADER, "shader tex combine alpha factor %d: %x - %f %f %f %f\n", i, programs[i].TexCombAFactor[j], 
                     TexCombAFactor[Glide.State.TextureCombineAFactor[j]][0], TexCombAFactor[Glide.State.TextureCombineAFactor[j]][1], 
                     TexCombAFactor[Glide.State.TextureCombineAFactor[j]][2], TexCombAFactor[Glide.State.TextureCombineAFactor[j]][3]);
-                LOGD(SHADER|DEFAULT, "shader tex combine alpha coeff %d: %x - %f %f %f %f\n", i, programs[i].TexCombACoeff[j], 
+                LOGD(SHADER, "shader tex combine alpha coeff %d: %x - %f %f %f %f\n", i, programs[i].TexCombACoeff[j], 
                     TexCombACoeff[Glide.State.TextureCombineAFunction[j]][0], TexCombACoeff[Glide.State.TextureCombineAFunction[j]][1], 
                     TexCombACoeff[Glide.State.TextureCombineAFunction[j]][2], TexCombACoeff[Glide.State.TextureCombineAFunction[j]][3]);
             }
@@ -653,6 +653,12 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 p_glUniform4fvARB(programs[i].ACombSource, 1, ACombSource);
                 p_glUniform4fvARB(programs[i].ACombFactor, 1, ACombFactor[Glide.State.AlphaFactor]);
                 p_glUniform4fvARB(programs[i].ACombCoeff, 1, ACombCoeff[Glide.State.AlphaFunction]);
+
+                LOGD(SHADER, "shader alpha combine source %d: %x - %f %f %f %f\n", i, programs[i].ACombSource, ACombSource[0], ACombSource[1], ACombSource[2], ACombSource[3]);
+                LOGD(SHADER, "shader alpha combine factor %d: %x - %f %f %f %f\n", i, programs[i].ACombFactor, 
+                    ACombFactor[Glide.State.AlphaFactor][0], ACombFactor[Glide.State.AlphaFactor][1], ACombFactor[Glide.State.AlphaFactor][2], ACombFactor[Glide.State.AlphaFactor][3]);
+                LOGD(SHADER, "shader alpha combine coeff %d: %x - %f %f %f %f\n", i, programs[i].ACombCoeff, 
+                    ACombCoeff[Glide.State.AlphaFunction][0], ACombCoeff[Glide.State.AlphaFunction][1], ACombCoeff[Glide.State.AlphaFunction][2], ACombCoeff[Glide.State.AlphaFunction][3]);
             }
         break;
     }

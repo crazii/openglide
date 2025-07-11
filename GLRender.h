@@ -66,6 +66,7 @@ struct RenderStruct
 #ifdef GLIDE3
 #else
 	GrVertex* glideVertices;
+	const GrVertex* glideDrawVertices;
 #endif
 
 	FxI32 VertexCount;
@@ -144,7 +145,7 @@ void RenderDrawPrimitives( );
 void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
 #else
 extern void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bool unsnap);
-void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
+extern void (*RenderDrawIndexedPrimitives)(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
 #endif
 
 #endif

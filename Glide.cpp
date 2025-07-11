@@ -322,18 +322,17 @@ void EnableGLTexture(int tmu, bool enable)
         glEnable(GL_TEXTURE_2D);
         LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
         bool cascaded[OG_NUM_TMU] = {false};
-        cascaded[tmu] = true;
+
+        GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[tmu];
+        GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[tmu];
+        cascaded[tmu] = (cf >= GR_COMBINE_FUNCTION_SCALE_OTHER && cf <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA)
+                    || (af >= GR_COMBINE_FUNCTION_SCALE_OTHER && af <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA);
 
         for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
         {
             if(cascaded[i-1])
             {
-                GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[i-1];
-                GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[i-1];
-                cascaded[i] = (cf >= GR_COMBINE_FUNCTION_SCALE_OTHER && cf <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA)
-                    || (af >= GR_COMBINE_FUNCTION_SCALE_OTHER && af <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA);
-
-                cascaded[i] = cascaded[i] && (Glide.State.TextureCombineCFunction[i] != GR_COMBINE_FUNCTION_ZERO 
+                cascaded[i] = (Glide.State.TextureCombineCFunction[i] != GR_COMBINE_FUNCTION_ZERO 
                     || Glide.State.TextureCombineAFunction[i] != GR_COMBINE_FUNCTION_ZERO);
             }
 
@@ -396,6 +395,7 @@ void EnableGLTexture(int tmu, bool enable)
                 LOGD(TEXTURE, "disable texture at tmu: %d\n", i);
                 p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
                 glDisable(GL_TEXTURE_2D);
+                OpenGL.ActiveTMUBits[i] = false;
             }
         }
     }

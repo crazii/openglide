@@ -88,13 +88,21 @@ static inline float FogWithTableOnQ(FxFloat q)
 //**************************************************************
 // extern variables and functions prototypes
 //**************************************************************
+#ifdef GLIDE3
+#else
 void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bool unsnap) = NULL;
+void (*RenderDrawIndexedPrimitives)(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap) = NULL;
+#endif
+
 static void (*Render_Internal_DrawPrimitives)() = NULL;
 static void Render_Internal_DrawPrimitivesFFP();
 static void Render_Internal_DrawPrimitivesShader();
 static void Render_Internal_DrawPrimitivesShader3x();
+
 static void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsnap);
 static void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool unsnap);
+static void RenderDrawIndexedPrimitivesFFP(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
+static void RenderDrawIndexedPrimitivesShader(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
 
 //**************************************************************
 // Local variables
@@ -142,8 +150,12 @@ void RenderInitialize( void )
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
 #else
         OGLRender.glideVertices = new GrVertex[MAX_VERTCIES];
+        OGLRender.glideDrawVertices = OGLRender.glideVertices;
+
         RenderAddPrimitives = RenderAddPrimitivesShader;
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader;
+        RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesShader;
+
         LOGD(INIT, "GrVertex offset: [%d %d %d] [%d %d %d] [%d %d %d] [%d %d]\n", offsetof(GrVertex, x), offsetof(GrVertex, y), offsetof(GrVertex, z),
             offsetof(GrVertex, r), offsetof(GrVertex, g), offsetof(GrVertex, b), 
             offsetof(GrVertex, ooz), offsetof(GrVertex, a), offsetof(GrVertex, oow),
@@ -173,6 +185,7 @@ void RenderInitialize( void )
 #else
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
         RenderAddPrimitives = RenderAddPrimitivesFFP;
+        RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesFFP;
 #endif
     }
 }
@@ -419,50 +432,6 @@ static void Render_Internal_DrawPrimitivesFFP()
         glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices); //opengl 1.1
 }
 
-static void Render_Internal_DrawPrimitivesShader()
-{
-    OGLShaders_Apply();
-
-    glVertexPointer(2, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].x);
-    glColorPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].r);
-    glNormalPointer(GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].ooz);
-
-    if(OpenGL.ActiveTMUs)
-    {
-        glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
-        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        {
-            p_glClientActiveTexture(GL_TEXTURE0_ARB+i); //OpenGL 1.3 function or ext
-            glTexCoordPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].tmuvtx[i]);
-        }
-    }
-    else
-        glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
-
-    if(!OGLRender.indices)
-        glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
-    else
-        glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices);
-}
-
-static void Render_Internal_DrawPrimitivesShader3x()
-{
-
-}
-
-void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool unsnap)
-{
-    if(count == 0) return;
-    //extra 2 for triangle added by 1 vertex. don't break 3 verteices
-    const int TRIANGLE_LEFT = 2;
-    if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES)
-        RenderDrawPrimitives();
-    OGLRender.Mode = mode;
-
-    memcpy(&OGLRender.glideVertices[OGLRender.VertexCount], v, sizeof(GrVertex)*count);
-    OGLRender.VertexCount += count;
-}
-
 // Draw the current saved geometries
 void RenderDrawPrimitives( )
 {
@@ -571,7 +540,7 @@ void RenderDrawPrimitives( )
     OGLRender.PrimitiveCount = 0;
 }
 
-void RenderDrawIndexedPrimitives(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
+void RenderDrawIndexedPrimitivesFFP(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
 {
     RenderDrawPrimitives(); //indexed mode are different, don't buffer
 
@@ -947,3 +916,76 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
     OGLRender.Last.Direct = direct;
 }
 #endif
+
+
+//**************************************************************
+// Shader functions
+//**************************************************************
+
+static void Render_Internal_DrawPrimitivesShader()
+{
+    OGLShaders_Apply();
+
+    glVertexPointer(2, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].x);
+    glColorPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].r);
+    glNormalPointer(GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].ooz);
+
+    if(OpenGL.ActiveTMUs)
+    {
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+        {
+            p_glClientActiveTexture(GL_TEXTURE0_ARB+i); //OpenGL 1.3 function or ext
+            glTexCoordPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
+        }
+    }
+    else
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+
+    if(!OGLRender.indices)
+        glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
+    else
+        glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices);
+}
+
+static void Render_Internal_DrawPrimitivesShader3x()
+{
+
+}
+
+void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool unsnap)
+{
+    if(count == 0) return;
+    bool drawDirect = count >= 3;
+
+    //extra 2 for triangle added by 1 vertex. don't break 3 verteices
+    const int TRIANGLE_LEFT = 2;
+    if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES || drawDirect)
+        RenderDrawPrimitives();
+    OGLRender.Mode = mode;
+
+    if(drawDirect)
+    {
+        OGLRender.glideDrawVertices = v;
+        OGLRender.VertexCount = count;
+        RenderDrawPrimitives();
+        OGLRender.glideDrawVertices = OGLRender.glideVertices;
+    }
+    else
+    {
+        memcpy(&OGLRender.glideVertices[OGLRender.VertexCount], v, sizeof(GrVertex)*count);
+        OGLRender.VertexCount += count;
+    }
+}
+
+void RenderDrawIndexedPrimitivesShader(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
+{
+    RenderDrawPrimitives();
+
+    OGLRender.glideDrawVertices = v;
+    OGLRender.VertexCount = count;
+    OGLRender.indices = indices;
+    RenderDrawPrimitives();
+    OGLRender.indices = NULL;
+    OGLRender.glideDrawVertices = OGLRender.glideVertices;
+}

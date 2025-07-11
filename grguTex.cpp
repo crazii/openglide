@@ -481,7 +481,7 @@ grTexCombine( GrChipID_t tmu,
               FxBool alpha_invert )
 {
 
-    LOGD(PARTDONE|COMBINE|TEXTURE|DEFAULT, "grTexCombine( %d, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(PARTDONE|COMBINE|TEXTURE, "grTexCombine( %d, %d, %d, %d, %d, %d, %d )\n",
         tmu, rgb_function, rgb_factor, alpha_function, alpha_factor, 
         rgb_invert, alpha_invert );
 
