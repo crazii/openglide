@@ -1,6 +1,16 @@
 #ifndef __OGLSHADERS_H__
 #define __OGLSHADERS_H__
 
+#ifdef GLIDE3
+#error not implemented.
+#else
+#define SHADER_ATTRIB_XYZ 0
+#define SHADER_ATTRIB_RGB 1
+#define SHADER_ATTRIB_OOZ_A_OOW 2
+#define SHADER_ATTRIB_TMUVTX0 3
+#define SHADER_ATTRIB_TMUVTX1 4
+#endif
+
 enum SHADER_UNIFORMS
 {
     SU_CONST_COLOR = 0,

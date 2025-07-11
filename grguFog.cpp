@@ -84,43 +84,47 @@ grFogMode( GrFogMode_t mode )
 #ifdef GLIDE3
 	modeSource = mode & ( GR_FOG_WITH_TABLE_ON_Q | GR_FOG_WITH_ITERATED_ALPHA_EXT | GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT);
 #else
-    modeSource = mode & ( GR_FOG_WITH_TABLE | GR_FOG_WITH_ITERATED_ALPHA );
+    modeSource = mode & ( GR_FOG_WITH_TABLE | GR_FOG_WITH_ITERATED_ALPHA | GR_FOG_WITH_ITERATED_Z);
 #endif
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
-    OpenGL.Fog = (!!modeSource) && GLExt._GL_EXT_fog_coord;
+    OpenGL.Fog = (!!modeSource) && (GLExt._GL_EXT_fog_coord || GLExt.ShaderSupported);
     
     if(!OpenGL.Fog.changed())
        return;
 
     RenderDrawPrimitives( );
 
-    OGLShaders_UpdateUniform(SU_FOG);
+    Glide.State.FogMode = modeSource; //needed by OGLShaders_UpdateUniform
+//    Glide.State.FogMode = mode;
 
-    if (OpenGL.Fog)
+    if(!GLExt.ShaderSupported)
     {
-        glEnable( GL_FOG );
-        LOGD(FOG, "Fog enabled, mode=%x\n", modeSource);
+        if (OpenGL.Fog)
+        {
+            glEnable( GL_FOG );
+            LOGD(FOG, "Fog enabled, mode=%x\n", modeSource);
+        }
+        else
+        {
+            glDisable( GL_FOG );
+            LOGD(FOG, "Fog disabled\n");
+        }
+        
+        switch ( modeAdd )
+        {
+        case GR_FOG_MULT2:
+        case GR_FOG_ADD2:
+            glFogfv( GL_FOG_COLOR, &ZeroColor[ 0 ] );
+            break;
+
+        default:
+            glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[ 0 ] );
+            break;
+        }        
     }
     else
-    {
-        glDisable( GL_FOG );
-        LOGD(FOG, "Fog disabled\n");
-    }
-    
-    switch ( modeAdd )
-    {
-    case GR_FOG_MULT2:
-    case GR_FOG_ADD2:
-        glFogfv( GL_FOG_COLOR, &ZeroColor[ 0 ] );
-        break;
-
-    default:
-        glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[ 0 ] );
-        break;
-    }        
-    Glide.State.FogMode = modeSource;
-//    Glide.State.FogMode = mode;
+        OGLShaders_UpdateUniform(SU_FOG);
 }
 
 //*************************************************

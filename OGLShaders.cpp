@@ -98,7 +98,7 @@ const char vs2x[] =
 "    misc.x = gl_Normal.x * 0.0000152590219; \n" //iterated z
 "    misc.y = 1.0 / gl_Normal.z; //W \n" //for table fog
 "    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.003921568627451; \n" // rgba/255
-"    gl_Position.xy = gl_Vertex.xy * viewport.xy + viewport.zw; \n"
+"    gl_Position.xy = (gl_Vertex.xy - 786432.0*step(4096.0, gl_Vertex.x) ) * viewport.xy + viewport.zw; \n"
 "    gl_Position.z = mix((1.0-2.0*gl_Normal.z), (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
@@ -221,11 +221,11 @@ const char fs[] =
 "   float afactor = dot(vec4(1, aother, alocal, texcolor.a), acombine_factor); \n"
 
 "   float coeff0_a = afactor*acombine_coeff.x; \n"
-"   float coeff1_a = afactor*acombine_coeff.z + ccombine_coeff.w; \n"
+"   float coeff1_a = afactor*acombine_coeff.z + acombine_coeff.w; \n"
 "   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n"
 
 //fog
-"   float log2Wx4 = log2(misc.y*16.0); \n"
+"   float log2Wx4 = log2(misc.y)*4.0; \n"
 "   float lerp = fract(log2Wx4); \n"
 "   float tablef = mix( fog_table[int(log2Wx4)], fog_table[int(log2Wx4)+1], lerp); \n"
 "   float fogf = dot( vec4(vcolor.a, misc.x, tablef, 0), fog_option); \n"
@@ -236,6 +236,7 @@ const char fs[] =
 "   gl_FragColor = oColor; \n"
 //"    gl_FragColor = vec4(1.0-local1.aaa, 1); \n"
 //"#if TMU == 2 \n   gl_FragColor = vec4(other2.rgb, 1); \n #else\n gl_FragColor = oColor;\n  #endif\n"
+//"#if TMU == 1 \n   gl_FragColor = vec4(texcolor.rgb, 1); \n #else\n gl_FragColor = oColor;\n  #endif\n"
 "} \n";
 
 struct GLProgram
@@ -482,11 +483,11 @@ void OGLShaders_Init()
     ACombCoeff[GR_COMBINE_FUNCTION_ZERO] = float4(0, 0, 0, 0);
     ACombCoeff[GR_COMBINE_FUNCTION_LOCAL] = float4(0, 0, 0, 1); //alocal
     ACombCoeff[GR_COMBINE_FUNCTION_LOCAL_ALPHA] = float4(0, 0, 0, 1); //alocal
-    ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER] = float4(1, 0, 0, 0); //f*cother
-    ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL] = float4(1, 0, 0, 1); //f*cother + alocal
-    ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA] = float4(1, 0, 0, 1); //f*cother + alocal
+    ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER] = float4(1, 0, 0, 0); //f*aother
+    ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL] = float4(1, 0, 0, 1); //f*aother + alocal
+    ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL_ALPHA] = float4(1, 0, 0, 1); //f*aother + alocal
     ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL] = float4(1, 0, -1, 0); //f*(aother-alocal)
-    ACombCoeff[GR_COMBINE_FUNCTION_BLEND] = float4(1, 0, -1, 1); //f*cother + (1-f)*alocal
+    ACombCoeff[GR_COMBINE_FUNCTION_BLEND] = float4(1, 0, -1, 1); //f*aother + (1-f)*alocal
     ACombCoeff[GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA] = float4(1, 0, -1, 1); //f*(aother-alocal) + alocal
     ACombCoeff[GR_COMBINE_FUNCTION_BLEND_LOCAL] = float4(0, 0, -1, 1); //(1-f)*alocal
     ACombCoeff[GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA] = float4(0, 0, -1, 1); //f*(-alocal) + alocal
@@ -510,7 +511,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             {
                 p_glUseProgramObjectARB(programs[i].Handle);
                 p_glUniform4fvARB(programs[i].ConstColor, 1, OpenGL.ConstantColor);
-                LOGD(SHADER, "shader color %d: %x - %f %f %f %f\n", i, programs[i].ConstColor, OpenGL.ConstantColor[0], OpenGL.ConstantColor[1], OpenGL.ConstantColor[2], OpenGL.ConstantColor[3]);
+                LOGD(SHADER, "shader const color %d: %x - %f %f %f %f\n", i, programs[i].ConstColor, OpenGL.ConstantColor[0], OpenGL.ConstantColor[1], OpenGL.ConstantColor[2], OpenGL.ConstantColor[3]);
             }
         break;
         case SU_ST_W_DIFF:
@@ -581,6 +582,9 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 p_glUseProgramObjectARB(programs[i].Handle);
                 p_glUniform4fvARB(programs[i].FogOption, 1, FogOption);
                 p_glUniform4fvARB(programs[i].FogColor, 1, OpenGL.FogColor);
+                LOGD(SHADER, "shader fog %d: color=%x [%f %f %f %f], option=%x [%f %f %f %f]\n", i, 
+                    programs[i].FogColor, OpenGL.FogColor[0], OpenGL.FogColor[1], OpenGL.FogColor[2], OpenGL.FogColor[3],
+                    programs[i].FogOption, FogOption[0], FogOption[1], FogOption[2], FogOption[3]);
             }
         break;
         case SU_FOGTABLE:

@@ -953,7 +953,7 @@ static void Render_Internal_DrawPrimitivesShader3x()
 
 }
 
-void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool unsnap)
+void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool /*unsnap*/ /*unsnap is (always performed) done in shader*/)
 {
     if(count == 0) return;
     bool drawDirect = count >= 3;

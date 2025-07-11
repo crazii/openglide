@@ -325,14 +325,17 @@ void EnableGLTexture(int tmu, bool enable)
 
         GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[tmu];
         GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[tmu];
-        cascaded[tmu] = (cf >= GR_COMBINE_FUNCTION_SCALE_OTHER && cf <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA)
-                    || (af >= GR_COMBINE_FUNCTION_SCALE_OTHER && af <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA);
+        cascaded[tmu] = true;
 
         for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
         {
             if(cascaded[i-1])
             {
-                cascaded[i] = (Glide.State.TextureCombineCFunction[i] != GR_COMBINE_FUNCTION_ZERO 
+                GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[i-1];
+                GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[i-1];
+                cascaded[i] = (cf >= GR_COMBINE_FUNCTION_SCALE_OTHER && cf <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA)
+                            || (af >= GR_COMBINE_FUNCTION_SCALE_OTHER && af <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA);
+                cascaded[i] = cascaded[i] && (Glide.State.TextureCombineCFunction[i] != GR_COMBINE_FUNCTION_ZERO 
                     || Glide.State.TextureCombineAFunction[i] != GR_COMBINE_FUNCTION_ZERO);
             }
 
