@@ -60,7 +60,7 @@ struct RenderStruct
 	PackedColor* PColor2;
 	TexStrq* TexCoords[OG_NUM_TMU];
 	float* Fogs;
-	const FxU32* indices; //external
+	const FxU32* indices; //external, glide2x only
 
 	//shader drawcall
 #ifdef GLIDE3

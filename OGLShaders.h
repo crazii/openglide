@@ -23,4 +23,6 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index = 0 /*only used form
 
 void OGLShaders_Apply();
 
+void OGLShaders_Disable();
+
 #endif //__OGLSHADERS_H__

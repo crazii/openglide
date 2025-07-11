@@ -322,7 +322,7 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
         m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
     }
     else
-        LOGE(TEXTURE, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, 
+        LOGE(TEXTURE|DEFAULT, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, 
             m_startAddress + TextureMemRequired( evenOdd, info ), m_tmu, m_tmu_startaddr, m_db->GetMemSize());
     //if( m_tmu == 1) LOGM(TEXTURE, "source tmu 1 a=%x\n", m_startAddress);
 }

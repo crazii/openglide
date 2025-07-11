@@ -15,6 +15,7 @@
 #include "GLRender.h"
 #include "FormatConversion.h"
 #include "PGTexture.h"
+#include "OGLShaders.h"
 
 #define BLUE_SCREEN             (0x07FF)
 #define PIXELPIPELINE_STENCIL   1
@@ -65,6 +66,8 @@ static inline FxU32 int_log2 (FxU32 val) {
 
 static void LFB_DrawTexture(float s, float t, float w, float h, bool flip)
 {
+    OGLShaders_Disable(); //temp fix
+
     //setup projection and viewport
     int viewports[4] = {(int)OpenGL.ViewOffsetX, (int)OpenGL.ViewOffsetY, (int)OpenGL.ViewWidth, (int)OpenGL.ViewHeight};
     glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
@@ -756,6 +759,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         else
 #endif //OG_LFB_PIXELPIPELINE
         {
+            OGLShaders_Disable();
+            
             // Draw a textured quad
             glDisable( GL_BLEND );
             GLboolean scissor;

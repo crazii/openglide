@@ -14,6 +14,7 @@
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "OGLTables.h"
+#include "OGLShaders.h"
 #include "platform/error.h"
 
 //**************************************************************
@@ -143,6 +144,10 @@ void RenderInitialize( void )
         OGLRender.glideVertices = new GrVertex[MAX_VERTCIES];
         RenderAddPrimitives = RenderAddPrimitivesShader;
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader;
+        LOGD(INIT, "GrVertex offset: [%d %d %d] [%d %d %d] [%d %d %d] [%d %d]\n", offsetof(GrVertex, x), offsetof(GrVertex, y), offsetof(GrVertex, z),
+            offsetof(GrVertex, r), offsetof(GrVertex, g), offsetof(GrVertex, b), 
+            offsetof(GrVertex, ooz), offsetof(GrVertex, a), offsetof(GrVertex, oow),
+            offsetof(GrVertex, tmuvtx[0]), offsetof(GrVertex, tmuvtx[1]));
 #endif
     }
     else
@@ -416,7 +421,9 @@ static void Render_Internal_DrawPrimitivesFFP()
 
 static void Render_Internal_DrawPrimitivesShader()
 {
-    glVertexPointer(3, GL_FLOAT, sizeof(GrVertex), OGLRender.glideVertices);
+    OGLShaders_Apply();
+
+    glVertexPointer(2, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].x);
     glColorPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].r);
     glNormalPointer(GL_FLOAT, sizeof(GrVertex), &OGLRender.glideVertices[0].ooz);
 
@@ -452,13 +459,14 @@ void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool u
         RenderDrawPrimitives();
     OGLRender.Mode = mode;
 
-    OGLRender.glideVertices[OGLRender.VertexCount++] = *v;
+    memcpy(&OGLRender.glideVertices[OGLRender.VertexCount], v, sizeof(GrVertex)*count);
+    OGLRender.VertexCount += count;
 }
 
 // Draw the current saved geometries
 void RenderDrawPrimitives( )
 {
-    ENSURE_GLCONTEXT(); //easy check context because other draws usually call this
+    ENSURE_GLCONTEXT(); //easy check context because other gl calls usually call this
 
     if ( !OGLRender.VertexCount)
     {

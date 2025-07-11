@@ -129,7 +129,6 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     }
     else
     {
-    
         Glide.CLocal = CombineFloat::colorCombineTable[ factor ][ function ].local;
         Glide.COther = CombineFloat::colorCombineTable[ factor ][ function ].other;
         if ( CombineFloat::colorCombineTable[ factor ][ function ].alocal )
@@ -140,6 +139,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         {
             Glide.AOther = true;
         }
+
         Glide.iteratedRGB = colorCombineIterated[factor][function][local][other];
         CombineFloat::ColorFunctionFunc = CombineFloat::colorCombineTable[ factor ][ function ].func;
         CombineFloat::ColorFactorFunc = CombineFloat::colorCombineTable[ factor ][ function ].factorfunc;
@@ -148,19 +148,6 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
 
         // Need to verify the statement below because of the factor will only be used if there
         // is need, so we may need not to enable the texture
-        if ( ( Glide.COther &&
-            ( other == GR_COMBINE_OTHER_TEXTURE ) &&
-            ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO ) ) ||
-            ( ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-            ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA ) ||
-            ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) ) )
-        {
-            OpenGL.ColorTexture = true;
-        }
-        else
-        {
-            OpenGL.ColorTexture = false;
-        }
 
         if ( ( Glide.State.ColorCombineFactor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) &&
             ( Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE ) )
@@ -185,6 +172,20 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         {
             glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
         }
+    }
+
+    if ( ( (function >= GR_COMBINE_FUNCTION_SCALE_OTHER && function <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA) /*other*/ &&
+        ( other == GR_COMBINE_OTHER_TEXTURE ) &&
+        ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO ) ) ||
+        ( ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
+        ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA ) ||
+        ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) ) )
+    {
+        OpenGL.ColorTexture = true;
+    }
+    else
+    {
+        OpenGL.ColorTexture = false;
     }
 
     OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
@@ -461,18 +462,18 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
 
     RenderDrawPrimitives( );
 
+    Glide.State.AlphaFunction = function;
+    Glide.State.AlphaFactor = factor;
+    Glide.State.AlphaLocal = local;
+    Glide.State.AlphaOther = other;
+    Glide.State.AlphaInvert = invert;
+
     if(GLExt.ShaderSupported)
     {
         OGLShaders_UpdateUniform(SU_ALPHACOMBINE);
     }
     else
     {
-        Glide.State.AlphaFunction = function;
-        Glide.State.AlphaFactor = factor;
-        Glide.State.AlphaLocal = local;
-        Glide.State.AlphaOther = other;
-        Glide.State.AlphaInvert = invert;
-
         Glide.ALocal = CombineFloat::alphaCombineTable[ factor ][ function ].local;
         Glide.AOther = CombineFloat::alphaCombineTable[ factor ][ function ].other;
         CombineFloat::AlphaFactorFunc = CombineFloat::alphaCombineTable[ factor ][ function ].func;
@@ -480,7 +481,8 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         Glide.iteratedA = alphaCombineIterated[factor][function][local][other];
     }
 
-    OpenGL.AlphaTexture = ( Glide.AOther && ( other == GR_COMBINE_OTHER_TEXTURE ) );
+    OpenGL.AlphaTexture = ( (function >= GR_COMBINE_FUNCTION_SCALE_OTHER && function <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA) && ( other == GR_COMBINE_OTHER_TEXTURE ) )
+        || factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA || factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA;
 
     if(OpenGL_IsAlphaTest_Enable())
         glEnable(GL_ALPHA_TEST);
