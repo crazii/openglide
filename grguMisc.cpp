@@ -85,12 +85,22 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
 
     LOGD(PARTDONE, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
-    RenderDrawPrimitives( );
 
-    minx = CLAMP(minx, 0, Glide.WindowWidth);
-    maxx = CLAMP(maxx, 0, Glide.WindowWidth);
-    miny = CLAMP(miny, 0, Glide.WindowHeight);
-    maxy = CLAMP(maxy, 0, Glide.WindowHeight);
+    //not necessary
+    // minx = CLAMP(minx, 0, Glide.WindowWidth);
+    // maxx = CLAMP(maxx, 0, Glide.WindowWidth);
+    // miny = CLAMP(miny, 0, Glide.WindowHeight);
+    // maxy = CLAMP(maxy, 0, Glide.WindowHeight);
+
+    if(Glide.State.ClipMinX == minx
+        && Glide.State.ClipMaxX == maxx
+        && Glide.State.ClipMinY == miny
+        && Glide.State.ClipMaxY == maxy)
+    {
+        return; //some clients (i.e. MDK) will set clipwindow much frequently, skip redundants.
+    }
+
+    RenderDrawPrimitives( );
 
     Glide.State.ClipMinX = minx;
     Glide.State.ClipMaxX = maxx;

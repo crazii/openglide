@@ -144,14 +144,23 @@ void RenderInitialize( void )
     OGLRender.Last.Mode = -1;
 #endif
 
+    const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
     if(GLExt.ShaderSupported)
     {
 #if GLIDE3
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
 #else
-        OGLRender.glideVertices = new GrVertex[MAX_VERTCIES];
+        #if RENDER_SHADER_BUFFER
+        OGLRender.glideVertices = new GrVertex[RENDER_MAX_VERTCIES];
         OGLRender.glideDrawVertices = OGLRender.glideVertices;
-
+        if(!OGLRender.glideVertices)
+        {
+            LOGE(INIT, "%s", error_msg);
+            ReportError(error_msg);
+            exit(1);
+        }
+        #endif
+        
         RenderAddPrimitives = RenderAddPrimitivesShader;
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader;
         RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesShader;
@@ -164,16 +173,16 @@ void RenderInitialize( void )
     }
     else
     {
-        OGLRender.Positions = new Position[MAX_VERTCIES];
-        OGLRender.Color1 = new Color[MAX_VERTCIES];
-        OGLRender.Color2 = new Color[MAX_VERTCIES];
-        OGLRender.PColor1 = new PackedColor[MAX_VERTCIES];
-        OGLRender.PColor2 = new PackedColor[MAX_VERTCIES];
+        OGLRender.Positions = new Position[RENDER_MAX_VERTCIES];
+        OGLRender.Color1 = new Color[RENDER_MAX_VERTCIES];
+        OGLRender.Color2 = new Color[RENDER_MAX_VERTCIES];
+        OGLRender.PColor1 = new PackedColor[RENDER_MAX_VERTCIES];
+        OGLRender.PColor2 = new PackedColor[RENDER_MAX_VERTCIES];
         memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
         for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-            OGLRender.TexCoords[i] = new TexStrq[MAX_VERTCIES];
-        OGLRender.Fogs = new float[MAX_VERTCIES];
-        const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
+            OGLRender.TexCoords[i] = new TexStrq[RENDER_MAX_VERTCIES];
+        OGLRender.Fogs = new float[RENDER_MAX_VERTCIES];
+
         if(!OGLRender.Positions || !OGLRender.Color1 || !OGLRender.Color2 ||
             !OGLRender.PColor1 || !OGLRender.PColor2 || !OGLRender.TexCoords[OpenGL.MultiTextureTMUs-1] || !OGLRender.Fogs)
         {
@@ -215,9 +224,11 @@ void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsn
 {
     if(count == 0) return;
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
-    const int TRIANGLE_LEFT = 2;
-    if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES)
+    const int PRIMITIVES_LEFT = 5;
+    //triangle fan cannnot be buffered. theoretically it can be, but need extra hanlding.
+    if((OGLRender.VertexCount && (OGLRender.Mode != mode || mode == GL_TRIANGLE_FAN || OGLRender.VertexCount+count >= RENDER_MAX_VERTCIES-PRIMITIVES_LEFT)))
         RenderDrawPrimitives();
+    
     OGLRender.Mode = mode;
     //LOGD(OPENGL_DEBUG|DEFAULT, "RenderAddPrimitives %d\n", mode);
 
@@ -544,7 +555,7 @@ void RenderDrawIndexedPrimitivesFFP(GLenum mode, const GrVertex* v, int count, c
 {
     RenderDrawPrimitives(); //indexed mode are different, don't buffer
 
-    //if(count > MAX_VERTCIES) return; //not likely
+    //if(count > RENDER_MAX_VERTCIES) return; //not likely
     OGLRender.indices = indices; //the parameter indices on 64bit platform may have problem
     RenderAddPrimitives(mode, v, count, unsnap);
     RenderDrawPrimitives(); 
@@ -699,7 +710,7 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         return;   
     }
 
-    if((OGLRender.Mode != glmode && OGLRender.VertexCount) || OGLRender.VertexCount+2+Count >= MAX_VERTCIES)
+    if((OGLRender.Mode != glmode && OGLRender.VertexCount) || OGLRender.VertexCount+2+Count >= RENDER_MAX_VERTCIES)
        RenderDrawPrimitives();
 
     bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
@@ -930,6 +941,9 @@ static void Render_Internal_DrawPrimitivesShader()
     glColorPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].r);
     glNormalPointer(GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].ooz);
 
+    //LOGD(DEFAULT, "dp: %d rgb[0]=%f %f %f\n", OGLRender.VertexCount, OGLRender.glideDrawVertices[0].r, OGLRender.glideDrawVertices[0].g, OGLRender.glideDrawVertices[0].b);
+    //LOGD(DEFAULT, "dp: %d xy=%f %f\n", OGLRender.VertexCount, OGLRender.glideDrawVertices[0].x, OGLRender.glideDrawVertices[0].y);
+
     if(OpenGL.ActiveTMUs)
     {
         glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
@@ -955,33 +969,38 @@ static void Render_Internal_DrawPrimitivesShader3x()
 
 void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool /*unsnap*/ /*unsnap is (always performed) done in shader*/)
 {
-    if(count == 0) return;
-    bool drawDirect = count >= 3;
-
+#if RENDER_SHADER_BUFFER
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
-    const int TRIANGLE_LEFT = 2;
-    if(OGLRender.VertexCount && OGLRender.Mode != mode || OGLRender.VertexCount+count+TRIANGLE_LEFT >= MAX_VERTCIES || drawDirect)
+    const int PRIMITIVES_LEFT = 5; //2(line)*3(triangle)-1
+    if(OGLRender.VertexCount && (mode == GL_TRIANGLE_FAN || OGLRender.Mode != mode || OGLRender.VertexCount+count >= RENDER_MAX_VERTCIES-PRIMITIVES_LEFT))
         RenderDrawPrimitives();
-    OGLRender.Mode = mode;
 
-    if(drawDirect)
+    if(mode != GL_TRIANGLE_FAN)
     {
+        OGLRender.Mode = mode;
+        memcpy(&OGLRender.glideVertices[OGLRender.VertexCount], v, sizeof(GrVertex)*count);
+        OGLRender.VertexCount += count;
+    }
+    else
+#endif
+    {
+        OGLRender.Mode = mode;
         OGLRender.glideDrawVertices = v;
         OGLRender.VertexCount = count;
         RenderDrawPrimitives();
         OGLRender.glideDrawVertices = OGLRender.glideVertices;
     }
-    else
-    {
-        memcpy(&OGLRender.glideVertices[OGLRender.VertexCount], v, sizeof(GrVertex)*count);
-        OGLRender.VertexCount += count;
-    }
+    LOGD(DRAW, "RenderAddPrimitivesShader done\n");
 }
 
 void RenderDrawIndexedPrimitivesShader(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
 {
-    RenderDrawPrimitives();
+#if RENDER_SHADER_BUFFER
+    if(OGLRender.VertexCount)
+        RenderDrawPrimitives();
+#endif
 
+    OGLRender.Mode = mode;
     OGLRender.glideDrawVertices = v;
     OGLRender.VertexCount = count;
     OGLRender.indices = indices;

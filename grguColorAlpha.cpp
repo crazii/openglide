@@ -84,6 +84,8 @@ grConstantColorValue4( float a, float r, float g, float b )
     OpenGL.ConstantColor[ 1 ] = g * D1OVER255;
     OpenGL.ConstantColor[ 2 ] = b * D1OVER255;
     OpenGL.ConstantColor[ 3 ] = a * D1OVER255;
+    
+    OGLShaders_UpdateUniform(SU_CONST_COLOR);
 }
 #endif
 

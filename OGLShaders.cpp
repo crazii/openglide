@@ -92,21 +92,28 @@ const char varyings[] =
 #else
 
 //gl_Normal.xyz = [ooz, a, oow]
+
+//Note: clamp is used to fix invalid inputs (NaN etc.), usually unused rgba for color/alpha combine, or unused oow/tmuvtx.
+//because they're not used, clients may not init them, but the shader here always use them for caclulation.
+//previously witout shaders, the inavlid inputs will be skipped in CPU (i.e. color combines functions), now it has to be done in shader.
+//perhaps a higher HLSL version (1.4+) may not need those clamps, if it support NaN or INF. but 1.1 is chosen for max(legacy) compatibility.
 const char vs2x[] =
 "//#version 110 \n"
 "void main() { \n"
-"    misc.x = gl_Normal.x * 0.0000152590219; \n" //iterated z
-"    misc.y = 1.0 / gl_Normal.z; //W \n" //for table fog
+"    misc.x = clamp(gl_Normal.x * 0.0000152590219, 0.0, 1.0); \n" //iterated z
+"    misc.z = clamp(gl_Normal.z, 0.000001, 1.0); \n" //temp oow
+"    misc.y = 1.0 / misc.z; //W \n" //for table fog
 "    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.003921568627451; \n" // rgba/255
+"    vcolor = clamp(vcolor, vec4(0.0,0.0,0.0,0.0), vec4(1.0,1.0,1.0,1.0)); \n"
 "    gl_Position.xy = (gl_Vertex.xy - 786432.0*step(4096.0, gl_Vertex.x) ) * viewport.xy + viewport.zw; \n"
-"    gl_Position.z = mix((1.0-2.0*gl_Normal.z), (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
+"    gl_Position.z = mix((1.0-2.0*misc.z), (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
 "    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
-"    texcoord0.w = mix(gl_Normal.z, gl_MultiTexCoord0.z, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0.w = mix(misc.z, clamp(gl_MultiTexCoord0.z, -999999999.0*stwdiff0.x, 999999999.0*stwdiff0.x), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(mix(gl_MultiTexCoord0.xy, gl_MultiTexCoord1.xy, stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = mix(gl_Normal.z, gl_MultiTexCoord1.z, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4(mix(gl_MultiTexCoord0.xy, clamp(gl_MultiTexCoord1.xy, vec2(-999999999.0, -999999999.0)*stwdiff1.y, vec2(999999999.0, 999999999.0)*stwdiff1.y), stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = mix(misc.z, clamp(gl_MultiTexCoord1.z, -999999999.0*stwdiff1.x, 999999999.0*stwdiff1.x), stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 2\n"
 "#endif //TMU >= 1\n"
 "} \n";
@@ -225,7 +232,7 @@ const char fs[] =
 "   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n"
 
 //fog
-"   float log2Wx4 = log2(misc.y)*4.0; \n"
+"   float log2Wx4 = log2(misc.y)*4.0 - 4.0; \n" //avoid overflow
 "   float lerp = fract(log2Wx4); \n"
 "   float tablef = mix( fog_table[int(log2Wx4)], fog_table[int(log2Wx4)+1], lerp); \n"
 "   float fogf = dot( vec4(vcolor.a, misc.x, tablef, 0), fog_option); \n"
@@ -554,15 +561,14 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             #endif
             {
                 //the viewport is a simplified (2d) orhto matrix
-                Viewport[0] = 2.0f / (Glide.State.ClipMaxX - Glide.State.ClipMinX);
-                Viewport[1] = 2.0f / (Glide.State.ClipMaxY - Glide.State.ClipMinY);
-                Viewport[2] = -(float)(Glide.State.ClipMaxX + Glide.State.ClipMinX) / (float)(Glide.State.ClipMaxX - Glide.State.ClipMinX);
-                Viewport[3] = -(float)(Glide.State.ClipMaxY + Glide.State.ClipMinY) / (float)(Glide.State.ClipMaxY - Glide.State.ClipMinY);
-            }
-            if(Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT)
-            {
-                Viewport[1] *= -1;
-                Viewport[3] *= -1;
+                float w = 1.0f / (Glide.State.ClipMaxX - Glide.State.ClipMinX);
+                float h = 1.0f / (Glide.State.ClipMaxY - Glide.State.ClipMinY);
+                if(Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT)
+                    h *= -1.0f;
+                Viewport[0] = 2.0f * w;
+                Viewport[1] = 2.0f * h;
+                Viewport[2] = -(float)(Glide.State.ClipMaxX + Glide.State.ClipMinX) * w;
+                Viewport[3] = -(float)(Glide.State.ClipMaxY + Glide.State.ClipMinY) * h;
             }
 
             for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)

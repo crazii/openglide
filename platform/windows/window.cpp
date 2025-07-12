@@ -513,7 +513,8 @@ void* CreateContext()
         {
             DeleteContext();
             hTLRC = hglrc;
-            LOGD(INIT, "debug context created.\n");
+            if(debugOGL)
+                LOGD(INIT, "debug context created.\n");
         }
     }
 
@@ -535,6 +536,10 @@ void DeleteContext()
 {
     if(hTLRC == NULL)
         return;
+#if SHARED_CONTEXT
+    if(hSharedRC == hTLRC)
+        hSharedRC = NULL;
+#endif
     context_list.erase(hTLRC);
     if(wglGetCurrentContext() == hTLRC)
     {
@@ -574,6 +579,11 @@ bool DeleteContext(GrContext_t context)
 
         if(hTLRC == hGLRC)
             hTLRC = NULL;
+
+#if SHARED_CONTEXT
+    if(hSharedRC == hGLRC)
+        hSharedRC = NULL;
+#endif
 
         ret = true;
     }

@@ -17,7 +17,7 @@
 #include "OGLShaders.h"
 #include "PGTexture.h"
 
-#define DRAW_DIRECT 0
+#define DRAW_IMMEDIATE 0 //untested
 
 
 //*************************************************
@@ -25,11 +25,11 @@
 //*************************************************
 #ifndef GLIDE3
 
-static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c, bool usnap)
+static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap)
 {
-#if DRAW_DIRECT
     if(GLExt.ShaderSupported)
     {
+#if DRAW_IMMEDIATE
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
             Textures[i]->MakeReady();}
 
@@ -54,14 +54,23 @@ static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrV
             p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, c->tmuvtx[i].sow, c->tmuvtx[i].tow, 0, c->tmuvtx[i].oow);
         glVertex3f(c->x, c->y, c->z);
         glEnd();
+#else
+        #if RENDER_SHADER_BUFFER
+        RenderAddPrimitives(GL_TRIANGLES, a, 1, unsnap );
+        RenderAddPrimitives(GL_TRIANGLES, b, 1, unsnap );
+        RenderAddPrimitives(GL_TRIANGLES, c, 1, unsnap );
+        #else
+        GrVertex tri[3]; tri[0] = *a; tri[1] = *b; tri[2] = *c;
+        RenderAddPrimitives(GL_TRIANGLES, tri, 3, unsnap);
+        #endif
+#endif
     }
     else
-#endif
     {
         //this is dirty but works, just cannot simply count the triangles
-        RenderAddPrimitives(GL_TRIANGLES, a, 1, usnap );
-        RenderAddPrimitives(GL_TRIANGLES, b, 1, usnap );
-        RenderAddPrimitives(GL_TRIANGLES, c, 1, usnap );
+        RenderAddPrimitives(GL_TRIANGLES, a, 1, unsnap );
+        RenderAddPrimitives(GL_TRIANGLES, b, 1, unsnap );
+        RenderAddPrimitives(GL_TRIANGLES, c, 1, unsnap );
     }
 
     //RenderAddTriangle(a, b, c, true);
@@ -75,9 +84,9 @@ static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrV
 
 static inline void _DrawLine(const GrVertex* a, const GrVertex* b)
 {
-#if DRAW_DIRECT    
     if(GLExt.ShaderSupported)
     {
+#if DRAW_IMMEDIATE
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
             Textures[i]->MakeReady();}
 
@@ -96,9 +105,17 @@ static inline void _DrawLine(const GrVertex* a, const GrVertex* b)
             p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+i, b->tmuvtx[i].sow, b->tmuvtx[i].tow, 0, b->tmuvtx[i].oow);
         glVertex3f(b->x, b->y, b->z);
         glEnd();
+#else
+        #if RENDER_SHADER_BUFFER
+        RenderAddPrimitives(GL_LINES, a, 1, true );
+        RenderAddPrimitives(GL_LINES, b, 1, true );
+        #else
+        GrVertex ln[2]; ln[0] = *a; ln[1] = *b;
+        RenderAddPrimitives(GL_LINES, ln, 2, true);
+        #endif
+#endif
     }
     else
-#endif
     {
         RenderAddPrimitives(GL_LINES, a, 1, true );
         RenderAddPrimitives(GL_LINES, b, 1, true );
@@ -107,7 +124,7 @@ static inline void _DrawLine(const GrVertex* a, const GrVertex* b)
 
 static inline void _DrawPoint(const GrVertex* a)
 {
-#if DRAW_DIRECT
+#if DRAW_IMMEDIATE
     if(GLExt.ShaderSupported)
     {
         {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
@@ -149,10 +166,9 @@ grDrawPlanarPolygonVertexList( int nVertices, const GrVertex vlist[] )
 
     RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nVertices, true);
 
-    RenderDrawPrimitives( ); //triangle fan cannnot be buffered. theoretically it can be, but need extra hanlding.
-
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -221,10 +237,9 @@ grDrawPolygonVertexList( int nVertices, const GrVertex vlist[] )
 
     RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nVertices, true);
 
-    RenderDrawPrimitives( );
-
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -256,10 +271,9 @@ guDrawPolygonVertexListWithClip( int nverts, const GrVertex vlist[] )
 
     RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nverts, false);
 
-    RenderDrawPrimitives( );
-
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }
@@ -300,10 +314,9 @@ grAADrawPolygonVertexList( const int nverts, const GrVertex vlist[] )
 
     RenderAddPrimitives(GL_TRIANGLE_FAN, vlist, nverts, true);
 
-    RenderDrawPrimitives( );
-
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {
+        RenderDrawPrimitives( );
         glFlush( );
     }
 }

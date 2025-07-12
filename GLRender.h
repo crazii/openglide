@@ -17,7 +17,11 @@
 // Defines
 //**************************************************************
 
-#define MAX_VERTCIES 1500
+#define RENDER_MAX_VERTCIES 1500
+
+//buffer/copy GrVertex for draw call, otherwise use input data directly for draw call.
+//only used for shader mode.
+#define RENDER_SHADER_BUFFER 1
 
 
 //**************************************************************
