@@ -223,24 +223,22 @@ void InitOpenGL( void )
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
     //always enable scissor tests, client may change clip region using grClipWindow
     glEnable(GL_SCISSOR_TEST);
-
-    glEnableClientState(GL_VERTEX_ARRAY);
-    glEnableClientState(GL_COLOR_ARRAY);
+   
     if(GLExt.ShaderSupported)
     {
-        glEnableClientState(GL_NORMAL_ARRAY);
-        //glDisable probably not needed, GL_NORMALIZE has no effects when shader is used.
-        glDisable(GL_NORMALIZE);
-        glDisable(GL_RESCALE_NORMAL);
 #ifdef GLIDE3
-        if (GLExt._GL_EXT_secondary_color)
-            glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
-        if (GLExt._GL_EXT_fog_coord)
-            glEnableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
+#error not implemented
+#else
+        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_XYZ);
+        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_RGB);
+        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_OOZ_A_OOW);
 #endif
     }
     else
     {
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glEnableClientState(GL_COLOR_ARRAY);
+
         //moved form GLExtension.cpp to here, because these states need be set for multiple contexts
         //InitOpenGL will be called in CreateContext.
         if (GLExt._GL_EXT_secondary_color)

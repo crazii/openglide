@@ -113,6 +113,10 @@ PFNGLUNIFORM4FVARBPROC p_glUniform4fvARB = NULL;
 PFNGLUNIFORM1FVARBPROC p_glUniform1fvARB = NULL;
 PFNGLGETUNIFORMLOCATIONARBPROC p_glGetUniformLocationARB = NULL;
 PFNGLGETINFOLOGARBPROC p_glGetInfoLogARB = NULL;
+PFNGLVERTEXATTRIBPOINTERARBPROC p_glVertexAttribPointerARB = NULL;
+PFNGLENABLEVERTEXATTRIBARRAYARBPROC p_glEnableVertexAttribArrayARB = NULL;
+PFNGLDISABLEVERTEXATTRIBARRAYARBPROC p_glDisableVertexAttribArrayARB = NULL;
+PFNGLBINDATTRIBLOCATIONARBPROC p_glBindAttribLocationARB = NULL;
 
 // Declarations
 void GLEXT_LoadFunctions( void );
@@ -423,6 +427,10 @@ void GLEXT_LoadFunctions( void )
         p_glUniform1fvARB = (PFNGLUNIFORM1FVARBPROC )OGLGetProcAddress("glUniform1fvARB");
         p_glGetUniformLocationARB = (PFNGLGETUNIFORMLOCATIONARBPROC )OGLGetProcAddress("glGetUniformLocationARB");
         p_glGetInfoLogARB = (PFNGLGETINFOLOGARBPROC)OGLGetProcAddress("glGetInfoLogARB");
+        p_glVertexAttribPointerARB = (PFNGLVERTEXATTRIBPOINTERARBPROC)OGLGetProcAddress("glVertexAttribPointerARB");
+        p_glEnableVertexAttribArrayARB = (PFNGLENABLEVERTEXATTRIBARRAYARBPROC)OGLGetProcAddress("glEnableVertexAttribArrayARB");
+        p_glDisableVertexAttribArrayARB = (PFNGLDISABLEVERTEXATTRIBARRAYARBPROC)OGLGetProcAddress("glDisableVertexAttribArrayARB");
+        p_glBindAttribLocationARB = (PFNGLBINDATTRIBLOCATIONARBPROC)OGLGetProcAddress("glBindAttribLocationARB");
 
         if(!p_glDeleteObjectARB
             || !p_glGetHandleARB
@@ -440,6 +448,10 @@ void GLEXT_LoadFunctions( void )
             || !p_glUniform1fvARB
             || !p_glGetUniformLocationARB
             || !p_glGetInfoLogARB
+            || !p_glVertexAttribPointerARB
+            || !p_glEnableVertexAttribArrayARB
+            || !p_glDisableVertexAttribArrayARB
+            || !p_glBindAttribLocationARB
         )
         {
             LOGE(INIT, "canno get proc addr for shader functions.\n");

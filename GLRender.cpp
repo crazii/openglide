@@ -937,24 +937,20 @@ static void Render_Internal_DrawPrimitivesShader()
 {
     OGLShaders_Apply();
 
-    glVertexPointer(2, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].x);
-    glColorPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].r);
-    glNormalPointer(GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].ooz);
+    p_glVertexAttribPointerARB(SHADER_ATTRIB_XYZ, 2, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].x);
+    p_glVertexAttribPointerARB(SHADER_ATTRIB_RGB, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].r);
+    p_glVertexAttribPointerARB(SHADER_ATTRIB_OOZ_A_OOW, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].ooz);
 
     //LOGD(DEFAULT, "dp: %d rgb[0]=%f %f %f\n", OGLRender.VertexCount, OGLRender.glideDrawVertices[0].r, OGLRender.glideDrawVertices[0].g, OGLRender.glideDrawVertices[0].b);
     //LOGD(DEFAULT, "dp: %d xy=%f %f\n", OGLRender.VertexCount, OGLRender.glideDrawVertices[0].x, OGLRender.glideDrawVertices[0].y);
 
-    if(OpenGL.ActiveTMUs)
+    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
-        glEnableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
-        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        {
-            p_glClientActiveTexture(GL_TEXTURE0_ARB+i); //OpenGL 1.3 function or ext
-            glTexCoordPointer(3, GL_FLOAT, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
-        }
+        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_TMUVTX0+i);
+        p_glVertexAttribPointerARB(SHADER_ATTRIB_TMUVTX0+i, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
     }
-    else
-        glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
+    for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
+        p_glDisableVertexAttribArrayARB(SHADER_ATTRIB_TMUVTX0+j);
 
     if(!OGLRender.indices)
         glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);

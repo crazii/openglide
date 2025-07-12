@@ -10,7 +10,6 @@
 #define PROGRAM_COUNT 3 // 0: no tex, 1: TMU1, 2: TMU2
 #endif
 
-#if OG_VERTEX_ATTRIB
 //vertex attributes have to be used for GLIDE3,
 //because q(oow), z, w, a(color alpha), w[n] (texcoords) could be sepeareted streams at any offsets (defined by vertexlayout).
 //if vertex attributes not used, gl_Normal, gl_SecondaryColor, gl_FogCoord could be used for q, w, a, z, and
@@ -18,11 +17,18 @@
 //extensions and may not be available.
 //The best way is to use vertex attributes.
 
+#ifdef GLIDE3
 #error not implemented.
 const char attributes[] =
 "";
+#else
+const char attributes[] =
+"attribute vec2 position; \n"
+"attribute vec3 color; \n"
+"attribute vec3 ooz_a_oow; \n"
+"attribute vec3 stq0; \n"
+"attribute vec3 stq1; \n";
 #endif
-
 
 const char uniforms[] =
 "uniform vec4 stwdiff0; \n"
@@ -87,12 +93,6 @@ const char varyings[] =
 "#endif //TMU >= 2 \n"
 "#endif //TMU >= 1 \n";
 
-#if OG_VERTEX_ATTRIB
-#error not implemented.
-#else
-
-//gl_Normal.xyz = [ooz, a, oow]
-
 //Note: clamp is used to fix invalid inputs (NaN etc.), usually unused rgba for color/alpha combine, or unused oow/tmuvtx.
 //because they're not used, clients may not init them, but the shader here always use them for caclulation.
 //previously witout shaders, the inavlid inputs will be skipped in CPU (i.e. color combines functions), now it has to be done in shader.
@@ -100,20 +100,20 @@ const char varyings[] =
 const char vs2x[] =
 "//#version 110 \n"
 "void main() { \n"
-"    misc.x = clamp(gl_Normal.x * 0.0000152590219, 0.0, 1.0); \n" //iterated z
-"    misc.z = clamp(gl_Normal.z, 0.000001, 1.0); \n" //temp oow
+"    misc.x = clamp(ooz_a_oow.x * 0.0000152590219, 0.0, 1.0); \n" //iterated z
+"    misc.z = clamp(ooz_a_oow.z, 0.000015259021896696421759365224689097, 1.0); \n" //temp oow
 "    misc.y = 1.0 / misc.z; //W \n" //for table fog
-"    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.003921568627451; \n" // rgba/255
+"    vcolor = vec4(color.rgb, ooz_a_oow.y) * 0.003921568627451; \n" // rgba/255
 "    vcolor = clamp(vcolor, vec4(0.0,0.0,0.0,0.0), vec4(1.0,1.0,1.0,1.0)); \n"
 "    gl_Position.xy = (gl_Vertex.xy - 786432.0*step(4096.0, gl_Vertex.x) ) * viewport.xy + viewport.zw; \n"
 "    gl_Position.z = mix((1.0-2.0*misc.z), (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
-"    texcoord0.w = mix(misc.z, clamp(gl_MultiTexCoord0.z, -999999999.0*stwdiff0.x, 999999999.0*stwdiff0.x), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0 = vec4(stq0.xy*wh0.xy, 0.0, 1.0);  \n"
+"    texcoord0.w = mix(misc.z, clamp(stq0.z, -999999999.0*stwdiff0.x, 999999999.0*stwdiff0.x), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(mix(gl_MultiTexCoord0.xy, clamp(gl_MultiTexCoord1.xy, vec2(-999999999.0, -999999999.0)*stwdiff1.y, vec2(999999999.0, 999999999.0)*stwdiff1.y), stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = mix(misc.z, clamp(gl_MultiTexCoord1.z, -999999999.0*stwdiff1.x, 999999999.0*stwdiff1.x), stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4(mix(stq0.xy, clamp(stq1.xy, vec2(-999999999.0, -999999999.0)*stwdiff1.y, vec2(999999999.0, 999999999.0)*stwdiff1.y), stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = mix(misc.z, clamp(stq1.z, -999999999.0*stwdiff1.x, 999999999.0*stwdiff1.x), stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 2\n"
 "#endif //TMU >= 1\n"
 "} \n";
@@ -143,7 +143,6 @@ const char vs3x[] =
 "#endif //TMU >= 2\n"
 "#endif \n"
 "} \n";
-#endif
 
 //the fragment shader is shared by glide2x & glide3x
 const char fs[] =
@@ -238,12 +237,7 @@ const char fs[] =
 "   float fogf = dot( vec4(vcolor.a, misc.x, tablef, 0), fog_option); \n"
 "   oColor.rgb = mix(oColor.rgb, fog_color.rgb, fogf); \n"
 
-//"   gl_FragColor = vec4(texcoord0.xy, 0, texture2D(tex0, texcoord0.xy/texcoord0.w).a);\n"
-//"   gl_FragColor = texture2D(tex0, texcoord0.xy/texcoord0.w); \n"
 "   gl_FragColor = oColor; \n"
-//"    gl_FragColor = vec4(1.0-local1.aaa, 1); \n"
-//"#if TMU == 2 \n   gl_FragColor = vec4(other2.rgb, 1); \n #else\n gl_FragColor = oColor;\n  #endif\n"
-//"#if TMU == 1 \n   gl_FragColor = vec4(texcolor.rgb, 1); \n #else\n gl_FragColor = oColor;\n  #endif\n"
 "} \n";
 
 struct GLProgram
@@ -322,6 +316,7 @@ void OGLShaders_Init()
         char* sp = buff;
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", i);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", attributes);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs2x);
@@ -358,6 +353,10 @@ void OGLShaders_Init()
         programs[i].Handle = p;
         programs[i].ActiveTMU = i;
 
+        p_glBindAttribLocationARB(p, SHADER_ATTRIB_XYZ, "position");
+        p_glBindAttribLocationARB(p, SHADER_ATTRIB_RGB, "color");
+        p_glBindAttribLocationARB(p, SHADER_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
+
         p_glUseProgramObjectARB(p);
         programs[i].STWDiffLoc[0] = p_glGetUniformLocationARB(p, "stwdiff0"); //i=0
         for(int j = 0; j < i; ++j)
@@ -379,6 +378,9 @@ void OGLShaders_Init()
             GLint texloc = p_glGetUniformLocationARB(p, buff);
             LOGD(INIT, "shader %d tex%d loc: %d\n", i, j, texloc);
             p_glUniform1iARB(texloc, j);
+
+            snprintf(buff, sizeof(buff)-1, "stq%d", j);
+            p_glBindAttribLocationARB(p, SHADER_ATTRIB_TMUVTX0+j, buff);
         }
 
         programs[i].Viewport = p_glGetUniformLocationARB(p, "viewport");
