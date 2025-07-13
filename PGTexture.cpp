@@ -663,11 +663,11 @@ bool PGTexture::MakeReady( void )
     #endif
                 break;
                 
-            case GR_TEXFMT_8BIT: //GR_TEXFMT_RGB_332
+            case GR_TEXFMT_RGB_332: //GR_TEXFMT_RGB_332
                 OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_BYTE_3_3_2_EXT, data );
                 break;
                 
-            case GR_TEXFMT_16BIT: //GR_TEXFMT_ARGB_8332:
+            case GR_TEXFMT_ARGB_8332: //GR_TEXFMT_ARGB_8332:
                 Convert8332to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
                 break;
