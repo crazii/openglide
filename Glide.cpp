@@ -97,9 +97,9 @@ void InitLib( void )
     CFG_AddInt("render.PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
         "Only needed if your desktop color is 16 bit.", 1);
     CFG_AddInt("texture.GenMipMaps", "Generate mipmaps if games don't provide them (legacy support).\n"
-        "Disabling mipmaps may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
+        "Disabling it may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
     //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
-    CFG_AddInt("texture.Wrap565to5551", "Use 5551 texture format if your HW doesn't support RGB565 (legacy support).", 0);
+    CFG_AddInt("texture.Wrap565to5551", "Use 5551 texture format if your HW doesn't support RGB565 (legacy support).", 1);
     snprintf(buff, sizeof(buff)-1, "Texture memory size (MB) for each TMU, range [%d-%d], recommended: %d.",OG_MIN_TMU_BUFFER, OG_MAX_TMU_BUFFER, OG_DEF_TMU_BUFFER);
     CFG_AddInt("glide.tmumemMB", buff, OG_DEF_TMU_BUFFER);
     snprintf(buff, sizeof(buff)-1, "Framebuffer memory size (MB), range [%d-%d], recommended: %d.", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER, OG_DEF_FRAME_BUFFER);
@@ -108,7 +108,7 @@ void InitLib( void )
     snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d. (4 may not be recognized by games).", OG_NUM_TMU, OG_DEF_TMU);
     CFG_AddInt("glide.TMUs", buff, OG_DEF_TMU);
     CFG_AddInt("glide.UMA", "Enable UMA configuration, framebuffer/TMUs memory are in a unified space (glide3x only) .", 1);
-    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks may cause black screens on some games.\n"
+    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks. May cause black screens on some games.\n"
         "needs log channel 'gldbg' enabled.", 0);
 
     //verify existed config
@@ -434,7 +434,7 @@ void EnableGLTexture(int tmu, bool enable)
     LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }
 
-void UpdateProjectionViewport(bool scissor)
+void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
 {
     #ifdef GLIDE3
     bool clipspace = (Glide.State.v3.CS == GR_CLIP_COORDS);
@@ -445,7 +445,7 @@ void UpdateProjectionViewport(bool scissor)
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        //if(!GLExt.ShaderSupported) //temp fix for lfb
+        if(!GLExt.ShaderSupported || force_ignoreshaer) //temp fix for lfb
         {
             glMatrixMode( GL_PROJECTION );
             glLoadIdentity();
@@ -470,7 +470,7 @@ void UpdateProjectionViewport(bool scissor)
     }
     else
     {
-        //if(!GLExt.ShaderSupported)
+        if(!GLExt.ShaderSupported || force_ignoreshaer)
         {
             glMatrixMode( GL_PROJECTION );
             glLoadIdentity();
@@ -493,5 +493,6 @@ void UpdateProjectionViewport(bool scissor)
                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
     }
 
-    OGLShaders_UpdateUniform(SU_VIEWPORT);
+    if(!force_ignoreshaer)
+        OGLShaders_UpdateUniform(SU_VIEWPORT);
 }

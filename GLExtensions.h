@@ -13,6 +13,10 @@
 #ifndef __GLEXTENSIONS__
 #define __GLEXTENSIONS__
 
+#include "sdk2_3dfx.h"
+#include "sdk2_glide.h"
+#include <GL/gl.h>
+
 #ifdef _MSC_VER
 #include "glext.h"
 #else

@@ -17,8 +17,13 @@
 #include "PGTexture.h"
 #include "OGLShaders.h"
 
-#define BLUE_SCREEN             (0x07FF)
+//changed for fast memset. the highbye and lowbyte MUST be equal
+//which works for memset and FxU16 compare.
+#define BLUE_SCREEN             (0x1F1F)
+
 #define PIXELPIPELINE_STENCIL   1
+
+#define LFB_MAX_TEX             2
 
 struct BufferStruct
 {
@@ -34,6 +39,7 @@ class FakePGTexture : public PGTexture
 {
 public:
     FakePGTexture(int tmu, TexDB* db) :PGTexture(tmu,db) {m_valid = false;}
+    void Init(int w, int h) {m_wAspect = 1.0f/w; m_hAspect = 1.0f/h;}
 };
 
 static FxU32                   GlideWindowTotalPixels;
@@ -54,11 +60,123 @@ static FxU32                   LFB_Stride; //stride in FxU16, not in bytes
 
 static FxU16 constDepth = 0;
 static GrAlpha_t constAlpha = 0xFF;
-static FakePGTexture* fake_tex;
+static FakePGTexture* fake_tex[2];
 
+FxU32 ReadTexWidth;
+FxU32 ReadTexHeight;
 GLuint LFB_ReadTexture565;
 GLuint LFB_ReadTextureDepth;
 GLenum LFB_TextureFilter = GL_NEAREST;
+
+GLuint LFB_ShaderTexture565;
+GLProgram LFB_ShaderProgram;
+GLProgram LFB_ShaderProgramPipeline;
+bool LFB_UseShader;
+
+
+struct LfbLockState
+{
+    GLint viewports[4];
+    GLboolean texenable[LFB_MAX_TEX];
+    GLuint texbinding[LFB_MAX_TEX];
+    GLint texenv;
+    GLboolean scissor;
+    GLboolean depthtest;
+
+    int lockcount;
+    void Save()
+    {
+        if(++lockcount == 1)
+        {
+            glMatrixMode(GL_PROJECTION);
+            glPushMatrix();
+            glMatrixMode(GL_TEXTURE);
+            glPushMatrix();
+
+            glGetIntegerv(GL_VIEWPORT, viewports);
+            glGetBooleanv(GL_SCISSOR_TEST, &scissor);
+            glGetBooleanv(GL_DEPTH_TEST, &depthtest);
+            glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, &texenv);
+
+            glGetBooleanv(GL_TEXTURE_2D, &texenable[0]);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&texbinding[0]);
+            if(GLExt.MultiTexCount > 1)
+            {
+                for(int i = 1; i <  LFB_MAX_TEX; ++i)
+                {
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB+i);
+                    glGetBooleanv(GL_TEXTURE_2D, &texenable[i]);
+                    glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&texbinding[i]);
+                }
+                p_glActiveTextureARB(GL_TEXTURE0_ARB);
+            }
+        }
+    }
+
+    void Restore()
+    {
+        if(!DstBuffer.Lock && !SrcBuffer.Lock)
+        {
+            glMatrixMode(GL_TEXTURE);
+            glPopMatrix();
+            glMatrixMode(GL_PROJECTION);
+            glPopMatrix();
+            glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
+            if(scissor)
+                glEnable(GL_SCISSOR_TEST);
+            else
+                glDisable(GL_SCISSOR_TEST);
+            if(depthtest)
+                glEnable(GL_DEPTH_TEST);
+            else
+                glDisable(GL_DEPTH_TEST);
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, texenv);
+            glBindTexture(GL_TEXTURE_2D, texbinding[0]);
+            if(texenable[0])
+                glEnable(GL_TEXTURE_2D);
+            else
+                glDisable(GL_TEXTURE_2D);
+
+            if(GLExt.MultiTexCount > 1)
+            {
+                for(int i = 1; i <  LFB_MAX_TEX; ++i)
+                {
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB+i);
+                    glBindTexture(GL_TEXTURE_2D, texbinding[i]);
+                    if(texenable[i])
+                        glEnable(GL_TEXTURE_2D);
+                    else
+                        glDisable(GL_TEXTURE_2D);
+                }
+                p_glActiveTextureARB(GL_TEXTURE0_ARB);
+            }
+
+            glStencilMask(0);
+            glDisable(GL_STENCIL_TEST);
+
+            if(OpenGL_IsAlphaTest_Enable())
+                glEnable(GL_ALPHA_TEST);
+            else
+                glDisable(GL_ALPHA_TEST);
+            if(OpenGL.Blend)
+                glEnable(GL_BLEND);
+            else
+                glDisable(GL_BLEND);
+            glAlphaFunc(OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue);
+            grColorMask(Glide.State.ColorMask, Glide.State.AlphaMask);
+            glDepthMask(OpenGL.DepthBufferWritting);
+            glDrawBuffer(OpenGL.RenderBuffer);
+
+            lockcount = 0;
+        }
+    }
+
+}LFBLockstate;
+
+#ifdef GLIDE3
+void*  LFB_VertexLayout2x;
+void*  LFB_VertexLayoutold;
+#endif
 
 static inline FxU32 int_log2 (FxU32 val) {
     return BSR(val-1);
@@ -66,46 +184,30 @@ static inline FxU32 int_log2 (FxU32 val) {
 
 static void LFB_DrawTexture(float s, float t, float w, float h, bool flip)
 {
-    OGLShaders_Disable(); //temp fix
+    OGLShaders_Disable();
 
     //setup projection and viewport
-    int viewports[4] = {(int)OpenGL.ViewOffsetX, (int)OpenGL.ViewOffsetY, (int)OpenGL.ViewWidth, (int)OpenGL.ViewHeight};
-    glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
     glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight);
 
     glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
     glLoadIdentity();
-    glOrtho(0, 1, 0, 1, -1, 1);
+    glOrtho(-1, 1, flip ? 1 : -1, flip ? -1 : 1, -1, 1);
 
     glMatrixMode(GL_TEXTURE);
-    glPushMatrix();
     glLoadIdentity();
 
-    GLboolean texenable = 0;
-    glGetBooleanv(GL_TEXTURE_2D, &texenable);
-    glEnable(GL_TEXTURE_2D);
-
-    GLint old_tex_env = GL_MODULATE;
-    glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, &old_tex_env);
     glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
 
     glDisable( GL_BLEND );
-    GLboolean scissor;
-    glGetBooleanv(GL_SCISSOR_TEST, &scissor);
     glDisable(GL_SCISSOR_TEST);
     glDisable( GL_ALPHA_TEST );
 
     glDepthMask( GL_FALSE );
-    GLint dt = GL_FALSE;
-    glGetIntegerv(GL_DEPTH_TEST, &dt);
     glDisable( GL_DEPTH_TEST );
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, FALSE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
 
     float minx = 0, miny = 0, maxx = 1.0f, maxy = 1.0f; 
-
     float mint = 0.5f/h, maxt = (t-0.5f)/h;
-    if(flip) {float t = mint; mint = maxt; maxt = t;} //msvc6 has no std::swap
 
     glBegin( GL_QUADS );
         glColor3f( 1.0f, 1.0f, 1.0f );
@@ -122,26 +224,6 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip)
         glTexCoord2f( 0.5f/w, maxt );
         glVertex2f( minx, maxy );
     glEnd( );
-
-    //resstore client states
-    grColorMask(Glide.State.ColorMask, Glide.State.AlphaMask);
-    if(!OpenGL_IsAlphaTest_Enable())
-        glDisable( GL_ALPHA_TEST );
-    if(scissor)
-        glEnable( GL_SCISSOR_TEST );
-    if(OpenGL.Blend)
-        glEnable(GL_BLEND);
-    if(dt)
-        glEnable(GL_DEPTH_TEST);
-
-    glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, old_tex_env );
-    glDepthMask( OpenGL.DepthBufferWritting );
-    if(!texenable)
-        glDisable(GL_TEXTURE_2D);
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
 }
 
 #if 1
@@ -175,9 +257,6 @@ static FxBool LFB_LockImpl(GrBuffer_t buffer, GrOriginLocation_t ori, GLuint glt
         //this is slow compared to using FBO, but should be still faster than CPU.
         //lock depth for read UNTESTED.
 
-        GLuint old;
-        glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
-
         //copy
         glReadBuffer( (buffer == GR_BUFFER_BACKBUFFER || buffer == GR_BUFFER_DEPTHBUFFER || buffer == GR_BUFFER_ALPHABUFFER)
                     ? GL_BACK : GL_FRONT );
@@ -201,8 +280,6 @@ static FxBool LFB_LockImpl(GrBuffer_t buffer, GrOriginLocation_t ori, GLuint glt
             glGetTexImage(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, dest);
         else
             glGetTexImage(GL_TEXTURE_2D, 0, format, type, dest);
-        glDrawBuffer(OpenGL.RenderBuffer);
-        glBindTexture(GL_TEXTURE_2D, old);
     }
     else
     {
@@ -354,12 +431,11 @@ void LFB_Open()
     OpenGLWindowTotalPixels = (FxU32)( OpenGL.ViewWidth * OpenGL.ViewHeight );
     GlideWindowTotalPixels = Glide.WindowWidth * Glide.WindowHeight;
 
-
     LFBTextureWidth = OpenGL.ViewWidth;
     LFBTextureHeight = OpenGL.ViewHeight;
 
-    FxU32 ReadTexWidth = Glide.WindowWidth;
-    FxU32 ReadTexHeight = Glide.WindowHeight;
+    ReadTexWidth = Glide.WindowWidth;
+    ReadTexHeight = Glide.WindowHeight;
     //handling NPOT
     if(!GLExt._GL_ARB_texture_non_power_of_two)
     {
@@ -378,6 +454,8 @@ void LFB_Open()
 
     assert(LFB_Size <= OpenGLWindowTotalPixels);
     //LOGD(INIT|LFB|DEFAULT, "lfb src=%x dest=%x\n", LFB_Data, LFB_Backup);
+    memset(LFB_Data, BLUE_SCREEN, LFB_Size*sizeof(FxU16));
+    memset(LFB_Backup, BLUE_SCREEN, LFB_Size*sizeof(FxU16));
 
     // Just checking
     if ( ( !LFB_Data ) || ( !LFB_Backup ) || ( !tmpBuf ) )
@@ -409,9 +487,24 @@ void LFB_Open()
 
     glGenTextures(1, &LFB_ReadTexture565);
     glBindTexture( GL_TEXTURE_2D, LFB_ReadTexture565 );
-    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL );
+    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Backup );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+
+    if(GLExt.ShaderSupported)
+    {
+        OGLShader_GenLFBProgram(&LFB_ShaderProgram, &LFB_ShaderProgramPipeline, LFB_MAX_TEX);
+        LFB_UseShader = (LFB_ShaderProgram.Handle != 0 && LFB_ShaderProgramPipeline.Handle != 0);
+
+        if(LFB_UseShader)
+        {
+            glGenTextures(1, &LFB_ShaderTexture565);
+            glBindTexture( GL_TEXTURE_2D, LFB_ShaderTexture565 );
+            glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL );
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+        }
+    }
 
     glGenTextures(1, &LFB_ReadTextureDepth);
     glBindTexture( GL_TEXTURE_2D, LFB_ReadTextureDepth );
@@ -421,10 +514,35 @@ void LFB_Open()
 
     glBindTexture( GL_TEXTURE_2D, 0 );
 
-    for(FxU32 i = 0; i < LFB_Size; ++i)
-        LFB_Data[i] = LFB_Backup[i] = BLUE_SCREEN;
+    fake_tex[0] = new FakePGTexture(0, TexDB_Instance);
+    fake_tex[0]->Init(ReadTexWidth, ReadTexHeight);
+    fake_tex[1] = new FakePGTexture(1, TexDB_Instance);
+    fake_tex[1]->Init(ReadTexWidth, ReadTexHeight);
 
-    fake_tex = new FakePGTexture(0, TexDB_Instance);
+#ifdef GLIDE3
+    int layoutsize = 0;
+    grGet(GR_GLIDE_VERTEXLAYOUT_SIZE, sizeof(layoutsize), &layoutsize);
+    LFB_VertexLayout2x = malloc(layoutsize);
+    LFB_VertexLayoutold = malloc(layoutsize);
+    if(!LFB_VertexLayoutold || !LFB_VertexLayout2x)
+    {
+        ReportError("failed to allocate memory");
+        exit(1);
+    }
+    grGlideGetVertexLayout(LFB_VertexLayoutold);
+
+    grReset(GR_VERTEX_PARAMETER);
+    grVertexLayout(GR_PARAM_XY, 0, GR_PARAM_ENABLE);
+    grVertexLayout(GR_PARAM_RGB, offsetof(GrVertex, r), GR_PARAM_ENABLE);
+    grVertexLayout(GR_PARAM_Z, offsetof(GrVertex,z), GR_PARAM_ENABLE);
+    grVertexLayout(GR_PARAM_A, offsetof(GrVertex,a), GR_PARAM_ENABLE);
+    grVertexLayout(GR_PARAM_Q, offsetof(GrVertex,oow), GR_PARAM_ENABLE);
+    grVertexLayout(GR_PARAM_ST0, offsetof(GrVertex,tmuvtx[0].sow), GR_PARAM_ENABLE);
+    grVertexLayout(GR_PARAM_Q0, offsetof(GrVertex,tmuvtx[0].oow), GR_PARAM_ENABLE);
+
+    grGlideGetVertexLayout(LFB_VertexLayout2x);
+    grGlideSetVertexLayout(LFB_VertexLayoutold);
+#endif
 }
 
 void LFB_Close()
@@ -433,14 +551,28 @@ void LFB_Close()
     glDeleteTextures(1, &LFBDepthTexture);
     glDeleteTextures(1, &LFB_ReadTexture565);
     glDeleteTextures(1, &LFB_ReadTextureDepth);
+    if(LFB_UseShader)
+    {
+        glDeleteTextures(1, &LFB_ShaderTexture565);
+        if(LFB_ShaderProgram.Handle)
+            p_glDeleteObjectARB(LFB_ShaderProgram.Handle);
+        if(LFB_ShaderProgramPipeline.Handle)
+            p_glDeleteObjectARB(LFB_ShaderProgramPipeline.Handle);
+    }
 
     delete[] LFB_Data;
     delete[] LFB_Backup;
     LFB_Backup = LFB_Data = NULL;
     delete[] tmpBuf;
     tmpBuf = NULL;
-    delete fake_tex;
-    fake_tex = NULL;
+    delete fake_tex[0];
+    fake_tex[0] = NULL;
+    delete fake_tex[1];
+    fake_tex[1] = NULL;
+#ifdef GLIDE3
+    free(LFB_VertexLayout2x);
+    free(LFB_VertexLayoutold);
+#endif
 }
 
 //*************************************************
@@ -502,6 +634,8 @@ grLfbLock( GrLock_t dwType,
         if(dwBuffer == GR_BUFFER_DEPTHBUFFER) //texture to depth needs special shader
             return FXFALSE;
 
+        LFBLockstate.Save();
+
         if(SrcBuffer.Lock)
             memcpy(LFB_Backup, LFB_Data, LFB_Stride*sizeof(FxU16)*Glide.WindowHeight);
 
@@ -514,13 +648,15 @@ grLfbLock( GrLock_t dwType,
     }
     else
     {
-        //Note: for read buffer, the format always are RGB565 (or BGR565, depend on the choosed colorformat on init)
+        LFBLockstate.Save();
 
+        //Note: for read buffer, the format always are RGB565 (or BGR565, depend on the choosed colorformat on init)
         if(!DstBuffer.Lock)
         {
             if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Data))
             {
                 LOGW(LFB, "lfb lock failed %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+                LFBLockstate.Restore();
                 return FXFALSE;
             }
         }
@@ -529,6 +665,7 @@ grLfbLock( GrLock_t dwType,
             if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, tmpBuf))
             {
                 LOGW(LFB, "lfb lock failed %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+                LFBLockstate.Restore();
                 return FXFALSE;
             }
             FxU16* tmp = (FxU16*)tmpBuf;
@@ -578,127 +715,169 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             {
                 int idx = i*LFB_Stride+j;
                 if(!DstBuffer.Lock)
-                    LFB_Data[ idx ] = BLUE_SCREEN;
+                    LFB_Data[idx] = BLUE_SCREEN;
                 else
                 {
                     if(LFB_Data[idx] == LFB_Backup[idx])
                         LFB_Data[idx] = BLUE_SCREEN;
-                    LFB_Backup[idx] = BLUE_SCREEN;
                 }
+                LFB_Backup[idx] = BLUE_SCREEN;
             }
-        } 
+        }
+        glBindTexture(GL_TEXTURE_2D, LFB_ReadTexture565);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ReadTexWidth, ReadTexHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Backup);
+        LFBLockstate.Restore();
         return FXTRUE; 
     }
 
     if ( ! DstBuffer.Lock )
         return FXFALSE;
-    
-    FxU32 maxx = 0,
-        maxy = 0,
-        minx = Glide.WindowWidth,
-        miny = Glide.WindowHeight;
+        
+    FxU32 maxx, maxy, minx, miny;
+    float mins, mint, maxs, maxt;
+    float ooz;
+    float oow = 1;
+    if(OpenGL.DepthBufferType == 2)
+        oow = (65535-constDepth)/65535.0f;
+    float texscale_ffp_x, texscale_ffp_y;
 
-    const FxU32 alpha = (OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline) ? ((FxU32)constAlpha<<24) : 0;
-
-    for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
+    glEnable(GL_TEXTURE_2D);
+    if(LFB_UseShader)
     {
-        for(FxU32 x = 0; x < Glide.WindowWidth; ++x)
+        glBindTexture(GL_TEXTURE_2D, LFB_ShaderTexture565);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ReadTexWidth, ReadTexHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Data);
+        
+        p_glActiveTextureARB(GL_TEXTURE0_ARB+1);
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, LFB_ReadTexture565); //read texture should be BLUE_SCREEN if srcbuffer not locked, otherwise it should be the GL frame buffer content
+        p_glActiveTextureARB(GL_TEXTURE0_ARB);
+
+        mins = mint = 0;
+        maxs = (float)Glide.WindowWidth;
+        maxt = (float)Glide.WindowHeight;
+        minx = miny = 0;
+        maxx = Glide.WindowWidth;
+        maxy = Glide.WindowHeight;
+        ooz = constDepth;
+    }
+    else
+    {
+        maxx = maxy = 0;
+        minx = Glide.WindowWidth;
+        miny = Glide.WindowHeight;
+        ooz = constDepth/65535.0f;
+        texscale_ffp_x = 1.0f/(float)LFBTextureWidth;
+        texscale_ffp_y = 1.0f/(float)LFBTextureHeight;
+
+        const FxU32 alpha32 = 0xFF000000;
+
+        for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
         {
-            FxU32 ii = y * LFB_Stride + x;
-
-            if ( LFB_Data[ ii ] != LFB_Backup[ii] )
+            for(FxU32 x = 0; x < Glide.WindowWidth; ++x)
             {
-                if ( x > maxx ) maxx = x;
-                if ( y > maxy ) maxy = y;
-                if ( x < minx ) minx = x;
-                if ( y < miny ) miny = y;
+                FxU32 ii = y * LFB_Stride + x;
 
-                tmpBuf[ ii ] = alpha                       |  // A
-                ( LFB_Data[ ii ] & 0x001F ) << 19 |  // B
-                ( LFB_Data[ ii ] & 0x07E0 ) << 5  |  // G
-                ( LFB_Data[ ii ] >> 8 );             // R
-                
-                if(!SrcBuffer.Lock)
-                    LFB_Data[ ii ] = BLUE_SCREEN;
-            } else
-                tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha);
-            
-            if(SrcBuffer.Lock)
-                LFB_Backup[ii] = BLUE_SCREEN;
+                if ( LFB_Data[ ii ] != LFB_Backup[ii] )
+                {
+                    if ( x > maxx ) maxx = x;
+                    if ( y > maxy ) maxy = y;
+                    if ( x < minx ) minx = x;
+                    if ( y < miny ) miny = y;
+
+                    tmpBuf[ ii ] = alpha32            |  // A
+                    ( LFB_Data[ ii ] & 0x001F ) << 19 |  // B
+                    ( LFB_Data[ ii ] & 0x07E0 ) << 5  |  // G
+                    ( LFB_Data[ ii ] >> 8 );             // R
+                } else
+                    tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha32);
+            }
+        }
+
+        if(maxx >= minx)
+        {
+            FxU32 ysize = maxy - miny + 1;
+            glBindTexture( GL_TEXTURE_2D, LFBTexture );
+            glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
+                GL_UNSIGNED_BYTE, tmpBuf + ( miny * Glide.WindowWidth ) );
+
+            //Note: add half texel offset to avoid bilinear bleeding
+            mins = (float)(minx+0.5f);
+            maxs = (float)(maxx-0.5f);
+            mint = 0.5f;
+            maxt = (float)(ysize-0.5f);
         }
     }
 
+    if(!SrcBuffer.Lock)
+        memset(LFB_Data, BLUE_SCREEN, LFB_Size*sizeof(FxU16));
+
     //LOGD(LFB, "minx=%d maxx=%d miny=%d maxy=%d\n", minx, maxx, miny, maxy);
 
-    if ( maxx >= minx )
+    if(!(maxx >= minx || LFB_UseShader))
     {
-        //maxx++; maxy++;
-        FxU32 ysize = maxy - miny + 1;
+        LOGW(LFB, "lfb write lock without writes.\n");
+        DstBuffer.Lock = false;
+        LFBLockstate.Restore();
+        return FXTRUE;
+    }       
 
-        RenderDrawPrimitives();
+    glDrawBuffer( DstBuffer.Buffer == GR_BUFFER_BACKBUFFER
+            ? GL_BACK : GL_FRONT );
 
-        GLuint old;
-        glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&old); 
-        GLboolean texenable = 0;
-        glGetBooleanv(GL_TEXTURE_2D, &texenable);
-        glEnable(GL_TEXTURE_2D);
-
-        glBindTexture( GL_TEXTURE_2D, LFBTexture );
-        glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
-            GL_UNSIGNED_BYTE, tmpBuf + ( miny * Glide.WindowWidth ) );
-        
-        GLint old_tex_env = GL_MODULATE;
-        glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, &old_tex_env);
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
-
-        glDrawBuffer( DstBuffer.Buffer == GR_BUFFER_BACKBUFFER
-                ? GL_BACK : GL_FRONT );
-
-        glMatrixMode(GL_TEXTURE);
-        glPushMatrix();
-        glLoadIdentity();
+    //LOGD(LFB, "uv: %f %f %f %f, rect %d %d %d %d\n", mins, maxs, mint, maxt, minx, miny, maxx, maxy);
+    GrVertex vtx[4] = 
+    {
+        {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {mins,mint,1, mins, mint, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)maxx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {maxs,mint,1, maxs, mint, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)maxx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {maxs,maxt,1, maxs, maxt, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {mins,maxt,1, mins, maxt, 1}, /*GrTmuVertex tmuvtx*/},
+    };
 
     //Note: although the pixel pipline includes color & alpha combine,
     //when using LFB, the color & alpha combine is NOT applied.
     //only depth test, alpha test & blend, chroma key and fog are applied.
-    //and alpha/test will not be written except there is LFB buffer with alpha and depth.
-#if OG_LFB_PIXELPIPELINE            
-        if(DstBuffer.PixelPipeline)
+    //and alpha/depth will not be written except there is LFB buffer with alpha and depth.
+    bool pipeline = (OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline);        
+    if(pipeline)
+    {
+        //stencil only available in 32 bit color depth.
+        if(!LFB_UseShader)
         {
-            float mins = (float)(minx+0.5f)/LFBTextureWidth, maxs = (float)(maxx-0.5f)/LFBTextureHeight;
-            float mint = 0.5f/LFBTextureWidth, maxt = (float)(ysize-0.5f)/LFBTextureHeight;
+#if PIXELPIPELINE_STENCIL
+            OGLShaders_Disable();
+            UpdateProjectionViewport(false, true);
 
-            //LOGD(LFB, "uv: %f %f %f %f, rect %d %d %d %d\n", mins, maxs, mint, maxt, minx, miny, maxx, maxy);
-
-            //stencil only available in 32 bit color depth. TODO: need a shader to discard a magic color for unwritten area.
-#if PIXELPIPELINE_STENCIL && !defined(GLIDE3)
             glEnable(GL_STENCIL_TEST);
             glStencilMask(0xFF);
 
             //temporarily alter alpha test to write stencil
-            glAlphaFunc( GL_EQUAL, constAlpha * D1OVER255 );
+            glAlphaFunc( GL_EQUAL, 1.0f );
             glEnable( GL_ALPHA_TEST );
+            glDisable(GL_DEPTH_TEST);
 
             glStencilFunc(GL_ALWAYS, 1, 0xFF);
             glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
             glClear(GL_STENCIL_BUFFER_BIT);
             glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-            glDepthMask(GL_FALSE); //lfb color writes don't write depth
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+            glMatrixMode(GL_TEXTURE);
+            glLoadIdentity();
+            glScaled(texscale_ffp_x, texscale_ffp_y, 1.0f);
+
             //write stencil directly
             glBegin( GL_QUADS );
-                glColor3f( 1.0f, 1.0f, 1.0f );
+                glColor4f( 1.0f, 1.0f, 1.0f, 1.0f);
+                glTexCoord2f( vtx[0].tmuvtx[0].sow, vtx[0].tmuvtx[0].tow);
+                glVertex2f( vtx[0].x, vtx[0].y);
 
-                glTexCoord2f( mins, mint );
-                glVertex2f( minx, miny );
+                glTexCoord2f( vtx[1].tmuvtx[0].sow, vtx[1].tmuvtx[0].tow);
+                glVertex2f( vtx[1].x, vtx[1].y);
 
-                glTexCoord2f( maxs, mint );
-                glVertex2f( maxx, miny );
+                glTexCoord2f( vtx[2].tmuvtx[0].sow, vtx[2].tmuvtx[0].tow);
+                glVertex2f( vtx[2].x, vtx[2].y);
 
-                glTexCoord2f( maxs, maxt );
-                glVertex2f( maxx, maxy );
-
-                glTexCoord2f( mins, maxt );
-                glVertex2f( minx, maxy );
+                glTexCoord2f( vtx[3].tmuvtx[0].sow, vtx[3].tmuvtx[0].tow);
+                glVertex2f( vtx[3].x, vtx[3].y);
             glEnd( );
 
             //restore pipeline alpha test
@@ -706,119 +885,92 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             if(!OpenGL_IsAlphaTest_Enable())
                 glDisable( GL_ALPHA_TEST );
             //restore pipeline color mask
-            grColorMask(Glide.State.ColorMask, 0); //lfb color writes don't alpha
+            grColorMask(Glide.State.ColorMask, 0); //lfb color writes don't write alpha
+            //restore pipeline depth test
+            if(Glide.State.DepthBufferMode != GR_DEPTHBUFFER_DISABLE)
+                glEnable(GL_DEPTH_TEST);
 
             glStencilFunc(GL_EQUAL, 1, 0xFF);
             glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
 #endif //PIXELPIPELINE_STENCIL
-
-            float oow = 1;
-            if(OpenGL.DepthBufferType == 2)
-                oow = (65535-constDepth)/65535.0f;
-
-            //mins = minx+0.5f; mint = 0.5f; maxs = maxx-0.5f; maxt = ysize-0.5f; //not need alter this, now use texture matrices but fake pgtexture skipped.
-
-            #ifndef GLIDE3
-            //since GL state is not altered, so draw a quad will work for alph test/blend and depth test, but it will skip the chroma key emulation and fog.
-            GrVertex vtx[4] = 
-            {
-                {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                {(float)maxx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,mint,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                {(float)maxx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {maxs,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-                {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, constDepth/65535.0f /*ooz*/, 255 /*alpha*/, oow /*oow*/, {mins,maxt,1, 0, 0, 1}, /*GrTmuVertex tmuvtx*/},
-            };
-            #else
-            //needs setup layout.
-            #error not implemented.
-            #endif
-
-            //call grDraw polygon or triangles with LFBTexture
-            int tmu_count = OpenGL.ActiveTMUs; //only alter the texture bindings, nothing else changed in the pixel pipline.
-            OpenGL.ActiveTMUs = 1;
-            PGTexture* TMU0 = Textures[0];
-            Textures[0] = fake_tex;
-
-            int indices[] = {0, 1, 2, 3,};
-            #ifndef GLIDE3
-            grDrawPlanarPolygon(4, indices, vtx); //draw applying the pixel pipeline
-            RenderDrawPrimitives();
-            #else
-            #endif
-
-            if ( DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
-            {
-                glFlush( );
-            }
-#if PIXELPIPELINE_STENCIL && !defined(GLIDE3)
-            glStencilMask(0);
-            glDisable(GL_STENCIL_TEST);
-#endif //PIXELPIPELINE_STENCIL
-            OpenGL.ActiveTMUs = tmu_count;
-            Textures[0] = TMU0;
         }
-        else
-#endif //OG_LFB_PIXELPIPELINE
-        {
-            OGLShaders_Disable();
-            
-            // Draw a textured quad
-            glDisable( GL_BLEND );
-            GLboolean scissor;
-            glGetBooleanv(GL_SCISSOR_TEST, &scissor);
-            glDisable(GL_SCISSOR_TEST);
-
-            glAlphaFunc( GL_EQUAL, 0 );
-            glEnable( GL_ALPHA_TEST );
-
-            glDepthMask( GL_FALSE );
-            GLint dt = GL_FALSE;
-            glGetIntegerv(GL_DEPTH_TEST, &dt);
-            glDisable( GL_DEPTH_TEST );
-            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, FALSE);
-
-            glBegin( GL_QUADS );
-                glColor3f( 1.0f, 1.0f, 1.0f );
-                //Note: add half texel offset to avoid bilinear bleeding
-                glTexCoord2f( (float)(minx+0.5f)/LFBTextureWidth, 0.5f/LFBTextureHeight );
-                glVertex2f( (float)minx, (float)miny );
-
-                glTexCoord2f((float)(maxx-0.5f)/LFBTextureWidth, 0.5f/LFBTextureHeight );
-                glVertex2f( (float)maxx, (float)miny );
-
-                glTexCoord2f( (float)(maxx-0.5f)/LFBTextureWidth, (float)(ysize-0.5f)/LFBTextureHeight );
-                glVertex2f( (float)maxx, (float)maxy );
-
-                glTexCoord2f( (float)(minx+0.5f)/LFBTextureWidth, (float)(ysize-0.5f)/LFBTextureHeight );
-                glVertex2f( (float)minx, (float)maxy );
-            glEnd( );
-
-            if ( DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
-            {
-                glFlush( );
-            }
-            //resstore client states
-            glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
-            grColorMask(Glide.State.ColorMask, Glide.State.AlphaMask);
-            if(!OpenGL_IsAlphaTest_Enable())
-                glDisable( GL_ALPHA_TEST );
-            if(scissor)
-                glEnable( GL_SCISSOR_TEST );
-            if(OpenGL.Blend)
-                glEnable(GL_BLEND);
-            if(dt)
-                glEnable(GL_DEPTH_TEST);
-        }
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, old_tex_env );
-        glDrawBuffer( OpenGL.RenderBuffer );
-        glDepthMask( OpenGL.DepthBufferWritting );
-        glBindTexture( GL_TEXTURE_2D, old );
-        if(!texenable)
-            glDisable(GL_TEXTURE_2D);
-        glPopMatrix();
     }
     else
-        LOGW(LFB, "lfb write lock without writes.\n");
+    {
+        glDisable( GL_BLEND );
+        glDisable(GL_SCISSOR_TEST);
+
+        if(!LFB_UseShader && !pipeline)
+        {
+            glAlphaFunc( GL_EQUAL, 1.0f );
+            glEnable( GL_ALPHA_TEST );
+        }
+
+        glDisable( GL_DEPTH_TEST );
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    }
+
+    glDepthMask(GL_FALSE); //lfb color writes don't write depth
+
+    if(LFB_UseShader)
+    {
+        int tmu_count = OpenGL.ActiveTMUs;
+        OpenGL.ActiveTMUs = 2;
+        PGTexture* TMU0 = Textures[0];
+        PGTexture* TMU1 = Textures[1];
+        Textures[0] = fake_tex[0];
+        Textures[1] = fake_tex[1];
+        OGLShader_ApplyLFB( pipeline ? &LFB_ShaderProgramPipeline : &LFB_ShaderProgram, pipeline);
+
+        //use grDraw* to setup vertex attribs for shaders
+        #ifndef GLIDE3
+        grDrawPlanarPolygonVertexList(4, vtx);
+        #else
+        //needs setup layout.
+        grGlideGetVertexLayout(LFB_VertexLayoutold);
+        grGlideSetVertexLayout(LFB_VertexLayout2x);
+        RenderDrawArray(GR_TRIANGLE_FAN, 4, vtx, sizeof(GrVertex));
+        grGlideSetVertexLayout(LFB_VertexLayoutold);
+        #endif
+        RenderDrawPrimitives();
+
+        OpenGL.ActiveTMUs = tmu_count;
+        Textures[0] = TMU0;
+        Textures[1] = TMU1;
+        OGLShaders_Disable();
+    }
+    else
+    {
+        OGLShaders_Disable();
+        UpdateProjectionViewport(false, true);
+        glMatrixMode(GL_TEXTURE);
+        glLoadIdentity();
+        glScaled(texscale_ffp_x, texscale_ffp_y, 1.0f);
+        GrAlpha_t alpha = pipeline ? constAlpha : 255;
+        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texture alpha=1, alpha=constAlpha*1
+
+        glBegin( GL_QUADS );
+        glColor4ub( 255, 255, 255, alpha );
+        glTexCoord2f( vtx[0].tmuvtx[0].sow, vtx[0].tmuvtx[0].tow);
+        glVertex3f( vtx[0].x, vtx[0].y, vtx[0].ooz );
+
+        glTexCoord2f( vtx[1].tmuvtx[0].sow, vtx[1].tmuvtx[0].tow);
+        glVertex3f( vtx[1].x, vtx[1].y, vtx[1].ooz );
+
+        glTexCoord2f( vtx[2].tmuvtx[0].sow, vtx[2].tmuvtx[0].tow);
+        glVertex3f( vtx[2].x, vtx[2].y, vtx[2].ooz );
+
+        glTexCoord2f( vtx[3].tmuvtx[0].sow, vtx[3].tmuvtx[0].tow);
+        glVertex3f( vtx[3].x, vtx[3].y, vtx[3].ooz );
+        glEnd( );
+    }
+
+    if ( DstBuffer.Buffer != GR_BUFFER_BACKBUFFER )
+    {
+        glFlush( );
+    }
     DstBuffer.Lock = false;
+    LFBLockstate.Restore();
     return FXTRUE;
 }
 

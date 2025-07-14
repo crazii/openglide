@@ -101,7 +101,7 @@ const char vs2x[] =
 "//#version 110 \n"
 "void main() { \n"
 "    misc.x = clamp(ooz_a_oow.x * 0.0000152590219, 0.0, 1.0); \n" //iterated z
-"    misc.z = clamp(ooz_a_oow.z, 0.00001526, 1.0); \n" //temp oow
+"    misc.z = clamp(ooz_a_oow.z, 0.00001526, 1.0); \n" //temp oow, slightly larger than 1/65535, making W < 65535
 "    misc.y = max(1.0 / misc.z, 2.0); //W \n" //for table fog
 "    vcolor = clamp(vec4(color.rgb, ooz_a_oow.y), 0.0, 255.0) * 0.003921568627451; \n" // rgba/255
 "    gl_Position.xy = (position.xy - 786432.0*step(4096.0, position.x) ) * viewport.xy + viewport.zw; \n"
@@ -228,44 +228,24 @@ const char fs[] =
 
 "   float coeff0_a = afactor*acombine_coeff.x; \n"
 "   float coeff1_a = afactor*acombine_coeff.z + acombine_coeff.w; \n"
-"   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n"
+"   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n";
 
 //fog
+const char fs_fog[] = 
+"   #line 9001 \n"
 "   float log2Wx4 = log2(misc.y)*4.0 - 1.0; \n" //avoid overflow
 "   float lerp = fract(log2Wx4); \n"
 "   float tablef = mix( fog_table[int(log2Wx4)], fog_table[int(log2Wx4)+1], lerp); \n"
 "   float fogf = dot( vec4(vcolor.a, misc.x, tablef, 0), fog_option); \n"
-"   oColor.rgb = mix(oColor.rgb, fog_color.rgb, fogf); \n"
+"   oColor.rgb = mix(oColor.rgb, fog_color.rgb, fogf); \n";
 
+const char fs_end[] = 
 "   gl_FragColor = oColor; \n"
 "} \n";
 
-struct GLProgram
-{
-    GLhandleARB Handle;
-    GLint ActiveTMU;
-    //uniform locations
-    GLint STWDiffLoc[OG_NUM_TMU];
-    GLint WH[OG_NUM_TMU];
-    GLint Viewport;
-    GLint TexCombFactor[OG_NUM_TMU];
-    GLint TexCombCoeff[OG_NUM_TMU];
-    GLint TexCombAFactor[OG_NUM_TMU];
-    GLint TexCombACoeff[OG_NUM_TMU];
-    GLint CCombSource;
-    GLint CCombFactor;
-    GLint CCombCoeff;
-    GLint ACombSource;
-    GLint ACombFactor;
-    GLint ACombCoeff;
-    GLint ConstColor;
-    GLint FogColor;
-    GLint FogTable;
-    GLint FogOption;
-}
-programs[PROGRAM_COUNT]; //active TMUs
+GLProgram programs[PROGRAM_COUNT]; //active TMUs
 
-GLhandleARB CurrentProgram = 0;
+GLProgram* CurrentProgram;
 
 union float4
 {
@@ -307,7 +287,6 @@ void OGLShaders_Init()
     if(!GLExt.ShaderSupported)
         return;
 
-
     char buff[16384];
     const char* pb[1] = {buff};
     for(int i = 0; i < PROGRAM_COUNT; ++i)
@@ -319,7 +298,11 @@ void OGLShaders_Init()
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", attributes);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+#ifdef GLIDE3
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs3x);
+#else
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs2x);
+#endif
         //LOGD(INIT, "%s\n", buff);
         GLhandleARB vs = p_glCreateShaderObjectARB(GL_VERTEX_SHADER_ARB);
         int vslen = strlen(buff);
@@ -333,6 +316,8 @@ void OGLShaders_Init()
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_fog);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
         //LOGD(INIT, "%s\n", buff);
         GLhandleARB fs = p_glCreateShaderObjectARB(GL_FRAGMENT_SHADER_ARB);
         int fslen = strlen(buff);
@@ -354,6 +339,7 @@ void OGLShaders_Init()
         programs[i].ActiveTMU = i;
 
 #ifdef GLIDE3
+#error .
 #else
         p_glBindAttribLocationARB(p, SHADER_ATTRIB_XYZ, "position");
         p_glBindAttribLocationARB(p, SHADER_ATTRIB_RGB, "color");
@@ -383,6 +369,7 @@ void OGLShaders_Init()
             p_glUniform1iARB(texloc, j);
 
 #ifdef GLIDE3
+#error .
 #else
             snprintf(buff, sizeof(buff)-1, "stq%d", j);
             p_glBindAttribLocationARB(p, SHADER_ATTRIB_TMUVTX0+j, buff);
@@ -682,7 +669,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
     }
 
     if(CurrentProgram)
-        p_glUseProgramObjectARB(CurrentProgram);
+        p_glUseProgramObjectARB(CurrentProgram->Handle);
 }
 
 void OGLShaders_Close()
@@ -692,7 +679,7 @@ void OGLShaders_Close()
     for(int i = 0; i < ARRAYSIZE(programs); ++i)
         p_glDeleteObjectARB(programs[i].Handle);
 
-    CurrentProgram = 0;
+    CurrentProgram = NULL;
 }
 
 void OGLShaders_Apply()
@@ -700,19 +687,18 @@ void OGLShaders_Apply()
     if(!GLExt.ShaderSupported)
         return;
 
-    GLhandleARB h = programs[ OpenGL.ActiveTMUs ].Handle;
-    if(h != CurrentProgram)
+    if(!CurrentProgram || CurrentProgram->ActiveTMU != OpenGL.ActiveTMUs)
     {
-        CurrentProgram = h;
-        p_glUseProgramObjectARB(h);
+        CurrentProgram = &programs[ OpenGL.ActiveTMUs ];
+        p_glUseProgramObjectARB(CurrentProgram->Handle);
     }
 
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
         float w, h;
         Textures[i]->GetAspect(&h, &w); //H,W
-        p_glUniform4fARB(programs[ OpenGL.ActiveTMUs ].WH[i], w, h, 0, 0);
-        LOGD(SHADER, "shader tex wh %d: %x - %f %f\n", i, programs[ OpenGL.ActiveTMUs ].WH[i], w, h);
+        p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
+        LOGD(SHADER, "shader tex wh %d: %x - %f %f\n", i, CurrentProgram->WH[i], w, h);
     }
 }
 
@@ -720,6 +706,144 @@ void OGLShaders_Disable()
 {
     if(!GLExt.ShaderSupported)
         return;
-    CurrentProgram = 0;
+    CurrentProgram = NULL;
     p_glUseProgramObjectARB(0);
+}
+
+const char lfb_fs[] =
+"#line 1001 \n"
+"void main() { \n"
+"   vec4 oColor = texture2D(tex0, texcoord0.xy); \n"
+"   vec4 c1 = texture2D(tex1, texcoord1.xy); \n"
+"   float diff = dot(abs(oColor-c1), vec4(1.0,1.0,1.0,1.0)); \n"
+"   if(diff <= 0.001) discard; \n"
+"  oColor.a = vcolor.a; \n";
+
+const char lfb_fs_chromakey[] =
+"#if 0 \n"
+"   diff = dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
+"   if(diff <= 0.001) discard; \n"
+"#endif \n";
+
+void OGLShader_GenLFBProgram(GLProgram* prog, GLProgram* pipeline, int texCount)
+{
+    prog->Handle = 0;
+    pipeline->Handle = 0;
+    if(texCount > GLExt.MultiTexCount) //use GL texcount, ignore config
+        return;
+#if !OG_LFB_SHADER
+    return;
+#endif
+    
+    char buff[4096];
+    const char* pb[1] = {buff};
+    GLProgram* plist[2] = {prog, pipeline};
+
+    for(int i = 0; i < 2; ++i)
+    {
+        GLhandleARB p = p_glCreateProgramObjectARB();
+        char* sp = buff;
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texCount);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", attributes);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+    #ifdef GLIDE3
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs3x);
+    #else
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs2x);
+    #endif
+        //LOGD(INIT, "%s\n", buff);
+        GLhandleARB vs = p_glCreateShaderObjectARB(GL_VERTEX_SHADER_ARB);
+        int vslen = strlen(buff);
+        p_glShaderSourceARB(vs, 1, pb, &vslen);
+        p_glCompileshaderARB(vs);
+        p_glAttachObjectARB(p, vs);
+
+        sp = buff;
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texCount);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs);
+        if(i == 1)
+        {
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey);
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_fog);
+        }
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
+        //LOGD(INIT, "%s\n", buff);
+        GLhandleARB fs = p_glCreateShaderObjectARB(GL_FRAGMENT_SHADER_ARB);
+        int fslen = strlen(buff);
+        p_glShaderSourceARB(fs, 1, pb, &fslen);
+        p_glCompileshaderARB(fs);
+        p_glAttachObjectARB(p, fs);
+
+        p_glLinkProgramARB(p);
+        GLsizei len = 0;
+        p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
+        LOGD(INIT, "shader lfb %d program: %s\n", i, buff);
+
+        p_glDetachObjectARB(p, vs);
+        p_glDetachObjectARB(p, fs);
+        p_glDeleteObjectARB(vs);
+        p_glDeleteObjectARB(fs);
+
+#ifdef GLIDE3
+#error .
+#else
+        p_glBindAttribLocationARB(p, SHADER_ATTRIB_XYZ, "position");
+        p_glBindAttribLocationARB(p, SHADER_ATTRIB_RGB, "color");
+        p_glBindAttribLocationARB(p, SHADER_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
+#endif
+        p_glUseProgramObjectARB(p);
+        for(int j = 0; j < texCount; ++j)
+        {
+            snprintf(buff, sizeof(buff)-1, "tex%d", j);
+            GLint texloc = p_glGetUniformLocationARB(p, buff);
+            //LOGD(INIT, "lfb texloc %d: %x\n", j, texloc);
+            p_glUniform1iARB(texloc, j);
+
+            snprintf(buff, sizeof(buff)-1, "stwdiff%d", j);
+            plist[i]->STWDiffLoc[j] = p_glGetUniformLocationARB(p, buff);
+            p_glUniform4fARB(plist[i]->STWDiffLoc[j], 0, 0, 0, 0);
+
+            snprintf(buff, sizeof(buff)-1, "wh%d", j);
+            plist[i]->WH[j] = p_glGetUniformLocationARB(p, buff);
+
+    #ifdef GLIDE3
+    #error .
+    #else
+            snprintf(buff, sizeof(buff)-1, "stq%d", j);
+            p_glBindAttribLocationARB(p, SHADER_ATTRIB_TMUVTX0+j, buff);
+    #endif
+        }
+
+        plist[i]->Viewport = p_glGetUniformLocationARB(p, "viewport");
+        plist[i]->FogOption = p_glGetUniformLocationARB(p, "fog_option");
+        plist[i]->FogColor = p_glGetUniformLocationARB(p, "fog_color");
+        plist[i]->FogTable = p_glGetUniformLocationARB(p, "fog_table");
+        plist[i]->ActiveTMU = texCount;
+
+        plist[i]->Handle = p;
+    }
+
+    p_glUseProgramObjectARB(0);
+}
+
+void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline)
+{
+    CurrentProgram = prog;
+    p_glUseProgramObjectARB(prog->Handle);
+    p_glUniform4fvARB(prog->Viewport, 1, Viewport);
+
+    if(pipeline)
+    {
+        p_glUniform4fARB(prog->STWDiffLoc[0], 0, STWDiff[0][1], 0, 0); //zbuffer mode
+        p_glUniform4fvARB(prog->FogOption, 1, FogOption);
+        p_glUniform4fvARB(prog->FogColor, 1, OpenGL.FogColor);
+        p_glUniform1fvARB(prog->FogTable, GR_FOG_TABLE_SIZE, FogTable);
+        //TODO: chroma key
+    }
+
 }

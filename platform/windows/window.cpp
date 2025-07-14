@@ -91,7 +91,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     unsigned int            BitsPerPixel;
     HWND                    hwnd = (HWND) wnd;
 
-    bool fullscrenn = (hwnd == NULL);
+    bool appfullscrenn = (hwnd == NULL);
     bool testing = wnd == CREATE_WINDOW_TESTINGMODE;
     #if CREATE_TESTWINDOW
     oldActiveWnd = GetActiveWindow();
@@ -148,12 +148,10 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     full_screen = CFG_GetInt("mode.FullScreen");
     int resolution = CFG_GetInt("mode.Resolution");
-    if (full_screen && !testing)
+    if ((full_screen == 2 || full_screen == 1 && appfullscrenn)&& !testing)
     {
         if(full_screen == 2) //desktop
         {
-            //ResetScreenMode();
-            //GetDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, full_screen);
             SetWindowLong(hwnd, 
                        GWL_STYLE, 
                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
@@ -260,11 +258,13 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         CFG_SetInt("render.PrecisionFix", FALSE);
     }
 
+    #if 0
     HDC pDC = GetDC( NULL );
-
     ramp_stored = GetDeviceGammaRamp( pDC, &old_ramp );
-
     ReleaseDC( NULL, pDC );
+    #else
+    ramp_stored = GetDeviceGammaRamp( hDC, &old_ramp );
+    #endif
 
 #if HOOK_WNDPROC
     if(hwnd != testmode_wnd && full_screen != 1 && resolution != 0 && 
@@ -319,6 +319,22 @@ void FinaliseOpenGLWindow( void)
         oldActiveWnd = NULL;
     }
 #endif
+
+    if ( ramp_stored )
+    {
+        #if 0
+        HDC pDC = GetDC( NULL );
+        #else
+        HDC pDC = hDC;
+        #endif
+
+        BOOL res = SetDeviceGammaRamp( pDC, &old_ramp );
+
+        ReleaseDC( NULL, pDC );
+    }
+
+    ReleaseDC( hWND, hDC );
+    hDC = NULL;
     hWND = NULL;
 
 #if FOREGROUND_FIXUP
@@ -393,7 +409,6 @@ void SetGamma(float value)
         WORD blue[256];
     } ramp;
     int i;
-    HDC pDC = GetDC( NULL );
 
     for ( i = 0; i < 256; i++ )
     {
@@ -402,9 +417,21 @@ void SetGamma(float value)
         ramp.red[ i ] = ramp.green[ i ] = ramp.blue[ i ] = ( v & 0xff00 );
     }
 
-    BOOL res = SetDeviceGammaRamp( pDC, &ramp );
-
-    ReleaseDC( NULL, pDC );
+    //change desktop ramp is weird on win 10.5
+    #if 0
+    if(full_screen && ramp_stored)
+    {
+        HDC pDC = GetDC( NULL );
+        BOOL res = SetDeviceGammaRamp( pDC, &ramp );
+        ReleaseDC( NULL, pDC );
+    }
+    else
+    #endif
+    if(ramp_stored)
+    {
+        HDC pDC = hDC;
+        BOOL res = SetDeviceGammaRamp( pDC, &ramp );
+    }
 }
 
 void RestoreGamma()
@@ -605,18 +632,6 @@ int DeleteAllContexts()
     }
     LOGD(INIT, "\n");
     context_list.clear();
-
-    if ( ramp_stored )
-    {
-        HDC pDC = GetDC( NULL );
-
-        BOOL res = SetDeviceGammaRamp( pDC, &old_ramp );
-
-        ReleaseDC( NULL, pDC );
-    }
-
-    ReleaseDC( hWND, hDC );
-    hDC = NULL;
 
     if( mode_changed )
     {

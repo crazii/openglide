@@ -315,7 +315,7 @@ void LFB_Close();
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.
 void EnableGLTexture(int tmu, bool enable);
-void UpdateProjectionViewport(bool scissor);
+void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer = false);
 
 int DetectMMX();
 

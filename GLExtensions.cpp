@@ -461,7 +461,7 @@ void GLEXT_LoadFunctions( void )
             GLExt.ShaderSupported = false;
         }
         else
-            GLExt.ShaderSupported = true;
+            GLExt.ShaderSupported = OG_ENABLE_SHADER;
     }
 
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );

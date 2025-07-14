@@ -497,7 +497,7 @@ bool PGTexture::MakeReady( void )
         if(dirty && r && !r->mip_dirty_mask)
         {
             r->mip_dirty_mask = MAKE_DIRTY_MASK(m_info.smallLod, m_info.largeLod);
-            LOGD(TEXTURE, "hash changed: f=%x hash=%x newhash=%x\n", m_info.format, r->hash, hash);
+            LOGD(TEXTURE, "texture table hash changed: f=%x hash=%x newhash=%x\n", m_info.format, r->hash, hash);
         }
     }
 
