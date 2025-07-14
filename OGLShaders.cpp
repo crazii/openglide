@@ -6,6 +6,7 @@
 
 #ifdef GLIDE3
 #define PROGRAM_COUNT 5
+#include "GLRender.h"
 #else
 #define PROGRAM_COUNT 3 // 0: no tex, 1: TMU1, 2: TMU2
 #endif
@@ -18,9 +19,23 @@
 //The best way is to use vertex attributes.
 
 #ifdef GLIDE3
-#error not implemented.
 const char attributes[] =
-"";
+"attribute vec2 position; \n"
+"attribute float pos_z; \n"
+"attribute float pos_w; \n"
+"attribute float pos_q; \n"
+"attribute vec4 pcolor; \n"
+"attribute vec3 color; \n"
+"attribute float color_a; \n"
+"attribute vec2 st0; \n"
+"attribute vec2 st1; \n"
+"attribute vec2 st2; \n"
+"attribute vec2 st3; \n"
+"attribute float q0; \n"
+"attribute float q1; \n"
+"attribute float q2; \n"
+"attribute float q3; \n"
+"attribute float fog_ext; \n";
 #else
 const char attributes[] =
 "attribute vec2 position; \n"
@@ -31,7 +46,10 @@ const char attributes[] =
 #endif
 
 const char uniforms[] =
-"uniform vec4 stwdiff0; \n"
+"uniform vec4 stwdiff0; \n" //x: wdiff, y: z/w buffering
+#ifdef GLIDE3
+"uniform vec4 stream_options; \n" //x: packed rgba, y: Q present, z: clip coords
+#endif
 "uniform vec4 viewport; \n" //for window coord
 "#if TMU >= 1 \n"
 "uniform sampler2D tex0; \n"
@@ -118,28 +136,33 @@ const char vs2x[] =
 "#endif //TMU >= 1\n"
 "} \n";
 
+//stream_options.z for clip coords. in clip coords, xyz ranges [-w, w], color ranges [0,1], texcoords (STn,Qn) ranges [-1,1],
+//xy are handled by viewport on CPU side, texcoords are handled on CPU side (wh* set to 1).
 const char vs3x[] =
 "void main() { \n"
-"    misc.x = gl_Normal.x * 0.000015259; \n" //iterated z
-"    misc.y = 1.0 / gl_Normal.z; //W \n" //w=1/oow: always do perspective divide. TODO: handle clip coords
-"    vcolor = mix(vec4(gl_Color.rgb, gl_SecondaryColor.x) * 0.00392157,  gl_Color.bgra, ANOTHER_UNIFORM_OR_VIEWPORT_Z); \n"
-"    gl_Position.xy = (gl_Vertex.xy * viewport.xy + viewport.zw)* misc.y; \n"
-"    gl_Position.z = (gl_FogCoord.x*2.0 - 1.0) * misc.y * stwdiff0.z + (misc.y-2.0) * stwdiff0.w; \n" /// z/w selection for depth: utilize stwdiff0.zw
-"    gl_Position.w = misc.y; \n"
+"    misc.x = mix(pos_z * 0.000015259 * 2.0 - 1.0, pos_z, stream_options.z); \n" //iterated z
+"    misc.z = mix(1.0, clamp(pos_q, 0.00001526, 1.0), stream_options.y); \n"
+"    misc.y = max(1.0 / misc.z, 2.0); \n" //W
+"    vcolor = mix(vec4(color.rgb, color_a) * mix(0.00392157, 1.0, stream_options.z), pcolor.bgra, stream_options.x); \n"
+"    gl_Position.xy = position.xy * viewport.xy + viewport.zw; \n"
+"    gl_Position.w = mix(1.0, pos_w, stream_options.z); \n"
+"    gl_Position.z = mix((-2.0*misc.z + 1.0)*gl_Position.w, misc.x, stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0.zw
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
-"    texcoord0.w = misc.y * stwdiff0.y + stwdiff0.x * gl_MultiTexCoord4.x;  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0 = vec4(st0.xy*wh0.xy, , 0.0, 1.0);  \n"
+"    texcoord0.w = mix(misc.z, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4((gl_MultiTexCoord1.xy*stwdiff1.z + texcoord0.xy*stwdiff1.w)*wh1.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = misc.y * stwdiff1.y + stwdiff1.x * gl_MultiTexCoord5.x;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4(mix(st0.xy, st1, stwdiff1.y), 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = mix(misc.z, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#if TMU >= 3 \n"
-"    texcoord2 = vec4((gl_MultiTexCoord2.xy*stwdiff2.z + texcoord1.xy*stwdiff2.w)*wh2.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord2.w = misc.y * stwdiff2.y + stwdiff2.x * gl_MultiTexCoord6.x;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord2 = vec4(mix(texcoord1.xy, st2, stwdiff1.y), 0.0, 1.0);  \n"
+"    texcoord2.w = mix(misc.z, q2, stwdiff1.x);  \n"
 "#if TMU >= 4 \n"
-"    texcoord3 = vec4((gl_MultiTexCoord3.xy*stwdiff3.z + texcoord2.xy*stwdiff1.w)*wh3.xy, 0, 1);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord3.w = misc.y * stwdiff3.y + stwdiff3.x * gl_MultiTexCoord7.x;  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord3 = vec4(mix(texcoord2.xy, st3, stwdiff1.y)*wh3.xy, 0.0, 1.0);  \n"
+"    texcoord3.w = mix(misc.z, q3, stwdiff1.x);  \n"
 "#endif //TMU >= 4\n"
+"   texcoord2.xy *= wh2.xy; \n"
 "#endif //TMU >= 3\n"
+"    texcoord1.xy *= wh1.xy; \n"
 "#endif //TMU >= 2\n"
 "#endif \n"
 "} \n";
@@ -204,6 +227,9 @@ const char fs[] =
 "#else //TMU >= 1 \n"
 "       vec4 texcolor = vec4(1.0,1.0,1.0,1.0); \n"
 "#endif //TMU >= 1 \n"
+
+//TODO: chroma key. chroma keying is before color combine.
+//openglide set chromakey in texture, for tabled textures. is it enough?
 
 //color combine
 "   vec4 clocal = mix(vcolor, const_color, ccombine_source.x); \n"
@@ -339,11 +365,18 @@ void OGLShaders_Init()
         programs[i].ActiveTMU = i;
 
 #ifdef GLIDE3
-#error .
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_XY, "position");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Z, "pos_z");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_W, "pos_w");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q, "pos_q");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_PARGB, "pcolor");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_RGB, "color");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_A, "color_a");
+        //p_glBindAttribLocationARB(p, SHADER3_ATTRIB_FOGEXT, "fog_ext");
 #else
-        p_glBindAttribLocationARB(p, SHADER_ATTRIB_XYZ, "position");
-        p_glBindAttribLocationARB(p, SHADER_ATTRIB_RGB, "color");
-        p_glBindAttribLocationARB(p, SHADER_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
+        p_glBindAttribLocationARB(p, SHADER2_ATTRIB_XYZ, "position");
+        p_glBindAttribLocationARB(p, SHADER2_ATTRIB_RGB, "color");
+        p_glBindAttribLocationARB(p, SHADER2_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
 #endif
 
         p_glUseProgramObjectARB(p);
@@ -362,6 +395,9 @@ void OGLShaders_Init()
             programs[i].TexCombACoeff[j] = p_glGetUniformLocationARB(p, buff);
             snprintf(buff, sizeof(buff)-1, "wh%d", j);
             programs[i].WH[j] = p_glGetUniformLocationARB(p, buff);
+#if GLIDE3
+            p_glUniform4fARB(programs[i].WH[j], 1, 1, 0, 0);
+#endif
 
             snprintf(buff, sizeof(buff)-1, "tex%d", j);
             GLint texloc = p_glGetUniformLocationARB(p, buff);
@@ -369,10 +405,13 @@ void OGLShaders_Init()
             p_glUniform1iARB(texloc, j);
 
 #ifdef GLIDE3
-#error .
+            snprintf(buff, sizeof(buff)-1, "st%d", j);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_ST0+j, buff);
+            snprintf(buff, sizeof(buff)-1, "q%d", j);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q0+j, buff);
 #else
             snprintf(buff, sizeof(buff)-1, "stq%d", j);
-            p_glBindAttribLocationARB(p, SHADER_ATTRIB_TMUVTX0+j, buff);
+            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_TMUVTX0+j, buff);
 #endif            
         }
 
@@ -387,6 +426,9 @@ void OGLShaders_Init()
         programs[i].FogColor = p_glGetUniformLocationARB(p, "fog_color");
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
         programs[i].FogOption = p_glGetUniformLocationARB(p, "fog_option");
+#ifdef GLIDE3
+        programs[i].StreamOption = p_glGetUniformLocationARB(p, "stream_options");
+#endif
     }
 
     //texcombine 
@@ -516,24 +558,23 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 LOGD(SHADER, "shader const color %d: %x - %f %f %f %f\n", i, programs[i].ConstColor, OpenGL.ConstantColor[0], OpenGL.ConstantColor[1], OpenGL.ConstantColor[2], OpenGL.ConstantColor[3]);
             }
         break;
-        case SU_ST_W_DIFF:
+        case SU_ST_W_DIFF: //glide2x only
             for(int i = 1; i <= OpenGL.MultiTextureTMUs; ++i)
             {
-                int j = i-1;
-                #ifdef GLIDE3
-                STWDiff[j][0] = !!OGLRender.VLInfo.Qn[j].enabled; //diff w(q)
-                if(j > 0)
-                    STWDiff[j][1] = !!OGLRender.VLInfo.STn[j].enabled; //diff st
-                #else
-                //GR_STWHINT_W_DIFF_TMU0+j
-                STWDiff[j][0] =  !!(Glide.State.STWHint & (FXBIT(j*2+1))); //diff w
-                //GR_STWHINT_ST_DIFF_TMU0+j
-                if(j > 0)
-                    STWDiff[j][1] =  !!(Glide.State.STWHint & (FXBIT(j*2+2))); //diff st
-                #endif
                 p_glUseProgramObjectARB(programs[i].Handle);
-                p_glUniform4fvARB(programs[i].STWDiffLoc[j], j, STWDiff[j]);
-                LOGD(SHADER, "shader [w st] diff %d: %x - [%f %f]\n", i, programs[i].STWDiffLoc[j], STWDiff[j][0], STWDiff[j][1]);
+
+                for(int j = 0; j < i; ++j)
+                {
+                    #ifndef GLIDE3
+                    //GR_STWHINT_W_DIFF_TMU0+j
+                    STWDiff[j][0] =  !!(Glide.State.STWHint & (FXBIT(j*2+1))); //diff w
+                    //GR_STWHINT_ST_DIFF_TMU0+j
+                    if(j > 0)
+                        STWDiff[j][1] =  !!(Glide.State.STWHint & (FXBIT(j*2+2))); //diff st
+                    #endif
+                    p_glUniform4fvARB(programs[i].STWDiffLoc[j], 1, STWDiff[j]);
+                    LOGD(SHADER, "shader [w st] diff %d: %x - [%f %f]\n", i, programs[i].STWDiffLoc[j], STWDiff[j][0], STWDiff[j][1]);
+                }
             }
         break;
         case SU_ZBUFFER_MODE:
@@ -666,6 +707,28 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                     ACombCoeff[Glide.State.AlphaFunction][0], ACombCoeff[Glide.State.AlphaFunction][1], ACombCoeff[Glide.State.AlphaFunction][2], ACombCoeff[Glide.State.AlphaFunction][3]);
             }
         break;
+#ifdef GLIDE3
+        case SU_VERTEXLAYOUT:
+        case SU_COORDSSPACE:
+            for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
+            {
+                p_glUseProgramObjectARB(programs[i].Handle);
+
+                for(int j = 0; j < i; ++j)
+                {
+                    STWDiff[j][0] = !!OGLRender.VLInfo.Qn[j].enabled; //diff w(q)
+                    if(j > 0)
+                        STWDiff[j][1] = !!OGLRender.VLInfo.STn[j].enabled; //diff st
+                    
+                    p_glUniform4fvARB(programs[i].STWDiffLoc[j], 1, STWDiff[j]);
+
+                    if(su == SU_COORDSSPACE && Glide.State.v3.CS == GR_CLIP_COORDS)
+                        p_glUniform4fARB(programs[i].WH[j], 1, 1, 0, 0);
+                }
+                p_glUniform4fARB(programs[i].StreamOption, OGLRender.VLInfo.VColorPacked, OGLRender.VLInfo.Q.enabled, Glide.State.v3.CS == GR_CLIP_COORDS, 0);
+            }
+        break;
+#endif
     }
 
     if(CurrentProgram)
@@ -693,12 +756,17 @@ void OGLShaders_Apply()
         p_glUseProgramObjectARB(CurrentProgram->Handle);
     }
 
-    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+#ifdef GLIDE3
+    if(Glide.State.v3.CS != GR_CLIP_COORDS)
+#endif
     {
-        float w, h;
-        Textures[i]->GetAspect(&h, &w); //H,W
-        p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
-        LOGD(SHADER, "shader tex wh %d: %x - %f %f\n", i, CurrentProgram->WH[i], w, h);
+        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+        {
+            float w, h;
+            Textures[i]->GetAspect(&h, &w); //H,W
+            p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
+            LOGD(SHADER, "shader tex wh %d: %x - %f %f\n", i, CurrentProgram->WH[i], w, h);
+        }
     }
 }
 
@@ -790,11 +858,18 @@ void OGLShader_GenLFBProgram(GLProgram* prog, GLProgram* pipeline, int texCount)
         p_glDeleteObjectARB(fs);
 
 #ifdef GLIDE3
-#error .
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_XY, "position");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Z, "pos_z");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_W, "pos_w");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q, "pos_q");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_PARGB, "pcolor");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_RGB, "color");
+        p_glBindAttribLocationARB(p, SHADER3_ATTRIB_A, "color_a");
+        //p_glBindAttribLocationARB(p, SHADER3_ATTRIB_FOGEXT, "fog_ext");
 #else
-        p_glBindAttribLocationARB(p, SHADER_ATTRIB_XYZ, "position");
-        p_glBindAttribLocationARB(p, SHADER_ATTRIB_RGB, "color");
-        p_glBindAttribLocationARB(p, SHADER_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
+        p_glBindAttribLocationARB(p, SHADER2_ATTRIB_XYZ, "position");
+        p_glBindAttribLocationARB(p, SHADER2_ATTRIB_RGB, "color");
+        p_glBindAttribLocationARB(p, SHADER2_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
 #endif
         p_glUseProgramObjectARB(p);
         for(int j = 0; j < texCount; ++j)
@@ -812,10 +887,13 @@ void OGLShader_GenLFBProgram(GLProgram* prog, GLProgram* pipeline, int texCount)
             plist[i]->WH[j] = p_glGetUniformLocationARB(p, buff);
 
     #ifdef GLIDE3
-    #error .
+            snprintf(buff, sizeof(buff)-1, "st%d", j);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_ST0+j, buff);
+            snprintf(buff, sizeof(buff)-1, "q%d", j);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q0+j, buff);
     #else
             snprintf(buff, sizeof(buff)-1, "stq%d", j);
-            p_glBindAttribLocationARB(p, SHADER_ATTRIB_TMUVTX0+j, buff);
+            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_TMUVTX0+j, buff);
     #endif
         }
 
@@ -839,7 +917,7 @@ void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline)
 
     if(pipeline)
     {
-        p_glUniform4fARB(prog->STWDiffLoc[0], 0, STWDiff[0][1], 0, 0); //zbuffer mode
+        p_glUniform4fARB(prog->STWDiffLoc[0], 0, 1, 0, 0); //zbuffer mode
         p_glUniform4fvARB(prog->FogOption, 1, FogOption);
         p_glUniform4fvARB(prog->FogColor, 1, OpenGL.FogColor);
         p_glUniform1fvARB(prog->FogTable, GR_FOG_TABLE_SIZE, FogTable);

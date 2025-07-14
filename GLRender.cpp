@@ -89,6 +89,9 @@ static inline float FogWithTableOnQ(FxFloat q)
 // extern variables and functions prototypes
 //**************************************************************
 #ifdef GLIDE3
+void (*RenderDrawArray)(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride) = NULL;
+void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
+void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
 #else
 void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bool unsnap) = NULL;
 void (*RenderDrawIndexedPrimitives)(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap) = NULL;
@@ -149,6 +152,23 @@ void RenderInitialize( void )
     {
 #if GLIDE3
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
+        RenderDrawArray = RenderDrawArrayShader;
+
+        #if RENDER_SHADER_BUFFER
+        FxU32 maxstride = 0;
+        for(int i = 0; i < ARRAYSIZE(PARAM_SIZE); ++i)
+            maxstride += PARAM_SIZE[i];
+
+        OGLRender.glide3xVertexSize = RENDER_MAX_VERTCIES*maxstride;
+        OGLRender.glide3xVertices = new FxU8[OGLRender.glide3xVertexSize];
+        OGLRender.glide3xDrawVertices = OGLRender.glide3xVertices;
+        if(!OGLRender.glide3xVertices)
+        {
+            LOGE(INIT, "%s", error_msg);
+            ReportError(error_msg);
+            exit(1);
+        }
+        #endif
 #else
         #if RENDER_SHADER_BUFFER
         OGLRender.glideVertices = new GrVertex[RENDER_MAX_VERTCIES];
@@ -191,6 +211,8 @@ void RenderInitialize( void )
             exit(1);
         }
 #if GLIDE3
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
+        RenderDrawArray = RenderDrawArrayFFP;
 #else
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
         RenderAddPrimitives = RenderAddPrimitivesFFP;
@@ -217,6 +239,10 @@ void RenderFree( void )
     memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
     delete[] OGLRender.Fogs;
     OGLRender.Fogs = NULL;
+#ifdef GLIDE3
+    delete [] OGLRender.glide3xVertices;
+    OGLRender.glide3xDrawVertices = OGLRender.glide3xVertices = NULL;
+#endif
 }
 
 //fixed function pipeline
@@ -573,8 +599,8 @@ static inline void RenderUpdateLayout()
 
     RenderDrawPrimitives();
 
+    int stride = 0;
     {
-        int stride = 0;
         for(int i = 0; i < ARRAYSIZE(Glide.v3.VLayout); ++i)
         {
             const VertexLayout& l = Glide.v3.VLayout[i];
@@ -621,44 +647,91 @@ static inline void RenderUpdateLayout()
 
     OGLRender.VLInfo.VColorPacked = Glide.v3.VLayout[GR_PARAM_PARGB].enabled;
 
-    OGLRender.VLInfo.XYZW = Glide.v3.VLayout[GR_PARAM_XY].enabled
-        && Glide.v3.VLayout[GR_PARAM_Z].enabled && Glide.v3.VLayout[GR_PARAM_W].enabled
-        && ( Glide.v3.VLayout[GR_PARAM_XY].offset + 8 == Glide.v3.VLayout[GR_PARAM_Z].offset)
-        && (Glide.v3.VLayout[GR_PARAM_Z].offset + 4 == Glide.v3.VLayout[GR_PARAM_W].offset);
-
     FxBool rgb = Glide.v3.VLayout[GR_PARAM_RGB].enabled;
     FxBool a = Glide.v3.VLayout[GR_PARAM_A].enabled;
 
-    //packed ARGB on little endian is BGRA byte order, doesn't match GL's RGBA. TODO: copy full vertices and swap B,R to for drawing directly?
-    //and drawing directly doesn't do color combine, better need a shader to do so.
-    /*
-    OGLRender.VLInfo.RGBA = !OGLRender.VLInfo.VColorPacked &&
-        ((rgb && !a) || (!rgb && !a) || 
-            (rgb && a && (Glide.v3.VLayout[GR_PARAM_RGB].offset+4 == Glide.v3.VLayout[GR_PARAM_A].offset)));
-    */
-    OGLRender.VLInfo.RGBA = ((rgb && !a) || (!rgb && !a) || 
-            (rgb && a && (Glide.v3.VLayout[GR_PARAM_RGB].offset+4 == Glide.v3.VLayout[GR_PARAM_A].offset)));
-
     OGLRender.VLInfo.HasColor = rgb || a || OGLRender.VLInfo.VColorPacked;
 
-    if(OGLRender.VLInfo.HasColor)
+    OGLRender.VLInfo.ValidXY = OGLRender.VLInfo.XY.enabled && OGLRender.VLInfo.XY.offset == 0;
+    OGLRender.VLInfo.ValidW = Glide.State.v3.CS != GR_CLIP_COORDS || OGLRender.VLInfo.W.enabled;
+    OGLRender.VLInfo.ValidQ = Glide.State.v3.CS != GR_WINDOW_COORDS || OGLRender.VLInfo.Q.enabled;
+
+    if(GLExt.ShaderSupported)
     {
-        glEnableClientState(GL_COLOR_ARRAY_EXT);
-        glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        if(OGLRender.VLInfo.Z.enabled)
+            p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Z);
+        else
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Z);
+
+        if(OGLRender.VLInfo.W.enabled)
+            p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_W);
+        else
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_W);
+
+        if(OGLRender.VLInfo.Q.enabled)
+            p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Q);
+        else
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q);
+
+        if(OGLRender.VLInfo.HasColor)
+        {
+            if(OGLRender.VLInfo.VColorPacked)
+            {
+                p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_PARGB);
+                p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
+                p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_A);
+            }
+            else
+            {
+                p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_PARGB);
+
+                if(OGLRender.VLInfo.RGB.enabled)
+                    p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
+                else
+                    p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
+
+                if(OGLRender.VLInfo.A.enabled)
+                    p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_A);
+                else
+                    p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_A);
+            }
+        }
+        else
+        {
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_A);
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_PARGB);
+        }
+        
+        for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+        {
+            if(OGLRender.VLInfo.STn[i].enabled)
+                p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);
+            else
+                p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);
+            
+            if(OGLRender.VLInfo.Qn[i].enabled)
+                p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);
+            else
+                p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);
+        }
+
+        OGLShaders_UpdateUniform(SU_VERTEXLAYOUT);
     }
     else
     {
-        glDisableClientState(GL_COLOR_ARRAY_EXT);
-        glDisableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        if(OGLRender.VLInfo.HasColor)
+        {
+            glEnableClientState(GL_COLOR_ARRAY_EXT);
+            glEnableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        }
+        else
+        {
+            glDisableClientState(GL_COLOR_ARRAY_EXT);
+            glDisableClientState(GL_SECONDARY_COLOR_ARRAY_EXT);
+        }
     }
 }
-
-#if OG_ENABLE_SHADER
-static void RenderDrawArrayDirect(GLenum mode, GLuint count, void* pointers, GLuint stride)
-{
-
-}
-#endif
 
 //directly assign instead of memcpy
 template<typename T>
@@ -667,7 +740,7 @@ static inline void CopyData(T* dst, const void* src, int offset)
     *dst = *(const T*)((const char*)src + offset);
 }
 
-void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
+void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 {
     //LOGD(DRAW|GLIDE3X,"RenderDrawArray: mode=%d count=%d cc=%d\n", mode, Count, OGLRender.VertexCount);
 
@@ -679,17 +752,17 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 
     RenderUpdateLayout();
 
-    if(!OGLRender.VLInfo.XY.enabled || OGLRender.VLInfo.XY.offset != 0)
+    if(!OGLRender.VLInfo.ValidXY)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
         return;
     }
-    if(Glide.State.v3.CS == GR_CLIP_COORDS && !OGLRender.VLInfo.W.enabled)
+    if(!OGLRender.VLInfo.ValidW)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
         return;
     }
-    if(Glide.State.v3.CS == GR_WINDOW_COORDS && !OGLRender.VLInfo.Q.enabled)
+    if(!OGLRender.VLInfo.ValidQ)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_Q not enabled for window coords.\n");
         return;
@@ -710,62 +783,10 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
         return;   
     }
 
-    if((OGLRender.Mode != glmode && OGLRender.VertexCount) || OGLRender.VertexCount+2+Count >= RENDER_MAX_VERTCIES)
+    if((OGLRender.Mode != glmode && OGLRender.VertexCount) || OGLRender.VertexCount+5+Count >= RENDER_MAX_VERTCIES)
        RenderDrawPrimitives();
 
     bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
-
-	bool direct = false;
-#if OG_ENABLE_SHADER
-    bool fullST = true;
-    {
-        for(int i = 0; i < OpenGL.Active_TMUs; ++i)
-        {
-            if(!OGLRender.VLInfo.STn[i].enabled || !OGLRender.VLInfo.Qn[i].enabled)
-            {
-                fullST = false; //inherited stq need additional process, cannot do direct.
-                break;
-            }
-        }
-    }
-
-    //data are continguous, and using clip space, can be passtrough
-    direct = (Glide.State.v3.CS == GR_CLIP_COORDS) && fullST && OGLRender.VLInfo.XYZW && OGLRender.VLInfo.RGBA;
-    
-    if(direct && (!continuing || LastDirect))
-    {
-        char* buff;
-        if(continuing)
-        {
-            if(sizeof(LastDBuff) < stride*2 || !(buff = new char[(Count+2)*stride]) )
-            {
-                LOGE(DRAW|GLIDE3X, "RenderDrawArray: out of memeory.\n");
-                return;
-            }
-            memcpy(buff, LastDBuff, stride*min(OGLRender.Last.Count,2));
-            memcpy(buff + stride*min(OGLRender.Last.Count,2), pointers, Count*stride);
-            Count += 2;
-        }
-        else
-            buff = (char*)pointers;
-
-        RenderDrawArrayDirct(glmode, Count, buff, stride);
-
-        if(glmode == GL_TRIANGLE_STRIP)
-            memcpy(LastDBuff, buff + stride * (Count-2), 2*stride);
-        else if(glmde == GL_TRIANGLE_FAN)
-        {
-            memcpy(LastDBuff, buff, stride);
-            memcpy(LastDBuff+stride, buff+(Count-1)*stride, stride);
-        }
-        if(buff != pointer)
-            delete[] buff;
-
-        OGLRender.LastDirect = direct;
-        OGLRender.Last.Count = Count;
-        return;
-    }
-#endif
 
     if(continuing && OGLRender.Last.Count)
     {
@@ -924,7 +945,6 @@ void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 
     OGLRender.Last.Count = Count;
     OGLRender.Last.Mode = glmode;
-    OGLRender.Last.Direct = direct;
 }
 #endif
 
@@ -937,30 +957,25 @@ static void Render_Internal_DrawPrimitivesShader()
 {
     OGLShaders_Apply();
 
-    p_glVertexAttribPointerARB(SHADER_ATTRIB_XYZ, 2, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].x);
-    p_glVertexAttribPointerARB(SHADER_ATTRIB_RGB, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].r);
-    p_glVertexAttribPointerARB(SHADER_ATTRIB_OOZ_A_OOW, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].ooz);
+    p_glVertexAttribPointerARB(SHADER2_ATTRIB_XYZ, 2, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].x);
+    p_glVertexAttribPointerARB(SHADER2_ATTRIB_RGB, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].r);
+    p_glVertexAttribPointerARB(SHADER2_ATTRIB_OOZ_A_OOW, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].ooz);
 
     //LOGD(DEFAULT, "dp: %d rgb[0]=%f %f %f\n", OGLRender.VertexCount, OGLRender.glideDrawVertices[0].r, OGLRender.glideDrawVertices[0].g, OGLRender.glideDrawVertices[0].b);
     //LOGD(DEFAULT, "dp: %d xy=%f %f\n", OGLRender.VertexCount, OGLRender.glideDrawVertices[0].x, OGLRender.glideDrawVertices[0].y);
 
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
-        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_TMUVTX0+i);
-        p_glVertexAttribPointerARB(SHADER_ATTRIB_TMUVTX0+i, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
+        p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_TMUVTX0+i);
+        p_glVertexAttribPointerARB(SHADER2_ATTRIB_TMUVTX0+i, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
     }
     for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
-        p_glDisableVertexAttribArrayARB(SHADER_ATTRIB_TMUVTX0+j);
+        p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_TMUVTX0+j);
 
     if(!OGLRender.indices)
         glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
     else
         glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices);
-}
-
-static void Render_Internal_DrawPrimitivesShader3x()
-{
-
 }
 
 void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool /*unsnap*/ /*unsnap is (always performed) done in shader*/)
@@ -1004,3 +1019,148 @@ void RenderDrawIndexedPrimitivesShader(GLenum mode, const GrVertex* v, int count
     OGLRender.indices = NULL;
     OGLRender.glideDrawVertices = OGLRender.glideVertices;
 }
+
+#ifdef GLIDE3
+static void Render_Internal_DrawPrimitivesShader3x()
+{
+    OGLShaders_Apply();
+
+    FxU32 stride = OGLRender.VLInfo.Stride;
+
+    p_glVertexAttribPointerARB(SHADER3_ATTRIB_XY, 2, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.XY.offset);
+
+    if(OGLRender.VLInfo.Z.enabled)
+        p_glVertexAttribPointerARB(SHADER3_ATTRIB_Z, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.Z.offset);
+
+    if(OGLRender.VLInfo.W.enabled)
+        p_glVertexAttribPointerARB(SHADER3_ATTRIB_W, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.W.offset);
+
+    if(OGLRender.VLInfo.Q.enabled)
+        p_glVertexAttribPointerARB(SHADER3_ATTRIB_Q, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.Q.offset);
+
+    if(OGLRender.VLInfo.HasColor)
+    {
+        if(OGLRender.VLInfo.VColorPacked)
+            p_glVertexAttribPointerARB(SHADER3_ATTRIB_PARGB, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.PARGB.offset);
+        else
+        {
+            if(OGLRender.VLInfo.RGB.enabled)
+                p_glVertexAttribPointerARB(SHADER3_ATTRIB_RGB, 3, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.RGB.offset);
+
+            if(OGLRender.VLInfo.A.enabled)
+                p_glVertexAttribPointerARB(SHADER3_ATTRIB_A, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.A.offset);
+        }
+    }
+    
+    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
+    {
+        if(OGLRender.VLInfo.STn[i].enabled)
+            p_glVertexAttribPointerARB(SHADER3_ATTRIB_ST0+i, 2, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.STn[i].offset);
+        
+        if(OGLRender.VLInfo.Qn[i].enabled)
+            p_glVertexAttribPointerARB(SHADER3_ATTRIB_Q0+i, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.Qn[i].offset);
+    }
+    // for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
+    // {
+    //     p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+j);
+    //     p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+j);
+    // }
+
+    glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
+}
+
+void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
+{
+    if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
+    {
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
+        return;
+    }
+
+    RenderUpdateLayout();
+
+    if(!OGLRender.VLInfo.ValidXY)
+    {
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
+        return;
+    }
+    if(!OGLRender.VLInfo.ValidW)
+    {
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
+        return;
+    }
+    if(!OGLRender.VLInfo.ValidQ)
+    {
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_Q not enabled for window coords.\n");
+        return;
+    }
+
+    if(stride == 0) stride = OGLRender.VLInfo.Stride; //should it work this way like GL?
+    else if(stride < OGLRender.VLInfo.Stride)
+    {
+        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: stride=%d, min stride=%d\n", stride, OGLRender.VLInfo.Stride);
+        return;
+    }
+
+    GLenum glmode = ModeMap[mode];
+    if((mode == GR_TRIANGLE_STRIP_CONTINUE && OGLRender.Last.Mode != GL_TRIANGLE_STRIP) || 
+        (mode == GR_TRIANGLE_FAN_CONTINUE && OGLRender.Last.Mode != GL_TRIANGLE_FAN) )
+    {
+        LOGE(DRAW|GLIDE3X, "call GR_TRIANGLE_STRIP_CONTINUE/GR_TRIANGLE_FAN_CONTINUE without previous call.\n");
+        return;   
+    }
+
+    //handle GR_TRIANGLE_FAN_CONTINUE & GR_TRIANGLE_STRIP_CONTINUE
+    bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
+
+#if RENDER_SHADER_BUFFER
+    bool drawDirect = (glmode == GL_TRIANGLE_FAN || glmode == GL_TRIANGLE_STRIP || glmode == GL_LINE_STRIP) && !continuing;
+    //extra 2 for triangle added by 1 vertex. don't break 3 verteices
+    const int PRIMITIVES_LEFT = 5; //2(line)*3(triangle)-1
+    if(OGLRender.VertexCount && (drawDirect || OGLRender.Mode != glmode || OGLRender.VertexCount+Count >= RENDER_MAX_VERTCIES-PRIMITIVES_LEFT))
+        RenderDrawPrimitives();
+
+    if(!drawDirect)
+    {
+        if(continuing && OGLRender.Last.Count)
+        {
+            int count = min(OGLRender.Last.Count,2);
+            memcpy(&OGLRender.glide3xVertices+OGLRender.VertexCount*stride, OGLRender.Last.DBuff, stride*count);
+            OGLRender.VertexCount += count;
+        }
+
+        OGLRender.Mode = mode;
+        memcpy(&OGLRender.glide3xVertices+OGLRender.VertexCount*stride, pointer, stride*Count);
+        OGLRender.VertexCount += Count;
+    }
+    else
+#endif
+    {
+        OGLRender.Mode = mode;
+        OGLRender.glide3xDrawVertices = (const FxU8*)pointer;
+        OGLRender.VertexCount = Count;
+        RenderDrawPrimitives();
+        OGLRender.glide3xDrawVertices = OGLRender.glide3xVertices;
+    }
+
+
+    if(glmode == GL_TRIANGLE_STRIP)
+    {
+        int offset = max( (int)(Count-2), 0);
+        int count = CLAMP( offset, 1, 2);
+        memcpy(OGLRender.Last.DBuff, pointer + stride * offset, count*stride); //last 2 vertices
+    }
+    else if(glmode == GL_TRIANGLE_FAN)
+    {
+        if(mode == GR_TRIANGLE_FAN_CONTINUE)
+            memcpy(OGLRender.Last.DBuff+stride, pointer+(Count-1)*stride, stride); //last vertex
+        else
+        {
+            memcpy(OGLRender.Last.DBuff, pointer, stride); //vertex 0
+            if(Count > 1)
+                memcpy(OGLRender.Last.DBuff+stride, pointer+(Count-1)*stride, stride); //last vertex
+        }
+    }
+    OGLRender.Last.Count = Count;
+}
+#endif

@@ -4,14 +4,30 @@
 #include "openglide_config.h"
 
 #ifdef GLIDE3
-#error not implemented.
-#else
-#define SHADER_ATTRIB_XYZ 0
-#define SHADER_ATTRIB_RGB 1
-#define SHADER_ATTRIB_OOZ_A_OOW 2
-#define SHADER_ATTRIB_TMUVTX0 3
-#define SHADER_ATTRIB_TMUVTX1 4
+#define SHADER3_ATTRIB_XY 0
+#define SHADER3_ATTRIB_Z 1
+#define SHADER3_ATTRIB_W 2
+#define SHADER3_ATTRIB_Q 3
+#define SHADER3_ATTRIB_PARGB 4
+#define SHADER3_ATTRIB_RGB 5
+#define SHADER3_ATTRIB_A 6
+#define SHADER3_ATTRIB_ST0 7
+#define SHADER3_ATTRIB_ST1 8
+#define SHADER3_ATTRIB_ST2 9
+#define SHADER3_ATTRIB_ST3 10
+#define SHADER3_ATTRIB_Q0 11
+#define SHADER3_ATTRIB_Q1 12
+#define SHADER3_ATTRIB_Q2 13
+#define SHADER3_ATTRIB_Q3 14
+#define SHADER3_ATTRIB_FOGEXT 15
 #endif
+
+//glide2x
+#define SHADER2_ATTRIB_XYZ 0
+#define SHADER2_ATTRIB_RGB 1
+#define SHADER2_ATTRIB_OOZ_A_OOW 2
+#define SHADER2_ATTRIB_TMUVTX0 3
+#define SHADER2_ATTRIB_TMUVTX1 4
 
 enum SHADER_UNIFORMS
 {
@@ -24,6 +40,10 @@ enum SHADER_UNIFORMS
     SU_TEXCOMBINE,
     SU_COLORCOMBINE,
     SU_ALPHACOMBINE,
+#ifdef GLIDE3
+    SU_VERTEXLAYOUT,
+    SU_COORDSSPACE,
+#endif
 
     SU_COUNT,
 };
@@ -50,6 +70,9 @@ struct GLProgram
     GLint FogColor;
     GLint FogTable;
     GLint FogOption;
+#ifdef GLIDE3
+    GLint StreamOption;
+#endif
 };
 
 void OGLShaders_Init();

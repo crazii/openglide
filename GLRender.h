@@ -68,10 +68,12 @@ struct RenderStruct
 
 	//shader drawcall
 #ifdef GLIDE3
-#else
+	FxU8* glide3xVertices;
+	const FxU8* glide3xDrawVertices;
+	FxU32 glide3xVertexSize;
+#endif
 	GrVertex* glideVertices;
 	const GrVertex* glideDrawVertices;
-#endif
 
 	FxI32 VertexCount;
 	FxI32 PrimitiveCount;
@@ -106,9 +108,10 @@ struct RenderStruct
 		};
 		VertexLayout FOG_EXT;
     	FxBool VColorPacked; //for Glide3 packed color
-		FxBool XYZW; //xyzw in order
-		FxBool RGBA; //rgba in order
 		FxBool HasColor; //one of RGB/A/PARGB is valid.
+		FxBool ValidXY;
+		FxBool ValidW;
+		FxBool ValidQ;
 	}VLInfo;
 
 	//for continue triangle strips and triangle fans
@@ -116,9 +119,7 @@ struct RenderStruct
 	{
 		GLenum Mode;
 		int Count;
-		int Direct;
 		unsigned char DBuff[1024];
-
 	}Last;
 #endif
 
@@ -145,11 +146,11 @@ void RenderFree( void );
 
 void RenderDrawPrimitives( );
 
-#ifdef GLIDE3
-void RenderDrawArray(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
-#else
 extern void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bool unsnap);
 extern void (*RenderDrawIndexedPrimitives)(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
+
+#ifdef GLIDE3
+extern void (*RenderDrawArray)(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
 #endif
 
 #endif

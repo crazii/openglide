@@ -227,11 +227,11 @@ void InitOpenGL( void )
     if(GLExt.ShaderSupported)
     {
 #ifdef GLIDE3
-#error not implemented
+        p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_XY);
 #else
-        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_XYZ);
-        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_RGB);
-        p_glEnableVertexAttribArrayARB(SHADER_ATTRIB_OOZ_A_OOW);
+        p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_XYZ);
+        p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_RGB);
+        p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_OOZ_A_OOW);
 #endif
     }
     else

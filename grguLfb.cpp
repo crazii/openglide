@@ -16,6 +16,7 @@
 #include "FormatConversion.h"
 #include "PGTexture.h"
 #include "OGLShaders.h"
+#include "platform/error.h"
 
 //changed for fast memset. the highbye and lowbyte MUST be equal
 //which works for memset and FxU16 compare.
@@ -736,9 +737,6 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
     FxU32 maxx, maxy, minx, miny;
     float mins, mint, maxs, maxt;
     float ooz;
-    float oow = 1;
-    if(OpenGL.DepthBufferType == 2)
-        oow = (65535-constDepth)/65535.0f;
     float texscale_ffp_x, texscale_ffp_y;
 
     glEnable(GL_TEXTURE_2D);
@@ -753,12 +751,25 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
 
         mins = mint = 0;
-        maxs = (float)Glide.WindowWidth;
-        maxt = (float)Glide.WindowHeight;
-        minx = miny = 0;
-        maxx = Glide.WindowWidth;
-        maxy = Glide.WindowHeight;
-        ooz = constDepth;
+#if GLIDE3
+        if(Glide.State.v3.CS == GR_CLIP_COORDS)
+        {
+            maxs = 1.0f;
+            maxt = 1.0f;
+            minx = miny = -1;
+            maxx = maxy = 1;
+            ooz = constDepth/65535.0f * 2.0f - 1.0f;
+        }
+        else
+#endif
+        {
+            maxs = (float)Glide.WindowWidth;
+            maxt = (float)Glide.WindowHeight;
+            minx = miny = 0;
+            maxx = Glide.WindowWidth;
+            maxy = Glide.WindowHeight;
+            ooz = constDepth;
+        }
     }
     else
     {
@@ -827,10 +838,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
     //LOGD(LFB, "uv: %f %f %f %f, rect %d %d %d %d\n", mins, maxs, mint, maxt, minx, miny, maxx, maxy);
     GrVertex vtx[4] = 
     {
-        {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {mins,mint,1, mins, mint, 1}, /*GrTmuVertex tmuvtx*/},
-        {(float)maxx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {maxs,mint,1, maxs, mint, 1}, /*GrTmuVertex tmuvtx*/},
-        {(float)maxx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {maxs,maxt,1, maxs, maxt, 1}, /*GrTmuVertex tmuvtx*/},
-        {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, oow /*oow*/, {mins,maxt,1, mins, maxt, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)minx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, 1 /*oow*/, {mins,mint,1, mins, mint, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)maxx,(float)miny,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, 1 /*oow*/, {maxs,mint,1, maxs, mint, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)maxx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, 1 /*oow*/, {maxs,maxt,1, maxs, maxt, 1}, /*GrTmuVertex tmuvtx*/},
+        {(float)minx,(float)maxy,1 /*xyz*/, 255,255,255 /*rgb*/, ooz /*ooz*/, (float)constAlpha /*alpha*/, 1 /*oow*/, {mins,maxt,1, mins, maxt, 1}, /*GrTmuVertex tmuvtx*/},
     };
 
     //Note: although the pixel pipline includes color & alpha combine,
