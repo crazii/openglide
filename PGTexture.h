@@ -92,6 +92,7 @@ public:
     inline bool IsValid() const {return m_valid;}
     inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL && TexDB_TMU[m_tmu]->mip_dirty_mask == 0;}
     inline void Reapply() {if(!IsReady()) return; TexDB_TMU[m_tmu] = NULL; MakeReady();}
+    inline void Reset() {TexDB_TMU[m_tmu] = NULL; m_valid = false;}
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();

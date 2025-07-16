@@ -229,6 +229,11 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     pfd.iPixelType   = PFD_TYPE_RGBA;
     pfd.cColorBits   = BitsPerPixel;
     pfd.cDepthBits   = BitsPerPixel;
+    if(BitsPerPixel > 16)
+    {
+        pfd.cDepthBits   = 24;
+        pfd.cStencilBits = 8;
+    }
 
     if ( !( PixFormat = ChoosePixelFormat( hDC, &pfd ) ) )
     {
@@ -275,7 +280,8 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     //create context for window
     ENSURE_GLCONTEXT();
 #if SHARED_CONTEXT
-    hSharedRC = hTLRC;
+    if(!hSharedRC)
+        hSharedRC = hTLRC;
 #endif
     return true;
 }
@@ -283,9 +289,10 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 void FinaliseOpenGLWindow( void)
 {
 
-#if HOOK_WNDPROC
+#if HOOK_WNDPROC && 0
     if(IsWindow(hWND))
     {
+        LOGD(INIT, "restore window proc\n");
         if(hWND != testmode_wnd && GetWindowLong(hWND, GWL_WNDPROC) == (LONG)WndProc)
             SetWindowLong(hWND, GWL_WNDPROC, (LONG)oldWndProc);
     }
@@ -538,6 +545,7 @@ void* CreateContext()
         }
         else
         {
+            LOGD(INIT, "deleting temporary context.\n");
             DeleteContext();
             hTLRC = hglrc;
             if(debugOGL)
@@ -563,11 +571,17 @@ void DeleteContext()
 {
     if(hTLRC == NULL)
         return;
+    context_list.erase(hTLRC);
+
 #if SHARED_CONTEXT
     if(hSharedRC == hTLRC)
-        hSharedRC = NULL;
+    {
+        LOGD(INIT, "clear shared context %x, ", hSharedRC);
+        hSharedRC = context_list.size() ? *context_list.begin() : NULL; //all contexts are shared, any one is OK.
+        LOGD(INIT, "new shared context %x\n", hSharedRC);
+    }
 #endif
-    context_list.erase(hTLRC);
+
     if(wglGetCurrentContext() == hTLRC)
     {
         wglMakeCurrent(NULL, NULL);
@@ -609,7 +623,11 @@ bool DeleteContext(GrContext_t context)
 
 #if SHARED_CONTEXT
     if(hSharedRC == hGLRC)
-        hSharedRC = NULL;
+    {
+        LOGD(INIT, "clear shared context %x, ", hSharedRC);
+        hSharedRC = context_list.size() ? *context_list.begin() : NULL; //all contexts are shared, any one is OK.
+        LOGD(INIT, "new shared context %x\n", hSharedRC);
+    }
 #endif
 
         ret = true;

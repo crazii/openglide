@@ -166,7 +166,7 @@ grGlideShutdown( void )
     OpenGL.GlideInit = false;
 
     LOGD(INIT, LOG_SEPARATE);
-    LOGD(DONE, "grGlideShutdown()\n" );
+    LOGD(INIT|DONE, "grGlideShutdown()\n" );
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
@@ -187,16 +187,21 @@ grGlideShutdown( void )
 
     #ifdef GLIDE3
     GrContext_t context = (GrContext_t)GetContext();
-    grSstWinClose(context);
+    if(context)
+        grSstWinClose(context);
     #else
     grSstWinClose( );
     #endif
     DeleteAllContexts();
 
 #if GLIDE3
-    //dirty hack for NFS3 exit (probably WINE only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
+    //dirty hack for NFS3 exit (probably WINE 10.7 only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
+    //not working on WINE 10.0
     if(context)
+    {
+        LOGD(INIT, "calling exit()\n");
         exit(0);
+    }
 #endif
 }
 
@@ -412,9 +417,12 @@ grSstWinOpen(   FxU hwnd,
     OGLShaders_Init();
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
-    LOGM(INIT, LOG_SEPARATE );
-    LOGM(INIT, "** Glide Calls **\n" );
-    LOGM(INIT, LOG_SEPARATE );
+
+    for(int k = 0; k < OpenGL.MultiTextureTMUs; ++k)
+    {
+        Textures[k]->Reset();
+        OpenGL_EnableTMU(k, false);
+    }
 
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
@@ -422,6 +430,7 @@ grSstWinOpen(   FxU hwnd,
     Glide.State.OriginInformation = org_loc;
 #ifdef GLIDE3
     Glide.State.v3.CS = GR_WINDOW_COORDS;
+    grReset(GR_VERTEX_PARAMETER);
 #endif
     grChromakeyMode( GR_CHROMAKEY_DISABLE );
     grFogMode( GR_FOG_DISABLE );
@@ -477,6 +486,7 @@ grSstWinOpen(   FxU hwnd,
     static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0);
     if (!SkipSplash)
     {
+        LOGD(INIT, "grSplash\n" );
         grSplash(0.0f, 0.0f, 
             static_cast<float>(Glide.WindowWidth),
             static_cast<float>(Glide.WindowHeight),
@@ -485,9 +495,15 @@ grSstWinOpen(   FxU hwnd,
         // internal config is reinitialised each time grWinOpen()
         // is called, the value must be reset in the user config
         SkipSplash = 1;
+        LOGD(INIT, "grSplash done\n" );
     }
-    TexDB_Instance->Clear(); //clear (splash) texture records.
+    //TexDB_Instance->Clear(); //clear (splash) texture records.
     LOGD(INIT, "grSstWinOpen done\n" );
+
+    LOGM(INIT, LOG_SEPARATE );
+    LOGM(INIT, "** Glide Calls **\n" );
+    LOGM(INIT, LOG_SEPARATE );
+
     return (GrContext_t)GetContext();
 }
 
@@ -502,7 +518,8 @@ FX_ENTRY void FX_CALL
 grSstWinClose( void )
 #endif
 {
-    //RenderDrawPrimitives( );
+    if(context)
+        RenderDrawPrimitives( ); //cleanup OGLRender states.
 
     #ifdef GLIDE3
     LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
@@ -575,13 +592,13 @@ FX_ENTRY FxBool FX_CALL
 grSelectContext( GrContext_t context )
 {
     ENSURE_GLCONTEXT();
-    return FXTRUE;
+    return GetContext() != NULL;
 }
 
 FX_ENTRY FxI32 FX_CALL 
 grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
 {
-    LOGD(INIT|DEFAULT, "grQueryResolutions %x %x\n", resTemplate->resolution, output);
+    LOGD(INIT, "grQueryResolutions %x %x\n", resTemplate->resolution, output);
 
     if(output == NULL)
     {

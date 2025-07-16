@@ -736,7 +736,7 @@ bool PGTexture::MakeReady( void )
     {
         glMatrixMode(GL_TEXTURE);
         glLoadIdentity();
-        glScaled(m_wAspect, m_hAspect, 1.0);
+        glScalef(m_wAspect, m_hAspect, 1.0f);
     }
 
     if(m_tmu != GR_TMU0)

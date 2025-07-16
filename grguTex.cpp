@@ -18,8 +18,6 @@
 #include "PGUTexture.h"
 #include "OGLShaders.h"
 
-static bool TexSourced[OG_NUM_TMU];
-
 // Functions
 
 //*************************************************
@@ -99,9 +97,8 @@ grTexSource( GrChipID_t tmu,
     Textures[tmu]->Source( startAddress, evenOdd, info );
     //this will cause clamp/min/mag ping-pong, MakeReady will be called on Render.
     //TexSourced[tmu] = Textures[tmu]->MakeReady( );
-    TexSourced[tmu] = Textures[tmu]->IsValid();
 
-    bool enable = TexSourced[tmu] &&
+    bool enable = Textures[tmu]->IsValid() &&
         (Glide.State.TextureCombineCFunction[tmu] != GR_COMBINE_FUNCTION_ZERO ||
         Glide.State.TextureCombineAFunction[tmu] != GR_COMBINE_FUNCTION_ZERO);
 
@@ -499,7 +496,7 @@ grTexCombine( GrChipID_t tmu,
     Glide.State.TextureCombineRGBInvert[tmu] = rgb_invert;
     Glide.State.TextureCombineAInvert[tmu]   = alpha_invert;
 
-    Glide.ValidTMUBits[tmu] = TexSourced[tmu] &&
+    Glide.ValidTMUBits[tmu] = Textures[tmu]->IsValid() &&
         ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
         
     OpenGL_EnableTMU_Combine(tmu, Glide.ValidTMUBits[tmu]);

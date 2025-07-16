@@ -620,6 +620,7 @@ static inline void RenderUpdateLayout()
             OGLRender.VLInfo.param.size, \
             OGLRender.VLInfo.param.enabled ? "enabled" : "disabled" ); \
     }while(0)
+
     GET_VL(XY);
     GET_VL(Z);
     GET_VL(W);
@@ -661,17 +662,26 @@ static inline void RenderUpdateLayout()
         if(OGLRender.VLInfo.Z.enabled)
             p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Z);
         else
+        {
             p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Z);
+            p_glVertexAttrib1fARB(SHADER3_ATTRIB_Z, 0);
+        }
 
         if(OGLRender.VLInfo.W.enabled)
             p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_W);
         else
+        {
             p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_W);
+            p_glVertexAttrib1fARB(SHADER3_ATTRIB_W, 1);
+        }
 
         if(OGLRender.VLInfo.Q.enabled)
             p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Q);
         else
+        {
             p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q);
+            p_glVertexAttrib1fARB(SHADER3_ATTRIB_Q, 1);
+        }
 
         if(OGLRender.VLInfo.HasColor)
         {
@@ -680,20 +690,29 @@ static inline void RenderUpdateLayout()
                 p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_PARGB);
                 p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
                 p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_A);
+                p_glVertexAttrib3fARB(SHADER3_ATTRIB_RGB, 1, 1, 1);
+                p_glVertexAttrib1fARB(SHADER3_ATTRIB_A, 1);
             }
             else
             {
                 p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_PARGB);
+                p_glVertexAttrib4NubARB(SHADER3_ATTRIB_PARGB, 255, 255, 255, 255);
 
                 if(OGLRender.VLInfo.RGB.enabled)
                     p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
                 else
+                {
                     p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
+                    p_glVertexAttrib3fARB(SHADER3_ATTRIB_RGB, 1, 1, 1);
+                }
 
                 if(OGLRender.VLInfo.A.enabled)
                     p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_A);
                 else
+                {
                     p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_A);
+                    p_glVertexAttrib1fARB(SHADER3_ATTRIB_A, 1);
+                }
             }
         }
         else
@@ -701,6 +720,9 @@ static inline void RenderUpdateLayout()
             p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_RGB);
             p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_A);
             p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_PARGB);
+            p_glVertexAttrib4NubARB(SHADER3_ATTRIB_PARGB, 255, 255, 255, 255);
+            p_glVertexAttrib3fARB(SHADER3_ATTRIB_RGB, 1, 1, 1);
+            p_glVertexAttrib1fARB(SHADER3_ATTRIB_A, 1);
         }
         
         for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
@@ -708,15 +730,21 @@ static inline void RenderUpdateLayout()
             if(OGLRender.VLInfo.STn[i].enabled)
                 p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);
             else
+            {
                 p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);
+                p_glVertexAttrib2fARB(SHADER3_ATTRIB_ST0+i, 0, 0);
+            }
             
             if(OGLRender.VLInfo.Qn[i].enabled)
                 p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);
             else
+            {
                 p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);
+                p_glVertexAttrib1fARB(SHADER3_ATTRIB_Q0+i, 1);
+            }
         }
 
-        OGLShaders_UpdateUniform(SU_VERTEXLAYOUT);
+        OGLShaders_UpdateUniform(SU_VERTEX_LAYOUT);
     }
     else
     {
@@ -1055,16 +1083,24 @@ static void Render_Internal_DrawPrimitivesShader3x()
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
         if(OGLRender.VLInfo.STn[i].enabled)
+        {
+            p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);
             p_glVertexAttribPointerARB(SHADER3_ATTRIB_ST0+i, 2, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.STn[i].offset);
+        }
         
         if(OGLRender.VLInfo.Qn[i].enabled)
+        {
+            p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);
             p_glVertexAttribPointerARB(SHADER3_ATTRIB_Q0+i, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.Qn[i].offset);
+        }
     }
-    // for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
-    // {
-    //     p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+j);
-    //     p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+j);
-    // }
+    for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
+    {
+        p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+j);
+        p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+j);
+        p_glVertexAttrib2fARB(SHADER3_ATTRIB_ST0+j, 0, 0);
+        p_glVertexAttrib1fARB(SHADER3_ATTRIB_Q0+j, 1);
+    }
 
     glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
 }
@@ -1114,53 +1150,56 @@ void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 s
     bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
 
 #if RENDER_SHADER_BUFFER
-    bool drawDirect = (glmode == GL_TRIANGLE_FAN || glmode == GL_TRIANGLE_STRIP || glmode == GL_LINE_STRIP) && !continuing;
+    bool drawDirect = (glmode == GL_TRIANGLE_FAN || glmode == GL_TRIANGLE_STRIP || glmode == GL_LINE_STRIP);
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
     const int PRIMITIVES_LEFT = 5; //2(line)*3(triangle)-1
     if(OGLRender.VertexCount && (drawDirect || OGLRender.Mode != glmode || OGLRender.VertexCount+Count >= RENDER_MAX_VERTCIES-PRIMITIVES_LEFT))
         RenderDrawPrimitives();
 
-    if(!drawDirect)
+    if(!drawDirect || continuing)
     {
         if(continuing && OGLRender.Last.Count)
         {
             int count = min(OGLRender.Last.Count,2);
-            memcpy(&OGLRender.glide3xVertices+OGLRender.VertexCount*stride, OGLRender.Last.DBuff, stride*count);
+            memcpy(OGLRender.glide3xVertices+OGLRender.VertexCount*stride, OGLRender.Last.DBuff, stride*count);
             OGLRender.VertexCount += count;
         }
 
-        OGLRender.Mode = mode;
-        memcpy(&OGLRender.glide3xVertices+OGLRender.VertexCount*stride, pointer, stride*Count);
+        OGLRender.Mode = glmode;
+        memcpy(OGLRender.glide3xVertices+OGLRender.VertexCount*stride, pointer, stride*Count);
         OGLRender.VertexCount += Count;
+
+        if(continuing)
+            RenderDrawPrimitives();
     }
     else
 #endif
     {
-        OGLRender.Mode = mode;
+        OGLRender.Mode = glmode;
         OGLRender.glide3xDrawVertices = (const FxU8*)pointer;
         OGLRender.VertexCount = Count;
         RenderDrawPrimitives();
         OGLRender.glide3xDrawVertices = OGLRender.glide3xVertices;
     }
 
-
     if(glmode == GL_TRIANGLE_STRIP)
     {
         int offset = max( (int)(Count-2), 0);
         int count = CLAMP( offset, 1, 2);
-        memcpy(OGLRender.Last.DBuff, pointer + stride * offset, count*stride); //last 2 vertices
+        memcpy(OGLRender.Last.DBuff, (char*)pointer + stride * offset, count*stride); //last 2 vertices
     }
     else if(glmode == GL_TRIANGLE_FAN)
     {
         if(mode == GR_TRIANGLE_FAN_CONTINUE)
-            memcpy(OGLRender.Last.DBuff+stride, pointer+(Count-1)*stride, stride); //last vertex
+            memcpy(OGLRender.Last.DBuff+stride, (char*)pointer+(Count-1)*stride, stride); //last vertex
         else
         {
             memcpy(OGLRender.Last.DBuff, pointer, stride); //vertex 0
             if(Count > 1)
-                memcpy(OGLRender.Last.DBuff+stride, pointer+(Count-1)*stride, stride); //last vertex
+                memcpy(OGLRender.Last.DBuff+stride, (char*)pointer+(Count-1)*stride, stride); //last vertex
         }
     }
     OGLRender.Last.Count = Count;
+    OGLRender.Last.Mode = glmode;
 }
 #endif

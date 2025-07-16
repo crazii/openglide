@@ -117,6 +117,11 @@ PFNGLVERTEXATTRIBPOINTERARBPROC p_glVertexAttribPointerARB = NULL;
 PFNGLENABLEVERTEXATTRIBARRAYARBPROC p_glEnableVertexAttribArrayARB = NULL;
 PFNGLDISABLEVERTEXATTRIBARRAYARBPROC p_glDisableVertexAttribArrayARB = NULL;
 PFNGLBINDATTRIBLOCATIONARBPROC p_glBindAttribLocationARB = NULL;
+PFNGLVERTEXATTRIB1FPROC p_glVertexAttrib1fARB = NULL;
+PFNGLVERTEXATTRIB2FPROC p_glVertexAttrib2fARB = NULL;
+PFNGLVERTEXATTRIB3FPROC p_glVertexAttrib3fARB = NULL;
+PFNGLVERTEXATTRIB4FPROC p_glVertexAttrib4fARB = NULL;
+PFNGLVERTEXATTRIB4NUBPROC p_glVertexAttrib4NubARB = NULL;
 
 // Declarations
 void GLEXT_LoadFunctions( void );
@@ -431,6 +436,11 @@ void GLEXT_LoadFunctions( void )
         p_glEnableVertexAttribArrayARB = (PFNGLENABLEVERTEXATTRIBARRAYARBPROC)OGLGetProcAddress("glEnableVertexAttribArrayARB");
         p_glDisableVertexAttribArrayARB = (PFNGLDISABLEVERTEXATTRIBARRAYARBPROC)OGLGetProcAddress("glDisableVertexAttribArrayARB");
         p_glBindAttribLocationARB = (PFNGLBINDATTRIBLOCATIONARBPROC)OGLGetProcAddress("glBindAttribLocationARB");
+        p_glVertexAttrib1fARB = (PFNGLVERTEXATTRIB1FPROC)OGLGetProcAddress("glVertexAttrib1fARB");
+        p_glVertexAttrib2fARB = (PFNGLVERTEXATTRIB2FPROC)OGLGetProcAddress("glVertexAttrib2fARB");
+        p_glVertexAttrib3fARB = (PFNGLVERTEXATTRIB3FPROC)OGLGetProcAddress("glVertexAttrib3fARB");
+        p_glVertexAttrib4fARB = (PFNGLVERTEXATTRIB4FPROC)OGLGetProcAddress("glVertexAttrib4fARB");
+        p_glVertexAttrib4NubARB = (PFNGLVERTEXATTRIB4NUBPROC)OGLGetProcAddress("glVertexAttrib4NubARB");
 
         if(!p_glDeleteObjectARB
             || !p_glGetHandleARB
@@ -452,6 +462,11 @@ void GLEXT_LoadFunctions( void )
             || !p_glEnableVertexAttribArrayARB
             || !p_glDisableVertexAttribArrayARB
             || !p_glBindAttribLocationARB
+            || !p_glVertexAttrib1fARB
+            || !p_glVertexAttrib2fARB
+            || !p_glVertexAttrib3fARB
+            || !p_glVertexAttrib4fARB
+            || !p_glVertexAttrib4NubARB
         )
         {
             LOGE(INIT, "canno get proc addr for shader functions.\n");

@@ -308,7 +308,7 @@ grCoordinateSpace( GrCoordinateSpaceMode_t mode )
     RenderDrawPrimitives( );
     Glide.State.v3.CS = mode;
     UpdateProjectionViewport(false);
-    OGLShaders_UpdateUniform(SU_COORDSSPACE);
+    OGLShaders_UpdateUniform(SU_COORD_SPACE);
 }
 
 

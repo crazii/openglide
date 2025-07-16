@@ -33,12 +33,11 @@ grFogTable( const GrFog_t *ft )
             LOGD(FOG, "%d ", ft[j]);
         LOGD(FOG, "\n");
     }
-
-    if ( GLExt._GL_EXT_fog_coord )
+  
+    if ( GLExt._GL_EXT_fog_coord || GLExt.ShaderSupported)
     {
         memcpy( Glide.FogTable, (GrFog_t *)ft, GR_FOG_TABLE_SIZE * sizeof( FxU8 ) );
         Glide.FogTable[ GR_FOG_TABLE_SIZE ] = 255;
-
         for ( int i = 0; i < GR_FOG_TABLE_SIZE; i++ )
         {
             for ( unsigned int j = intStartEnd[ i ]; j < intStartEnd[ i + 1 ]; j++ )

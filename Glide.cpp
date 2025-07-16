@@ -288,8 +288,8 @@ void InitOpenGL( void )
         glGetIntegerv(GL_BLEND_DST_ALPHA_EXT, &v);
         OpenGL.DstAlphaBlend = v;
     }
-    glGetBooleanv(GL_DEPTH_TEST, &bv);
-    OpenGL.DepthBufferType = bv; //initial GL_DEPTH_TEST is GL_FALSE
+    //glGetBooleanv(GL_DEPTH_TEST, &bv);
+    OpenGL.DepthBufferType = 0; //initial GL_DEPTH_TEST is GL_FALSE
     glGetBooleanv(GL_DEPTH_WRITEMASK, &bv);
     OpenGL.DepthBufferWritting = bv; //GL_DEPTH_WRITEMASK = GL_TRUE
     glGetIntegerv(GL_DEPTH_FUNC, &v);
@@ -300,7 +300,7 @@ void InitOpenGL( void )
 
     //clear textures: after context switch, texture names are reset, and there will be conflicts, i.e.
     //removing existing tex record later will erase newly created client textures!
-    TexDB_Instance->Clear();
+    //TexDB_Instance->Clear(); //now shared context is used.
 
     int aux = -1;
     glGetIntegerv(GL_AUX_BUFFERS, &aux);
@@ -442,6 +442,10 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
     bool clipspace = false;
     #endif
 
+    // LOGD(DEFAULT, "viewport : %d %d %d %d\n", 
+    //     OpenGL.ClipMinX, OpenGL.ClipMinY,
+    //     OpenGL.ClipMaxX - OpenGL.ClipMinX,
+    //     OpenGL.ClipMaxY - OpenGL.ClipMinY);
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {

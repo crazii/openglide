@@ -41,8 +41,8 @@ enum SHADER_UNIFORMS
     SU_COLORCOMBINE,
     SU_ALPHACOMBINE,
 #ifdef GLIDE3
-    SU_VERTEXLAYOUT,
-    SU_COORDSSPACE,
+    SU_VERTEX_LAYOUT,
+    SU_COORD_SPACE,
 #endif
 
     SU_COUNT,
@@ -70,9 +70,6 @@ struct GLProgram
     GLint FogColor;
     GLint FogTable;
     GLint FogOption;
-#ifdef GLIDE3
-    GLint StreamOption;
-#endif
 };
 
 void OGLShaders_Init();

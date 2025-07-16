@@ -481,7 +481,7 @@ typedef FxU32 GrTexBaseRange_t;
 
 #ifdef GLIDE3
 
-#define GLIDE3_VERTEX_LAYOUT 1
+#define GLIDE3_VERTEX_LAYOUT 0 //GLIDE3 doesn't have GrVertex. stick to glide2x layout
 
 typedef FxU32 GrEnableMode_t;
 #define GR_MODE_DISABLE     0x0
