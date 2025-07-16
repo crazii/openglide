@@ -994,13 +994,35 @@ static void Render_Internal_DrawPrimitivesShader()
 
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
-        p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_TMUVTX0+i);
-        p_glVertexAttribPointerARB(SHADER2_ATTRIB_TMUVTX0+i, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
+        if((Glide.State.STWHint & (FXBIT(i*2+2)))) //GR_STWHINT_ST_DIFF_TMU0+i
+        {
+            p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_ST0+i);
+            p_glVertexAttribPointerARB(SHADER2_ATTRIB_ST0+i, 2, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
+        }
+        else
+        {
+            p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_ST0+i);
+            p_glVertexAttrib2fARB(SHADER2_ATTRIB_ST0+i, 0, 0);
+        }
+
+        if((Glide.State.STWHint & (FXBIT(i*2+1)))) //GR_STWHINT_W_DIFF_TMU0+i
+        {
+            p_glEnableVertexAttribArrayARB(SHADER2_ATTRIB_Q0+i);
+            p_glVertexAttribPointerARB(SHADER2_ATTRIB_Q0+i, 1, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i].oow);
+        }
+        else
+        {
+            p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_Q0+i);
+            p_glVertexAttrib1fARB(SHADER2_ATTRIB_Q0+i, 1);
+        }
+
     }
     for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
     {
-        p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_TMUVTX0+j);
-        p_glVertexAttrib3fARB(SHADER2_ATTRIB_TMUVTX0+j, 0, 0, 1);
+        p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_ST0+j);
+        p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_Q0+j);
+        p_glVertexAttrib2fARB(SHADER2_ATTRIB_ST0+j, 0, 0);
+        p_glVertexAttrib1fARB(SHADER2_ATTRIB_Q0+j, 1);
     }
 
     if(!OGLRender.indices)
@@ -1090,11 +1112,21 @@ static void Render_Internal_DrawPrimitivesShader3x()
             p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);
             p_glVertexAttribPointerARB(SHADER3_ATTRIB_ST0+i, 2, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.STn[i].offset);
         }
+        else
+        {
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_ST0+i);   
+            p_glVertexAttrib2fARB(SHADER3_ATTRIB_ST0+i, 0, 0);
+        }
         
         if(OGLRender.VLInfo.Qn[i].enabled)
         {
             p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);
             p_glVertexAttribPointerARB(SHADER3_ATTRIB_Q0+i, 1, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices + OGLRender.VLInfo.Qn[i].offset);
+        }
+        else
+        {
+            p_glDisableVertexAttribArrayARB(SHADER3_ATTRIB_Q0+i);   
+            p_glVertexAttrib2fARB(SHADER3_ATTRIB_Q0+i, 0, 0);
         }
     }
     for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)

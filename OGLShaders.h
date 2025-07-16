@@ -26,8 +26,10 @@
 #define SHADER2_ATTRIB_XYZ 0
 #define SHADER2_ATTRIB_RGB 1
 #define SHADER2_ATTRIB_OOZ_A_OOW 2
-#define SHADER2_ATTRIB_TMUVTX0 3
-#define SHADER2_ATTRIB_TMUVTX1 4
+#define SHADER2_ATTRIB_ST0 3
+#define SHADER2_ATTRIB_ST1 4
+#define SHADER2_ATTRIB_Q0 5
+#define SHADER2_ATTRIB_Q1 6
 
 enum SHADER_UNIFORMS
 {
@@ -53,6 +55,7 @@ struct GLProgram
     GLhandleARB Handle;
     GLint ActiveTMU;
     int UniformMask;
+    int UniformDirtyMask;
     //uniform locations
     GLint STWDiffLoc[OG_NUM_TMU];
     GLint WH[OG_NUM_TMU];

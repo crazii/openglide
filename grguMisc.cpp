@@ -173,10 +173,10 @@ grHints( GrHint_t hintType, FxU32 hintMask )
     switch( hintType )
     {
     case GR_HINT_STWHINT:
-        if(Glide.State.STWHint != hintMask)
+        if(Glide.State.STWHint != (hintMask | GR_STWHINT_ST_DIFF_TMU0))
         {
             RenderDrawPrimitives();
-            Glide.State.STWHint = hintMask;
+            Glide.State.STWHint = hintMask | GR_STWHINT_ST_DIFF_TMU0;
             OGLShaders_UpdateUniform(SU_ST_W_DIFF);
         }
         break;

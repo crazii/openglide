@@ -41,8 +41,10 @@ const char attributes[] =
 "attribute vec2 position; \n"
 "attribute vec3 color; \n"
 "attribute vec3 ooz_a_oow; \n"
-"attribute vec3 stq0; \n"
-"attribute vec3 stq1; \n";
+"attribute vec2 st0; \n"
+"attribute float q0; \n"
+"attribute vec2 st1; \n"
+"attribute float q1; \n";
 #endif
 
 const char uniforms[] =
@@ -123,12 +125,12 @@ const char vs2x[] =
 "    gl_Position.z = mix(-2.0*oow + 1.0, (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(stq0.xy*wh0.xy, 0.0, 1.0);  \n"
+"    texcoord0 = vec4(st0.xy*wh0.xy, 0.0, 1.0);  \n"
 //note: it can be pre-divided by w in vs, but for glide3x clip space compatibility, the divide will be performed in fs.
-"    texcoord0.w = mix(oow, clamp(stq0.z, 0.00001526, 1.0), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0.w = mix(oow, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(mix(stq0.xy, clamp(stq1.xy, -999999999.0, 999999999.0), stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = mix(oow, clamp(stq1.z, 0.00001526, 1.0), stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4(mix(st0.xy, st1.xy, stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = mix(oow, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 2\n"
 "#endif //TMU >= 1\n"
 "} \n";
@@ -356,19 +358,6 @@ void OGLShaders_Init()
         p_glCompileshaderARB(fs);
         p_glAttachObjectARB(p, fs);
 
-        p_glLinkProgramARB(p); //TODO: store program binary, or lazy compile (compile on use)?
-        GLsizei len = 0;
-        p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT, "shader program %d: %s\n", i, len ? buff : "success");;
-
-        p_glDetachObjectARB(p, vs);
-        p_glDetachObjectARB(p, fs);
-        p_glDeleteObjectARB(vs);
-        p_glDeleteObjectARB(fs);
-
-        programs[i].Handle = p;
-        programs[i].ActiveTMU = i;
-
 #ifdef GLIDE3
         p_glBindAttribLocationARB(p, SHADER3_ATTRIB_XY, "position");
         p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Z, "pos_z");
@@ -383,6 +372,35 @@ void OGLShaders_Init()
         p_glBindAttribLocationARB(p, SHADER2_ATTRIB_RGB, "color");
         p_glBindAttribLocationARB(p, SHADER2_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
 #endif
+
+        for(int a = 0; a < i; ++a)
+        {
+#ifdef GLIDE3
+            snprintf(buff, sizeof(buff)-1, "st%d", a);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_ST0+a, buff);
+            snprintf(buff, sizeof(buff)-1, "q%d", a);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q0+a, buff);
+#else
+            snprintf(buff, sizeof(buff)-1, "st%d", a);
+            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_ST0+a, buff);
+            snprintf(buff, sizeof(buff)-1, "q%d", a);
+            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_Q0+a, buff);
+#endif            
+        }
+
+        p_glLinkProgramARB(p); //TODO: store program binary, or lazy compile (compile on use)?
+        GLsizei len = 0;
+        p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
+        LOGD(INIT, "shader program %d: %s\n", i, len ? buff : "success");;
+
+        p_glDetachObjectARB(p, vs);
+        p_glDetachObjectARB(p, fs);
+        p_glDeleteObjectARB(vs);
+        p_glDeleteObjectARB(fs);
+
+        programs[i].Handle = p;
+        programs[i].ActiveTMU = i;
+        programs[i].UniformMask = 0xFFFFFFFF;
 
         p_glUseProgramObjectARB(p);
         programs[i].STWDiffLoc[0] = p_glGetUniformLocationARB(p, "stwdiff0"); //i=0
@@ -408,17 +426,7 @@ void OGLShaders_Init()
             snprintf(buff, sizeof(buff)-1, "tex%d", j);
             GLint texloc = p_glGetUniformLocationARB(p, buff);
             LOGD(SHADER, "shader %d tex%d loc: %d\n", i, j, texloc);
-            p_glUniform1iARB(texloc, j);
-
-#ifdef GLIDE3
-            snprintf(buff, sizeof(buff)-1, "st%d", j);
-            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_ST0+j, buff);
-            snprintf(buff, sizeof(buff)-1, "q%d", j);
-            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q0+j, buff);
-#else
-            snprintf(buff, sizeof(buff)-1, "stq%d", j);
-            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_TMUVTX0+j, buff);
-#endif            
+            p_glUniform1iARB(texloc, j);     
         }
         for(int k = i; k < OG_NUM_TMU; ++k)
         {
@@ -443,6 +451,7 @@ void OGLShaders_Init()
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
         programs[i].FogOption = p_glGetUniformLocationARB(p, "fog_option");
     }
+    p_glUseProgramObjectARB(0);
 
     //texcombine 
     //factor: local, aother, alocal, 1
@@ -657,10 +666,11 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
     int mask = (1L<<su) | (su == SU_TEXCOMBINE ? (0x10000L<<index) : 0);
     for(int i = 0; i < ARRAYSIZE(programs); ++i)
     {
-        programs[i].UniformMask |= mask;
+        programs[i].UniformDirtyMask |= mask;
+        programs[i].UniformDirtyMask &= programs[i].UniformMask;
     }
 
-    if(CurrentProgram)
+    if(CurrentProgram && CurrentProgram->UniformDirtyMask)
         OGLShaders_UpdateUniforms(CurrentProgram);
 }
 
@@ -690,7 +700,7 @@ void OGLShaders_Apply()
 
         CurrentProgram = &programs[ OpenGL.ActiveTMUs ];
         p_glUseProgramObjectARB(CurrentProgram->Handle);
-        if(CurrentProgram->UniformMask)
+        if(CurrentProgram->UniformDirtyMask &= CurrentProgram->UniformMask)
             OGLShaders_UpdateUniforms(CurrentProgram);
     }
 
@@ -784,16 +794,6 @@ void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCoun
         p_glCompileshaderARB(fs);
         p_glAttachObjectARB(p, fs);
 
-        p_glLinkProgramARB(p);
-        GLsizei len = 0;
-        p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT, "shader lfb program %d: %s\n", i, len ? buff : "success");
-
-        p_glDetachObjectARB(p, vs);
-        p_glDetachObjectARB(p, fs);
-        p_glDeleteObjectARB(vs);
-        p_glDeleteObjectARB(fs);
-
 #ifdef GLIDE3
         p_glBindAttribLocationARB(p, SHADER3_ATTRIB_XY, "position");
         p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Z, "pos_z");
@@ -808,6 +808,32 @@ void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCoun
         p_glBindAttribLocationARB(p, SHADER2_ATTRIB_RGB, "color");
         p_glBindAttribLocationARB(p, SHADER2_ATTRIB_OOZ_A_OOW, "ooz_a_oow");
 #endif
+
+        for(int a = 0; a < texCount; ++a)
+        {
+#ifdef GLIDE3
+            snprintf(buff, sizeof(buff)-1, "st%d", a);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_ST0+a, buff);
+            snprintf(buff, sizeof(buff)-1, "q%d", a);
+            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q0+a, buff);
+#else
+            snprintf(buff, sizeof(buff)-1, "st%d", a);
+            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_ST0+a, buff);
+            snprintf(buff, sizeof(buff)-1, "q%d", a);
+            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_Q0+a, buff);
+#endif
+        }
+
+        p_glLinkProgramARB(p);
+        GLsizei len = 0;
+        p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
+        LOGD(INIT, "shader lfb program %d: %s\n", i, len ? buff : "success");
+
+        p_glDetachObjectARB(p, vs);
+        p_glDetachObjectARB(p, fs);
+        p_glDeleteObjectARB(vs);
+        p_glDeleteObjectARB(fs);
+
         p_glUseProgramObjectARB(p);
         for(int j = 0; j < texCount; ++j)
         {
@@ -823,16 +849,6 @@ void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCoun
 
             snprintf(buff, sizeof(buff)-1, "wh%d", j);
             programs[i].WH[j] = p_glGetUniformLocationARB(p, buff);
-
-    #ifdef GLIDE3
-            snprintf(buff, sizeof(buff)-1, "st%d", j);
-            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_ST0+j, buff);
-            snprintf(buff, sizeof(buff)-1, "q%d", j);
-            p_glBindAttribLocationARB(p, SHADER3_ATTRIB_Q0+j, buff);
-    #else
-            snprintf(buff, sizeof(buff)-1, "stq%d", j);
-            p_glBindAttribLocationARB(p, SHADER2_ATTRIB_TMUVTX0+j, buff);
-    #endif
         }
         for(int k = texCount; k < OG_NUM_TMU; ++k)
         {
@@ -849,6 +865,8 @@ void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCoun
         programs[i].FogColor = p_glGetUniformLocationARB(p, "fog_color");
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
         programs[i].ActiveTMU = texCount;
+        //TODO: chroma key
+        programs[i].UniformMask = (1L<<SU_FOG) | (1L<<SU_FOGTABLE) | (1L<<SU_ZBUFFER_MODE) | (1L<<SU_VIEWPORT);
 
         programs[i].Handle = p;
     }
@@ -865,15 +883,13 @@ void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline)
     
     if(pipeline)
     {
-        //TODO: chroma key
-        const int lfbmask = (1L<<SU_FOG) | (1L<<SU_FOGTABLE) | (1<<SU_ZBUFFER_MODE) | (1<<SU_VIEWPORT);
-        prog->UniformMask &= lfbmask;
-        if(prog->UniformMask)
+
+        if(prog->UniformDirtyMask &= prog->UniformMask)
             OGLShaders_UpdateUniforms(prog);
     }
     else
     {
-        prog->UniformMask = 0;
+        prog->UniformDirtyMask = 0;
         p_glUniform4fvARB(prog->Viewport, 1, Viewport);
         LOGD(SHADER, "lfb viewport: %d - %f %f %f %f\n", prog->Viewport, Viewport[0], Viewport[1], Viewport[2], Viewport[3]);
     }
@@ -881,15 +897,15 @@ void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline)
 
 void OGLShaders_UpdateUniforms(GLProgram* program)
 {
-    LOGD(SHADER, "shader %d uniform dirty mask: %x\n", (program - programs), program->UniformMask);
+    LOGD(SHADER, "shader %d uniform dirty mask: %x\n", (program - programs), program->UniformDirtyMask);
 
-    if(program->UniformMask&(1<<SU_CONST_COLOR))
+    if(program->UniformDirtyMask&(1<<SU_CONST_COLOR))
     {
         p_glUniform4fvARB(program->ConstColor, 1, OpenGL.ConstantColor);
         LOGD(SHADER, "shader %d const color: %x - %f %f %f %f\n", (program - programs), program->ConstColor, OpenGL.ConstantColor[0], OpenGL.ConstantColor[1], OpenGL.ConstantColor[2], OpenGL.ConstantColor[3]);
     }
 
-    if(program->UniformMask&(1<<SU_ST_W_DIFF))
+    if(program->UniformDirtyMask&(1<<SU_ST_W_DIFF))
     {
         for(int i = 0; i < program->ActiveTMU; ++i)
         {
@@ -898,19 +914,19 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
         }
     }
 
-    if(program->UniformMask&(1<<SU_ZBUFFER_MODE))
+    if(program->UniformDirtyMask&(1<<SU_ZBUFFER_MODE))
     {
         p_glUniform4fvARB(program->STWDiffLoc[0], 1, STWDiff[0]);
         LOGD(SHADER, "shader %d zbuffer mode: %x - (%f) %f \n", (program - programs), program->STWDiffLoc[0], STWDiff[0][0], STWDiff[0][1]);
     }
 
-    if(program->UniformMask&(1<<SU_VIEWPORT))
+    if(program->UniformDirtyMask&(1<<SU_VIEWPORT))
     {
         p_glUniform4fvARB(program->Viewport, 1, Viewport);
         LOGD(SHADER, "shader %d viewport: %x - %f %f %f %f\n", (program - programs), program->Viewport, Viewport[0], Viewport[1], Viewport[2], Viewport[3]);
     }
 
-    if(program->UniformMask&(1<<SU_FOG))
+    if(program->UniformDirtyMask&(1<<SU_FOG))
     {
         p_glUniform4fvARB(program->FogOption, 1, FogOption);
         p_glUniform4fvARB(program->FogColor, 1, OpenGL.FogColor);
@@ -919,17 +935,17 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
             program->FogOption, FogOption[0], FogOption[1], FogOption[2], FogOption[3]);
     }
 
-    if(program->UniformMask&(1<<SU_FOGTABLE))
+    if(program->UniformDirtyMask&(1<<SU_FOGTABLE))
     {
         p_glUniform1fvARB(program->FogTable, GR_FOG_TABLE_SIZE, FogTable);
         LOGD(SHADER, "shader %d fogtable: %x\n", (program - programs), program->FogTable);
     }
 
-    if(program->UniformMask&(1<<SU_TEXCOMBINE))
+    if(program->UniformDirtyMask&(1<<SU_TEXCOMBINE))
     {
         for(int i = 0; i < program->ActiveTMU-1; ++i)
         {
-            if(!(program->UniformMask&(0x10000L<<i))) continue;
+            if(!(program->UniformDirtyMask&(0x10000L<<i))) continue;
 
             p_glUniform4fvARB(program->TexCombFactor[i], 1, TexCombFactor[Glide.State.TextureCombineCFactor[i]]);
             p_glUniform4fvARB(program->TexCombCoeff[i], 1, TexCombCoeff[Glide.State.TextureCombineCFunction[i]]);
@@ -952,7 +968,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
         }
     }
 
-    if(program->UniformMask&(1<<SU_COLORCOMBINE))
+    if(program->UniformDirtyMask&(1<<SU_COLORCOMBINE))
     {
         p_glUniform4fvARB(program->CCombSource, 1, CCombSource);
         p_glUniform4fvARB(program->CCombFactor, 1, CCombFactor[Glide.State.ColorCombineFactor]);
@@ -965,7 +981,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
             CCombCoeff[Glide.State.ColorCombineFunction][0], CCombCoeff[Glide.State.ColorCombineFunction][1], CCombCoeff[Glide.State.ColorCombineFunction][2], CCombCoeff[Glide.State.ColorCombineFunction][3]);
     }
 
-    if(program->UniformMask&(1<<SU_ALPHACOMBINE))
+    if(program->UniformDirtyMask&(1<<SU_ALPHACOMBINE))
     {
         p_glUniform4fvARB(program->ACombSource, 1, ACombSource);
         p_glUniform4fvARB(program->ACombFactor, 1, ACombFactor[Glide.State.AlphaFactor]);
@@ -979,7 +995,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
     }
 
 #ifdef GLIDE3
-    if( (program->UniformMask&(1<<SU_VERTEX_LAYOUT)) || (program->UniformMask&(1<<SU_COORD_SPACE)) )
+    if( (program->UniformDirtyMask&(1<<SU_VERTEX_LAYOUT)) || (program->UniformDirtyMask&(1<<SU_COORD_SPACE)) )
     {
         p_glUniform4fvARB(program->STWDiffLoc[0], 1, STWDiff[0]); //packed color & clip space for non-TMU shader (ActiveTMU=0)
         for(int i = 0; i < program->ActiveTMU; ++i)
@@ -987,11 +1003,11 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
             p_glUniform4fvARB(program->STWDiffLoc[i], 1, STWDiff[i]);
             LOGD(SHADER, "shader3x %d stwdiff %d: %f %f %f %f\n", (program - programs), i, STWDiff[i][0], STWDiff[i][1], STWDiff[i][2], STWDiff[i][3]);
 
-            if((program->UniformMask&(1<<SU_COORD_SPACE)) && Glide.State.v3.CS == GR_CLIP_COORDS)
+            if((program->UniformDirtyMask&(1<<SU_COORD_SPACE)) && Glide.State.v3.CS == GR_CLIP_COORDS)
                 p_glUniform4fARB(program->WH[i], 1, 1, 0, 0);
         }
     }
 #endif
 
-    program->UniformMask = 0;
+    program->UniformDirtyMask = 0;
 }
