@@ -267,7 +267,8 @@ const char fs_fog[] =
 
 const char fs_end[] = 
 "   gl_FragColor = oColor; \n"
-//"   gl_FragColor = vec4(texcoord0.xy, 0.0, 1.0); \n"
+//"   gl_FragColor = vec4(texcoord0.xy/texcoord0.w, 0.0, 1.0); \n"
+//"#if TMU >= 2 \n gl_FragColor = vec4(texcoord1.xy/texcoord1.w, 0.0, 1.0); \n #else \n gl_FragColor = oColor; \n #endif \n"
 "} \n";
 
 GLProgram programs[PROGRAM_COUNT + 2]; //active TMUs + LFB programs
@@ -389,6 +390,7 @@ void OGLShaders_Init()
         {
             snprintf(buff, sizeof(buff)-1, "stwdiff%d", j);
             programs[i].STWDiffLoc[j] = p_glGetUniformLocationARB(p, buff);
+            LOGD(SHADER, "shader %d stwdiff %d loc: %x\n", i, j, programs[i].STWDiffLoc[j]);
             snprintf(buff, sizeof(buff)-1, "texcombine_factor%d", j);
             programs[i].TexCombFactor[j] = p_glGetUniformLocationARB(p, buff);
             snprintf(buff, sizeof(buff)-1, "texcombine_coeff%d", j);
@@ -584,10 +586,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         }
         break;
         case SU_ZBUFFER_MODE:
-        {
-            for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-                STWDiff[0][1] = OpenGL.DepthBufferType <= 1;
-        }
+            STWDiff[0][1] = OpenGL.DepthBufferType <= 1;
         break;
         case SU_VIEWPORT:
             #ifdef GLIDE3
@@ -686,7 +685,7 @@ void OGLShaders_Apply()
 
     if(!CurrentProgram || CurrentProgram->ActiveTMU != OpenGL.ActiveTMUs)
     {
-        LOGD(SHADER, "shader program switch: [%d]-tmu%d => [%d]-tmu%d\n", CurrentProgram-programs, CurrentProgram ? CurrentProgram->ActiveTMU : 0,
+        LOGD(SHADER, "shader program switch: [%d]-tmu%d => [%d]-tmu%d\n", CurrentProgram ? CurrentProgram-programs : -1, CurrentProgram ? CurrentProgram->ActiveTMU : -1,
              OpenGL.ActiveTMUs, programs[ OpenGL.ActiveTMUs ].ActiveTMU);
 
         CurrentProgram = &programs[ OpenGL.ActiveTMUs ];
@@ -788,7 +787,7 @@ void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCoun
         p_glLinkProgramARB(p);
         GLsizei len = 0;
         p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT, "shader lfb %d program: %s\n", i, len ? buff : "success");
+        LOGD(INIT, "shader lfb program %d: %s\n", i, len ? buff : "success");
 
         p_glDetachObjectARB(p, vs);
         p_glDetachObjectARB(p, fs);
@@ -869,7 +868,8 @@ void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline)
         //TODO: chroma key
         const int lfbmask = (1L<<SU_FOG) | (1L<<SU_FOGTABLE) | (1<<SU_ZBUFFER_MODE) | (1<<SU_VIEWPORT);
         prog->UniformMask &= lfbmask;
-        OGLShaders_UpdateUniforms(prog);
+        if(prog->UniformMask)
+            OGLShaders_UpdateUniforms(prog);
     }
     else
     {
@@ -881,7 +881,7 @@ void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline)
 
 void OGLShaders_UpdateUniforms(GLProgram* program)
 {
-    LOGD(SHADER, "shader uniform dirty mask: %x\n", program->UniformMask);
+    LOGD(SHADER, "shader %d uniform dirty mask: %x\n", (program - programs), program->UniformMask);
 
     if(program->UniformMask&(1<<SU_CONST_COLOR))
     {
@@ -893,7 +893,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
     {
         for(int i = 0; i < program->ActiveTMU; ++i)
         {
-            p_glUniform4fvARB(programs->STWDiffLoc[i], 1, STWDiff[i]);
+            p_glUniform4fvARB(program->STWDiffLoc[i], 1, STWDiff[i]);
             LOGD(SHADER, "shader %d [w st] %d diff: %x - [%f %f]\n", (program - programs), i, program->STWDiffLoc[i], STWDiff[i][0], STWDiff[i][1]);
         }
     }
@@ -927,7 +927,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
 
     if(program->UniformMask&(1<<SU_TEXCOMBINE))
     {
-        for(int i = 0; i < program->ActiveTMU; ++i)
+        for(int i = 0; i < program->ActiveTMU-1; ++i)
         {
             if(!(program->UniformMask&(0x10000L<<i))) continue;
 

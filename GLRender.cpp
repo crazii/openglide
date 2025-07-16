@@ -998,7 +998,10 @@ static void Render_Internal_DrawPrimitivesShader()
         p_glVertexAttribPointerARB(SHADER2_ATTRIB_TMUVTX0+i, 3, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &OGLRender.glideDrawVertices[0].tmuvtx[i]);
     }
     for(int j = OpenGL.ActiveTMUs; j < OpenGL.MultiTextureTMUs; ++j)
+    {
         p_glDisableVertexAttribArrayARB(SHADER2_ATTRIB_TMUVTX0+j);
+        p_glVertexAttrib3fARB(SHADER2_ATTRIB_TMUVTX0+j, 0, 0, 1);
+    }
 
     if(!OGLRender.indices)
         glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
