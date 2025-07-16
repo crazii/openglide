@@ -118,7 +118,7 @@ struct GlideGetTable
     { {0, 0, 0, 0,},                        1, FAIL, }, //0x2a GR_BITS_GAMMA
 };
 
-static FxBool GlideModes[4] = {FALSE, FALSE, FALSE, TRUE,};
+static FxBool GlideModes[4] = {FXFALSE, FXFALSE, FXFALSE, FXTRUE,};
 
 FX_ENTRY FxI32 FX_CALL 
 grGet( FxU32 pname, FxU32 plength, FxI32 *params )

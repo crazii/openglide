@@ -70,8 +70,8 @@ GLuint LFB_ReadTextureDepth;
 GLenum LFB_TextureFilter = GL_NEAREST;
 
 GLuint LFB_ShaderTexture565;
-GLProgram LFB_ShaderProgram;
-GLProgram LFB_ShaderProgramPipeline;
+GLProgram* LFB_ShaderProgram;
+GLProgram* LFB_ShaderProgramPipeline;
 bool LFB_UseShader;
 
 struct LfbLockState
@@ -517,8 +517,8 @@ void LFB_Open()
 
     if(GLExt.ShaderSupported)
     {
-        OGLShader_GenLFBProgram(&LFB_ShaderProgram, &LFB_ShaderProgramPipeline, LFB_MAX_TEX);
-        LFB_UseShader = (LFB_ShaderProgram.Handle != 0 && LFB_ShaderProgramPipeline.Handle != 0);
+        OGLShader_GenLFBProgram(LFB_ShaderProgram, LFB_ShaderProgramPipeline, LFB_MAX_TEX);
+        LFB_UseShader = (LFB_ShaderProgram != NULL && LFB_ShaderProgramPipeline != NULL);
 
         if(LFB_UseShader)
         {
@@ -527,13 +527,6 @@ void LFB_Open()
             glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL );
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
-        }
-        else
-        {
-            if(LFB_ShaderProgram.Handle)
-                p_glDeleteObjectARB(LFB_ShaderProgram.Handle);
-            if(LFB_ShaderProgramPipeline.Handle)
-                p_glDeleteObjectARB(LFB_ShaderProgramPipeline.Handle);
         }
     }
 
@@ -586,14 +579,7 @@ void LFB_Close()
     glDeleteTextures(1, &LFB_ReadTexture565);
     glDeleteTextures(1, &LFB_ReadTextureDepth);
     if(LFB_UseShader)
-    {
         glDeleteTextures(1, &LFB_ShaderTexture565);
-        if(LFB_ShaderProgram.Handle)
-            p_glDeleteObjectARB(LFB_ShaderProgram.Handle);
-        if(LFB_ShaderProgramPipeline.Handle)
-            p_glDeleteObjectARB(LFB_ShaderProgramPipeline.Handle);
-        LFB_ShaderProgram.Handle = LFB_ShaderProgramPipeline.Handle = 0;
-    }
 
     delete[] LFB_Data;
     delete[] LFB_Backup;
@@ -982,7 +968,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         PGTexture* TMU1 = Textures[1];
         Textures[0] = fake_tex[0];
         Textures[1] = fake_tex[1];
-        OGLShader_ApplyLFB( pipeline ? &LFB_ShaderProgramPipeline : &LFB_ShaderProgram, pipeline);
+        OGLShader_ApplyLFB( pipeline ? LFB_ShaderProgramPipeline : LFB_ShaderProgram, pipeline);
 
         //use grDraw* to setup vertex attribs for shaders
         #ifndef GLIDE3

@@ -52,6 +52,7 @@ struct GLProgram
 {
     GLhandleARB Handle;
     GLint ActiveTMU;
+    int UniformMask;
     //uniform locations
     GLint STWDiffLoc[OG_NUM_TMU];
     GLint WH[OG_NUM_TMU];
@@ -82,7 +83,7 @@ void OGLShaders_Apply();
 void OGLShaders_Disable();
 
 //bad coupling with LFB, just keep it simple.
-void OGLShader_GenLFBProgram(GLProgram* prog, GLProgram* pipeline, int texCount);
+void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCount);
 void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline);
 
 #endif //__OGLSHADERS_H__

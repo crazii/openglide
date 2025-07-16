@@ -412,9 +412,8 @@ grSstWinOpen(   FxU hwnd,
     // Initializing Glide and OpenGL
     InitOpenGL( );
 
+    OGLShaders_Init(); //MUST be inited before LFB_Open
     LFB_Open();
-
-    OGLShaders_Init();
 
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
 
@@ -518,7 +517,7 @@ FX_ENTRY void FX_CALL
 grSstWinClose( void )
 #endif
 {
-    if(context)
+    if(GetContext())
         RenderDrawPrimitives( ); //cleanup OGLRender states.
 
     #ifdef GLIDE3
