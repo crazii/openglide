@@ -236,7 +236,7 @@ struct OpenGLStruct
     FxU32                   DesktopHeight;
     GLsizei                 WindowWidth;
     GLsizei                 WindowHeight;
-    GLfloat                 Gamma;
+    GLfloat                 Gamma[4];
     OGLStateT<GLfloat>      AlphaReferenceValue;
     OGLStateT<GLenum>       AlphaTestFunction;
     OGLStateT<GLboolean>    DepthBufferWritting;

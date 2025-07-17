@@ -407,7 +407,7 @@ void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
     }
 }
 
-void SetGamma(float value)
+void SetGamma(float value[3])
 {
     struct
     {
@@ -419,9 +419,13 @@ void SetGamma(float value)
 
     for ( i = 0; i < 256; i++ )
     {
-        WORD v = (WORD)( 0xffff * pow( i / 255.0, 1.0 / value ) );
+        WORD v0 = (WORD)( 0xffff * pow( i / 255.0, 1.0 / value[0] ) );
+        WORD v1 = (WORD)( 0xffff * pow( i / 255.0, 1.0 / value[1] ) );
+        WORD v2 = (WORD)( 0xffff * pow( i / 255.0, 1.0 / value[2] ) );
 
-        ramp.red[ i ] = ramp.green[ i ] = ramp.blue[ i ] = ( v & 0xff00 );
+        ramp.red[ i ] = ( v0 & 0xff00 );
+        ramp.green[ i ] = ( v1 & 0xff00 );
+        ramp.blue[ i ] = ( v2 & 0xff00 );
     }
 
     //change desktop ramp is weird on win 10.5

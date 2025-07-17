@@ -124,7 +124,7 @@ void FinaliseOpenGLWindow( void)
         SDL_Quit();
 }
 
-void SetGamma(float value)
+void SetGamma(float value[3])
 {
     struct
     {
@@ -136,9 +136,13 @@ void SetGamma(float value)
 
     for ( i = 0; i < 256; i++ )
     {
-        Uint16 v = (Uint16)( 0xffff * pow( i / 255.0, 1.0 / value ) );
+        Uint16 v0 = (Uint16)( 0xffff * pow( i / 255.0, 1.0 / value[0] ) );
+        Uint16 v1 = (Uint16)( 0xffff * pow( i / 255.0, 1.0 / value[1] ) );
+        Uint16 v2 = (Uint16)( 0xffff * pow( i / 255.0, 1.0 / value[2] ) );
 
-        ramp.red[ i ] = ramp.green[ i ] = ramp.blue[ i ] = ( v & 0xff00 );
+        ramp.red[ i ] = ( v0 & 0xff00 );;
+        ramp.green[ i ] = ( v1 & 0xff00 );;
+        ramp.blue[ i ] = ( v2 & 0xff00 );
     }
 
     SDL_SetGammaRamp(ramp.red, ramp.green, ramp.blue);

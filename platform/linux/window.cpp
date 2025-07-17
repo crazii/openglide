@@ -163,7 +163,8 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     else
     {
         cmap = XCreateColormap(dpy, root, visinfo->visual, AllocAll);
-        SetGamma (1.0f);
+        float gamma[3] = {1.0f, 1.0f, 1.0f};
+        SetGamma (gamma);
     }
 
     // window attributes
@@ -240,9 +241,9 @@ void FinaliseOpenGLWindow( void)
     xcolors.clear ();
 }
 
-void SetGamma(float value)
+void SetGamma(float value[3])
 {
-    double gamma = value;
+    double gamma[3] = {value[0], value[1], value[2]};
 
     // This affects all windows
     if (gammaRamp.size())
@@ -259,10 +260,13 @@ void SetGamma(float value)
         // Calculate the appropriate palette for the given gamma ramp
         for ( int i = 0; i < size; i++ )
         {   // Better representation of glides 8 bit gamma (init/initvg/gamma.c : sst1InitGammaRGB)
-            int v = (int)((max * pow( (double)i / max, 1.0 / gamma )) + 0.5);
-            ramp_r[i] = red[v];
-            ramp_g[i] = green[v];
-            ramp_b[i] = blue[v];
+            int v0 = (int)((max * pow( (double)i / max, 1.0 / gamma[0] )) + 0.5);
+            int v1 = (int)((max * pow( (double)i / max, 1.0 / gamma[1] )) + 0.5);
+            int v2 = (int)((max * pow( (double)i / max, 1.0 / gamma[2] )) + 0.5);
+
+            ramp_r[i] = red[v0];
+            ramp_g[i] = green[v1];
+            ramp_b[i] = blue[v2];
         }
         XF86VidModeSetGammaRamp(dpy, scrnum, size, ramp_r, ramp_g, ramp_b);
     }
@@ -274,12 +278,16 @@ void SetGamma(float value)
         // Private colormap.  Calculate the appropriate palette for the given gamma ramp
         for ( int i = 0; i < size; i++ )
         {
-            unsigned short v =
-                ((unsigned short)( (max * pow( (double)i / max, 1.0 / gamma )) + 0.5) << 8) | (unsigned short)i;
+            unsigned short v0 =
+                ((unsigned short)( (max * pow( (double)i / max, 1.0 / gamma[0] )) + 0.5) << 8) | (unsigned short)i;
+            unsigned short v1 =
+                ((unsigned short)( (max * pow( (double)i / max, 1.0 / gamma[1] )) + 0.5) << 8) | (unsigned short)i;
+            unsigned short v2 =
+                ((unsigned short)( (max * pow( (double)i / max, 1.0 / gamma[2] )) + 0.5) << 8) | (unsigned short)i;
             xcolors[i].pixel = i << 16 | i << 8 | i;
-            xcolors[i].red   = v;
-            xcolors[i].green = v;
-            xcolors[i].blue  = v;
+            xcolors[i].red   = v0;
+            xcolors[i].green = v1;
+            xcolors[i].blue  = v2;
             xcolors[i].flags = (DoRed|DoGreen|DoBlue);
         }
         XStoreColors(dpy, cmap, &xcolors[0], size);

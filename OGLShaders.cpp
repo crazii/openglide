@@ -91,6 +91,7 @@ const char uniforms[] =
 "uniform vec4 ainvert; \n"
 
 //
+"uniform vec4 gamma; \n"
 "uniform vec4 const_color; \n"
 "uniform vec4 fog_color; \n"
 "uniform vec4 fog_option; \n"
@@ -279,7 +280,10 @@ const char fs_fog[] =
 
 const char fs_end[] = 
 "   gl_FragColor = oColor; \n"
-//"   gl_FragColor = vec4(texcoord0.xy/texcoord0.w, 0.0, 1.0); \n"
+//alpha blneding should be in linear space, this is incorrect
+//an extra pass for gamma correction after rendering is needed
+//"   gl_FragColor.rgb = pow(oColor.rgb, 1.0/gamma.rgb); \n"
+//"   gl_FragColor.a = oColor.a; \n"
 //"#if TMU >= 2 \n gl_FragColor = vec4(texcoord1.xy/texcoord1.w, 0.0, 1.0); \n #else \n gl_FragColor = oColor; \n #endif \n"
 "} \n";
 
@@ -460,6 +464,8 @@ void OGLShaders_Init()
         programs[i].ACombCoeff = p_glGetUniformLocationARB(p, "acombine_coeff");
         programs[i].CInvert = p_glGetUniformLocationARB(p, "cinvert");
         programs[i].AInvert = p_glGetUniformLocationARB(p, "ainvert");
+        programs[i].Gamma = p_glGetUniformLocationARB(p, "gamma");
+        p_glUniform4fARB(programs[i].Gamma, 1, 1, 1, 1);
         programs[i].ConstColor = p_glGetUniformLocationARB(p, "const_color");
         programs[i].FogColor = p_glGetUniformLocationARB(p, "fog_color");
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
@@ -665,6 +671,8 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             ACombSource[2] = (Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE);
             ACombSource[3] = (Glide.State.AlphaLocal == GR_COMBINE_LOCAL_DEPTH);
             AInvert[3] = !!Glide.State.AlphaInvert;
+        break;
+        case SU_GAMMA:
         break;
 #ifdef GLIDE3
         case SU_VERTEX_LAYOUT:
@@ -887,7 +895,7 @@ void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCoun
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
         programs[i].ActiveTMU = texCount;
         //TODO: chroma key
-        programs[i].UniformMask = (1L<<SU_FOG) | (1L<<SU_FOGTABLE) | (1L<<SU_ZBUFFER_MODE) | (1L<<SU_VIEWPORT);
+        programs[i].UniformMask = (1L<<SU_FOG) | (1L<<SU_FOGTABLE) | (1L<<SU_ZBUFFER_MODE) | (1L<<SU_VIEWPORT) | (1L<<SU_GAMMA);
 
         programs[i].Handle = p;
     }
@@ -1017,6 +1025,11 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
             ACombFactor[Glide.State.AlphaFactor][0], ACombFactor[Glide.State.AlphaFactor][1], ACombFactor[Glide.State.AlphaFactor][2], ACombFactor[Glide.State.AlphaFactor][3]);
         LOGD(SHADER, "shader %d alpha combine coeff: %x - %f %f %f %f\n", (program - programs), program->ACombCoeff, 
             ACombCoeff[Glide.State.AlphaFunction][0], ACombCoeff[Glide.State.AlphaFunction][1], ACombCoeff[Glide.State.AlphaFunction][2], ACombCoeff[Glide.State.AlphaFunction][3]);
+    }
+
+    if(program->UniformDirtyMask&(1<<SU_GAMMA))
+    {
+        p_glUniform4fvARB(program->Gamma, 1, OpenGL.Gamma);
     }
 
 #ifdef GLIDE3
