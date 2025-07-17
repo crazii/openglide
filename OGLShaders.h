@@ -70,6 +70,8 @@ struct GLProgram
     GLint ACombSource;
     GLint ACombFactor;
     GLint ACombCoeff;
+    GLint CInvert;
+    GLint AInvert;
     GLint ConstColor;
     GLint FogColor;
     GLint FogTable;

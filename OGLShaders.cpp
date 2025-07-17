@@ -57,14 +57,26 @@ const char uniforms[] =
 "uniform vec4 stwdiff1; \n"
 "uniform sampler2D tex1; \n"
 "uniform vec4 wh1; \n"
+"uniform vec4 texcombine_factor0; \n"
+"uniform vec4 texcombine_coeff0; \n"
+"uniform vec4 texcombine_factor0_a; \n"
+"uniform vec4 texcombine_coeff0_a; \n"
 "#if TMU >= 3 \n"
 "uniform vec4 stwdiff2; \n"
 "uniform sampler2D tex2; \n"
 "uniform vec4 wh2; \n"
+"uniform vec4 texcombine_factor1; \n"
+"uniform vec4 texcombine_coeff1; \n"
+"uniform vec4 texcombine_factor1_a; \n"
+"uniform vec4 texcombine_coeff1_a; \n"
 "#if TMU >= 4 \n"
 "uniform vec4 stwdiff3; \n"
 "uniform sampler2D tex3; \n"
 "uniform vec4 wh3; \n"
+"uniform vec4 texcombine_factor2; \n"
+"uniform vec4 texcombine_coeff2; \n"
+"uniform vec4 texcombine_factor2_a; \n"
+"uniform vec4 texcombine_coeff2_a; \n"
 "#endif //TMU >= 4 \n"
 "#endif //TMU >= 3 \n"
 "#endif //TMU >= 2 \n"
@@ -75,19 +87,9 @@ const char uniforms[] =
 "uniform vec4 acombine_source; \n"
 "uniform vec4 acombine_factor; \n"
 "uniform vec4 acombine_coeff; \n"
-//those can be set in on call
-"uniform vec4 texcombine_factor0; \n"
-"uniform vec4 texcombine_coeff0; \n"
-"uniform vec4 texcombine_factor0_a; \n"
-"uniform vec4 texcombine_coeff0_a; \n"
-"uniform vec4 texcombine_factor1; \n"
-"uniform vec4 texcombine_coeff1; \n"
-"uniform vec4 texcombine_factor1_a; \n"
-"uniform vec4 texcombine_coeff1_a; \n"
-"uniform vec4 texcombine_factor2; \n"
-"uniform vec4 texcombine_coeff2; \n"
-"uniform vec4 texcombine_factor2_a; \n"
-"uniform vec4 texcombine_coeff2_a; \n"
+"uniform vec4 cinvert; \n"
+"uniform vec4 ainvert; \n"
+
 //
 "uniform vec4 const_color; \n"
 "uniform vec4 fog_color; \n"
@@ -194,6 +196,8 @@ const char fs[] =
 "           #else //TMU >= 4 \n"
 "               vec4 other3 = texture2D(tex2, texcoord2.xy/texcoord2.w); \n"
 "           #endif //TMU >= 4 \n"
+"           other3.rgb = mix(other3.rgb, 1.0-other3.rgb, cinvert[2]); \n"
+"           other3.a = mix(other3.a, 1.0-other3.a, ainvert[2]); \n"
 
             //tex combine 2
 "           vec4 local2 = texture2D(tex1, texcoord1.xy/texcoord1.w); \n"
@@ -209,6 +213,8 @@ const char fs[] =
 "       #else //TMU >= 3 \n"
 "           vec4 other2 = texture2D(tex1, texcoord1.xy/texcoord1.w); \n"
 "       #endif //TMU >= 3 \n"
+"           other2.rgb = mix(other2.rgb, 1.0-other2.rgb, cinvert[1]); \n"
+"           other2.a = mix(other2.a, 1.0-other2.a, ainvert[1]); \n"
 
             //tex combine 1
 "           vec4 local1 = texture2D(tex0, texcoord0.xy/texcoord0.w); \n"
@@ -228,6 +234,8 @@ const char fs[] =
 "#else //TMU >= 1 \n"
 "       vec4 texcolor = vec4(1.0,1.0,1.0,1.0); \n"
 "#endif //TMU >= 1 \n"
+"       texcolor.rgb = mix(texcolor.rgb, 1.0-texcolor.rgb, cinvert[0]); \n"
+"       texcolor.a = mix(texcolor.a, 1.0-texcolor.a, ainvert[0]); \n"
 
 //TODO: chroma key. chroma keying is before color combine.
 //openglide set chromakey in texture, for tabled textures. is it enough?
@@ -244,6 +252,7 @@ const char fs[] =
 "   vec4 coeff0_c = cfactor*ccombine_coeff.x; \n"
 "   vec4 coeff1_c = cfactor*ccombine_coeff.z + ccombine_coeff.w; \n"
 "   vec4 oColor = coeff0_c*cother + coeff1_c*clocal + ccombine_coeff.y*clocal.a; \n"
+"   oColor.rgb = mix(oColor.rgb, 1.0-oColor.rgb, cinvert[3]); \n"
 
 //alpha combine
 "   float alocal = mix(vcolor.a, const_color.a, acombine_source.x); \n"
@@ -256,7 +265,8 @@ const char fs[] =
 
 "   float coeff0_a = afactor*acombine_coeff.x; \n"
 "   float coeff1_a = afactor*acombine_coeff.z + acombine_coeff.w; \n"
-"   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n";
+"   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n"
+"   oColor.a = mix(oColor.a, 1.0-oColor.a, ainvert[3]); \n";
 
 //fog
 const char fs_fog[] = 
@@ -307,6 +317,8 @@ float4 CCombCoeff[17];
 float4 ACombSource;
 float4 ACombFactor[14];
 float4 ACombCoeff[17];
+float4 CInvert;
+float4 AInvert;
 float4 FogOption;
 float FogTable[GR_FOG_TABLE_SIZE];
 
@@ -446,6 +458,8 @@ void OGLShaders_Init()
         programs[i].ACombSource = p_glGetUniformLocationARB(p, "acombine_source");
         programs[i].ACombFactor = p_glGetUniformLocationARB(p, "acombine_factor");
         programs[i].ACombCoeff = p_glGetUniformLocationARB(p, "acombine_coeff");
+        programs[i].CInvert = p_glGetUniformLocationARB(p, "cinvert");
+        programs[i].AInvert = p_glGetUniformLocationARB(p, "ainvert");
         programs[i].ConstColor = p_glGetUniformLocationARB(p, "const_color");
         programs[i].FogColor = p_glGetUniformLocationARB(p, "fog_color");
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
@@ -631,6 +645,11 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         }
         break;
         case SU_TEXCOMBINE:
+            if(index < 3)
+            {
+                CInvert[index] = !!Glide.State.TextureCombineRGBInvert[index];
+                AInvert[index] =  !!Glide.State.TextureCombineAInvert[index];
+            }
         break;
         case SU_COLORCOMBINE:
             CCombSource[0] = (Glide.State.ColorCombineLocal == GR_COMBINE_LOCAL_CONSTANT);
@@ -638,12 +657,14 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             CCombSource[2] = (Glide.State.ColorCombineOther == GR_COMBINE_OTHER_TEXTURE);
             CCombSource[3] = (Glide.State.ColorCombineFactor >= GR_COMBINE_FACTOR_ONE 
                 && Glide.State.ColorCombineFactor <= GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA);
+            CInvert[3] = !!Glide.State.ColorCombineInvert;
         break;
         case SU_ALPHACOMBINE:
             ACombSource[0] = (Glide.State.AlphaLocal == GR_COMBINE_LOCAL_CONSTANT);
             ACombSource[1] = (Glide.State.AlphaOther == GR_COMBINE_OTHER_CONSTANT);
             ACombSource[2] = (Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE);
             ACombSource[3] = (Glide.State.AlphaLocal == GR_COMBINE_LOCAL_DEPTH);
+            AInvert[3] = !!Glide.State.AlphaInvert;
         break;
 #ifdef GLIDE3
         case SU_VERTEX_LAYOUT:
@@ -966,6 +987,8 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
                 TexCombACoeff[Glide.State.TextureCombineAFunction[i]][0], TexCombACoeff[Glide.State.TextureCombineAFunction[i]][1], 
                 TexCombACoeff[Glide.State.TextureCombineAFunction[i]][2], TexCombACoeff[Glide.State.TextureCombineAFunction[i]][3]);
         }
+        p_glUniform4fvARB(program->CInvert, 1, CInvert);
+        p_glUniform4fvARB(program->CInvert, 1, AInvert);
     }
 
     if(program->UniformDirtyMask&(1<<SU_COLORCOMBINE))
@@ -973,6 +996,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
         p_glUniform4fvARB(program->CCombSource, 1, CCombSource);
         p_glUniform4fvARB(program->CCombFactor, 1, CCombFactor[Glide.State.ColorCombineFactor]);
         p_glUniform4fvARB(program->CCombCoeff, 1, CCombCoeff[Glide.State.ColorCombineFunction]);
+        p_glUniform4fvARB(program->CInvert, 1, CInvert);
 
         LOGD(SHADER, "shader %d color combine source: %x - %f %f %f %f\n", (program - programs), program->CCombSource, CCombSource[0], CCombSource[1], CCombSource[2], CCombSource[3]);
         LOGD(SHADER, "shader %d color combine factor: %x - %f %f %f %f\n", (program - programs), program->CCombFactor, 
@@ -986,6 +1010,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
         p_glUniform4fvARB(program->ACombSource, 1, ACombSource);
         p_glUniform4fvARB(program->ACombFactor, 1, ACombFactor[Glide.State.AlphaFactor]);
         p_glUniform4fvARB(program->ACombCoeff, 1, ACombCoeff[Glide.State.AlphaFunction]);
+        p_glUniform4fvARB(program->CInvert, 1, AInvert);
 
         LOGD(SHADER, "shader %d alpha combine source: %x - %f %f %f %f\n", (program - programs), program->ACombSource, ACombSource[0], ACombSource[1], ACombSource[2], ACombSource[3]);
         LOGD(SHADER, "shader %d alpha combine factor: %x - %f %f %f %f\n", (program - programs), program->ACombFactor, 
