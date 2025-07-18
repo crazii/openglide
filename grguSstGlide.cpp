@@ -93,6 +93,7 @@ grGlideInit( void )
 
     ZeroMemory( &Glide, sizeof( GlideStruct ) );
     ZeroMemory( &OpenGL, sizeof( OpenGLStruct ) ); //do not reset MultiTextureTMUs (OpenGLStructEx)
+    OpenGL.Gamma[2] = OpenGL.Gamma[1] = OpenGL.Gamma[0] = 1.0f;
 
     Glide.ActiveVoodoo      = 0;
     Glide.State.VRetrace    = FXTRUE;

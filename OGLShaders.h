@@ -90,7 +90,7 @@ void OGLShaders_Apply();
 void OGLShaders_Disable();
 
 //bad coupling with LFB, just keep it simple.
-void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, int texCount);
-void OGLShader_ApplyLFB(GLProgram* prog, bool pipeline);
+void OGLShader_GenLFBProgram(GLProgram*& prog, GLProgram*& pipeline, GLProgram*& gammablit, int texCount);
+void OGLShader_ApplyLFB(GLProgram* prog);
 
 #endif //__OGLSHADERS_H__

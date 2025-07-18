@@ -31,6 +31,10 @@
 #define OG_LFB_PIXELPIPELINE    1
 #define OG_LFB_SHADER           1
 
+//use shader for gamma correction. NOT working properly for LFB pixelpipeline if alpha blend enabled.
+//not working of client doesn't clear backbuffer (appending only, i.e. static loading screen)
+#define OG_SHADER_GAMMA_CORRECTION (OG_LFB_SHADER && 1)
+
 #define OG_TEXALIGNMENT         8 //legacy (minimal) 8, other values not tested
 //only download mip0 and use HW generate mipmaps. helps with debug tex memories (overlaps)
 #define OG_TEX_MIP0ONLY         0

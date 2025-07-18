@@ -277,6 +277,7 @@ struct OpenGLStruct
     bool                    AlphaTexture;
     bool                    AlphaBuffer;
     bool                    ChromaKey;
+    bool                    GammaCorretion;
     bool                    ActiveTMUBits[OG_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     int                     WaitSignal;
@@ -311,6 +312,7 @@ void InitOpenGL( void );
 void InitLib( void );   //library setup: logs/configs
 void LFB_Open();
 void LFB_Close();
+void LFB_GammaBlit(GLenum buffer);
 
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.

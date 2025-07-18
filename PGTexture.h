@@ -125,7 +125,6 @@ protected:
     float           m_wAspect;
     float           m_hAspect;
 
-    FxU32           m_tex_temp[ 2048 * 2048 ];
     bool            m_valid;
     FxU32           m_startAddress;
     FxU32           m_evenOdd;
@@ -146,6 +145,7 @@ protected:
     static GrNCCTable_t    m_ncc_select;
     static GuNccTable      m_ncc[2];
 #endif
+    static FxU32    m_tex_temp[ 2048 * 2048 ];
 };
 
 extern PGTexture *Textures[OG_NUM_TMU];

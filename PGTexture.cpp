@@ -47,6 +47,8 @@ GuNccTable      PGTexture::m_ncc[2];
 #define MAKE_DIRTY_MASK(smalllod, largelod) ((1<<((smalllod)+1))-1) & ~((1<<(largelod))-1)
 #endif //GLIDE3
 
+FxU32    PGTexture::m_tex_temp[ 2048 * 2048 ];
+
 static void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
 {
     ENSURE_GLCONTEXT();

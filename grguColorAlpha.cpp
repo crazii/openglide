@@ -588,15 +588,20 @@ grChromakeyMode( GrChromakeyMode_t mode )
 FX_ENTRY void FX_CALL
 grGammaCorrectionValue( float value )
 {
-    LOGD(COLORS|PARTDONE|DEFAULT, "grGammaCorrectionValue( %f )\n", value );
+    LOGD(COLORS|PARTDONE, "grGammaCorrectionValue( %f )\n", value );
     RenderDrawPrimitives();
 
     OpenGL.Gamma[2] = OpenGL.Gamma[1] = OpenGL.Gamma[0] = value;
+    OpenGL.GammaCorretion = (value != 1.0f);
 
-    if(GLExt.ShaderSupported && 0)
+#if OG_SHADER_GAMMA_CORRECTION
+    if(GLExt.ShaderSupported)
         OGLShaders_UpdateUniform(SU_GAMMA);
     else
+#endif
+    {
         SetGamma(OpenGL.Gamma);
+    }
 
     LOGD(OPENGL_DEBUG, "grGammaCorrectionValue" );
 }
@@ -610,11 +615,16 @@ guGammaCorrectionRGB( FxFloat red, FxFloat green, FxFloat blue )
     OpenGL.Gamma[0] = red;
     OpenGL.Gamma[1] = green;
     OpenGL.Gamma[2] = blue;
+    OpenGL.GammaCorretion = (red != 1.0f || green != 1.0f || blue != 1.0f);
 
-    if(GLExt.ShaderSupported && 0)
+#if OG_SHADER_GAMMA_CORRECTION
+    if(GLExt.ShaderSupported)
         OGLShaders_UpdateUniform(SU_GAMMA);
     else
+#endif
+    {
         SetGamma(OpenGL.Gamma);
+    }
 }
 
 FX_ENTRY void FX_CALL 

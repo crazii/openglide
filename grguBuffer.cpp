@@ -21,6 +21,8 @@
 // extern functions
 void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A );
 
+static FxBool ColorClearedThisFrame;
+
 
 //*************************************************
 //* Clear all the Buffers
@@ -50,6 +52,14 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
             ConvertColorF( color, BR, BG, BB, BA );
         }
         glClearColor( BR, BG, BB, BA );
+
+        //LOGD(BUFFER, "%d %d %d %d\n", Glide.State.ClipMinX, Glide.State.ClipMinY, Glide.State.ClipMaxX, Glide.State.ClipMaxY);
+
+        if(Glide.State.ClipMinX == 0 && Glide.State.ClipMinY == 0
+            && Glide.State.ClipMaxX == Glide.WindowWidth && Glide.State.ClipMaxY == Glide.WindowHeight)
+        {
+            ColorClearedThisFrame = FXTRUE;
+        }
     }
     
     if ( Glide.State.DepthBufferWritting )
@@ -74,7 +84,6 @@ grBufferSwap( int swap_interval )
     RenderDrawPrimitives( );
     //glFlush( );
 
-    static float Temp = 1.0f;
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         if ( OGLRender.FrameTriangles > OGLRender.MaxTriangles )
@@ -84,8 +93,14 @@ grBufferSwap( int swap_interval )
         OGLRender.FrameTriangles = 0;
     }
 
+#if OG_SHADER_GAMMA_CORRECTION
+    if(ColorClearedThisFrame)
+        LFB_GammaBlit(OpenGL.RenderBuffer);
+#endif
+
     SwapBuffers(swap_interval);
 
+    ColorClearedThisFrame = FXFALSE;
     #if 0 //bug been fixed, not needed.
     //clear regions outside glide window
     int viewports[4] = {0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight};
@@ -100,6 +115,7 @@ grBufferSwap( int swap_interval )
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
+        static float Temp = 1.0f;
         RDTSC( FinalTick );
         Temp = (float)(FinalTick - InitialTick);
         FpsAux += Temp;
