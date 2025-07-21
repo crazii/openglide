@@ -496,7 +496,7 @@ grTexCombine( GrChipID_t tmu,
     Glide.State.TextureCombineRGBInvert[tmu] = rgb_invert;
     Glide.State.TextureCombineAInvert[tmu]   = alpha_invert;
 
-    Glide.ValidTMUBits[tmu] = Textures[tmu]->IsValid() &&
+    Glide.ValidTMUBits[tmu] = //Textures[tmu]->IsValid() && //some clients may only use tmu 1 with tmu 0 invalid (no sourced) on some senarios (i.e.quake2 menu), remove valid flag or tmu1 will be disabled (cascade)
         ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
         
     OpenGL_EnableTMU_Combine(tmu, Glide.ValidTMUBits[tmu]);

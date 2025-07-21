@@ -461,12 +461,12 @@ bool PGTexture::MakeReady( void )
             auto_mipmap = false;
         }
         else
-            auto_mipmap = genmip;
+            auto_mipmap = genmip; //true
         table_index = GR_TEXTABLE_PALETTE;
         break;
     case GR_TEXFMT_AP_88:
         table_index = GR_TEXTABLE_PALETTE;
-        auto_mipmap = genmip;
+        auto_mipmap = genmip; //true
         break;
     case GR_TEXFMT_YIQ_422:
     case GR_TEXFMT_AYIQ_8422:
@@ -529,7 +529,7 @@ bool PGTexture::MakeReady( void )
             r->mip_dirty_mask = 1 << m_info.largeLod; //is this needed?
         }
         else if(genmip)
-            LOGD(TEXTURE, "skip auto mipmap for texture %d, a=%x llod=%d slod=%x\n", r->texNum, m_startAddress, r->info.largeLod, r->info.smallLod);
+            LOGD(TEXTURE, "skip auto mipmap for texture %d, f=%x a=%x llod=%d slod=%x\n", r->texNum, r->info.format, m_startAddress, r->info.largeLod, r->info.smallLod);
     }
     else
         glBindTexture( GL_TEXTURE_2D, r->texNum );
@@ -575,6 +575,7 @@ bool PGTexture::MakeReady( void )
                     static int wrap565 = CFG_GetInt("texture.Wrap565to5551");
                     if (wrap565)
                     {
+                        LOGW(TEXTURE, "texture converte 565 to 5551\n");
                         Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
                         OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
                     }
@@ -620,24 +621,27 @@ bool PGTexture::MakeReady( void )
                     if (genmip)
                     {
                         r->mip_dirty_mask = 0; // only load first level, other level uses genPaletteMipmaps
+                        LOGD(TEXTURE, "texture gen mip for P_8\n");
                         genPaletteMipmaps( texVals.width, texVals.height, data );
                     }
                 }
                 else
                 {
-                    LOGD(TEXTURE, "emulating P_8\n");
+                    LOGD(TEXTURE, "texture emulating P_8 automip=%d\n", auto_mipmap);
                     ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
                     OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
                     assert(auto_mipmap == genmip);
+                    //assert(auto_mipmap);
                     r->mip_dirty_mask = 0; // only load first level, other level uses auto gen
                 }
                 break;
                 
             case GR_TEXFMT_AP_88:
-                LOGD(TEXTURE, "emulating AP_88\n");
+                LOGD(TEXTURE, "texture emulating AP_88\n");
                 ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
                 assert(auto_mipmap == genmip);
+                //assert(auto_mipmap);
                 r->mip_dirty_mask = 0; //only load first level, other level uses auto gen
                 break;
                 

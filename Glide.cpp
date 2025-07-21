@@ -323,17 +323,15 @@ void EnableGLTexture(int tmu, bool enable)
         glEnable(GL_TEXTURE_2D);
         LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
         bool cascaded[OG_NUM_TMU] = {false};
+        {for(int i = 0; i <= tmu; ++i)
+            cascaded[i] = true;}
 
-        GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[tmu];
-        GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[tmu];
-        cascaded[tmu] = true;
-
-        for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
+        for(int i = max(tmu,1); i < OpenGL.MultiTextureTMUs; ++i)
         {
+            GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[i-1];
+            GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[i-1];
             if(cascaded[i-1])
             {
-                GrTextureCombineFnc_t cf = Glide.State.TextureCombineCFunction[i-1];
-                GrTextureCombineFnc_t af = Glide.State.TextureCombineAFunction[i-1];
                 cascaded[i] = (cf >= GR_COMBINE_FUNCTION_SCALE_OTHER && cf <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA)
                             || (af >= GR_COMBINE_FUNCTION_SCALE_OTHER && af <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA);
                 cascaded[i] = cascaded[i] && (Glide.State.TextureCombineCFunction[i] != GR_COMBINE_FUNCTION_ZERO 
@@ -342,7 +340,7 @@ void EnableGLTexture(int tmu, bool enable)
 
             if(Glide.ValidTMUBits[i-1] && Glide.ValidTMUBits[i] && cascaded[i-1] && cascaded[i])
             {
-                LOGD(TEXTURE, "enable texture at tmu: %d\n", i);
+                LOGD(TEXTURE, "cascade enable texture at tmu: %d, cfn[%d]=%x cfa[%d]=%x\n", i, i-1, cf, i-1, Glide.State.TextureCombineCFactor[i-1]);
                 p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
                 glEnable(GL_TEXTURE_2D);
                 OpenGL.ActiveTMUBits[i] = true;
@@ -353,13 +351,12 @@ void EnableGLTexture(int tmu, bool enable)
                     //here the easiest one (and probably mostly used one) is emulated.
                     //SCALE_OTHER and BLEND_LOCAL can also be emulated.
                     //combine functions are for the (i-1)th TMU, for GL its the current (i).
-                    if(Glide.State.TextureCombineCFunction[i-1] == GR_COMBINE_FUNCTION_BLEND && GLExt._GL_EXT_texture_env_combine)
+                    if(cf == GR_COMBINE_FUNCTION_BLEND && GLExt._GL_EXT_texture_env_combine)
                     {
                         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_EXT);
                         glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_INTERPOLATE_EXT);
-                        //those are the default settings. no need to change
-                        //glTexEnvi( GL_TEXTURE_ENV, SOURCE0_RGB_EXT, TEXTURE);
-                        //glTexEnvi( GL_TEXTURE_ENV, SOURCE1_RGB_EXT, PREVIOUS_EXT);
+                        glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE0_RGB_EXT, GL_TEXTURE);
+                        glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE1_RGB_EXT, GL_PREVIOUS_EXT);
 
                         switch(Glide.State.TextureCombineCFactor[i-1])
                         {
@@ -390,13 +387,31 @@ void EnableGLTexture(int tmu, bool enable)
                                 break;
                         }
                     }
+                    else if(cf == GR_COMBINE_FUNCTION_SCALE_OTHER && Glide.State.TextureCombineCFactor[i-1] == GR_COMBINE_FACTOR_ONE)
+                    {
+                        LOGD(TEXTURE, "texenv %d replace\n", i);
+                        //GL_REPLACE will ignore input fragment color, needs combine function
+                        if(GLExt._GL_EXT_texture_env_combine)
+                        {
+                            //color*tex[i], ignore tex[0]...tex[i-1]
+                            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_EXT);
+                            glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_MODULATE);
+                            glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE0_RGB_EXT, GL_TEXTURE);
+                            glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE1_RGB_EXT, GL_PRIMARY_COLOR_EXT);
+                        }
+                        else
+                            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE ); //texenv i
+                    }
                     else
+                    {
+                        LOGD(TEXTURE, "texenv %d modulate\n", i);
                         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texenv i
+                    }
                 }
             }
             else
             {
-                LOGD(TEXTURE, "disable texture at tmu: %d\n", i);
+                LOGD(TEXTURE, "cascade disable texture at tmu: %d\n", i);
                 p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
                 glDisable(GL_TEXTURE_2D);
                 OpenGL.ActiveTMUBits[i] = false;
@@ -411,10 +426,9 @@ void EnableGLTexture(int tmu, bool enable)
         //cascade(combine)
         for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
         {
-            LOGD(TEXTURE, "disable texture at tmu: %d\n", i);
+            LOGD(TEXTURE, "cascade disable texture at tmu: %d\n", i);
             p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
             glDisable(GL_TEXTURE_2D);
-            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
             OpenGL.ActiveTMUBits[i] = false;
         }
     }

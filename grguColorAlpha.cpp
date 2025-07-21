@@ -190,6 +190,8 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         OpenGL.ColorTexture = false;
     }
 
+    //LOGD(COMBINE, "color combine ctex=%d blend=%d, atex=%d\n", OpenGL.ColorTexture, (bool)OpenGL.Blend, OpenGL.AlphaTexture);
+
     OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
