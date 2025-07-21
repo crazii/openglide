@@ -17,10 +17,13 @@
 #define HOOK_CDS 1
 #define HOOK_EDS 0 //bug no fixed
 
+static HMODULE module;
+
 typedef LONG (WINAPI *PFN_CHANGEDISPLAYSETTINGSA)(DEVMODEA *lpDevMode, DWORD dwFlags);
 typedef LONG (WINAPI *PFN_CHANGEDISPLAYSETTINGSW)(DEVMODEW *lpDevMode, DWORD dwFlags);
 typedef BOOL (WINAPI *PFN_ENUMDISPLAYSETTINGSA)(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode);
 typedef BOOL (WINAPI *PFN_ENUMDISPLAYSETTINGSW)(const wchar_t* lpszDeviceName, DWORD iModeNum, DEVMODEW *lpDevMode);
+typedef BOOL (WINAPI *PFN_GETCLIENTRECT)(HWND hWnd, LPRECT lpRect); //half-life will use window client rect to render window coordinate vertices, hack it.
 
 static PFN_CHANGEDISPLAYSETTINGSA oldCDSA;
 static PFN_CHANGEDISPLAYSETTINGSW oldCDSW;
@@ -30,6 +33,18 @@ static PFN_ENUMDISPLAYSETTINGSW oldEDSW;
 
 static DEVMODEW currentModeW;
 static DEVMODEA currentModeA;
+
+extern HWND GetHWND();
+
+const char* dlls[] = 
+{
+    NULL,
+    "ref_gl.dll", //quake2
+    "hw.dll", //half-life
+};
+
+static PFN_GETCLIENTRECT pfnGetClientRect;
+static PFN_GETCLIENTRECT oldGetClientRect[ARRAYSIZE(dlls)];
 
 extern "C"
 {
@@ -43,9 +58,10 @@ extern "C"
     DWORD DesktopColorDepth = 0;
 }
 
-void* Hook_DisplaySettings(const char* name, FARPROC oldfunc, FARPROC newfunc)
+void* Hook_DisplaySettings(HMODULE hModule, const char* name, FARPROC oldfunc, FARPROC newfunc)
 {
-	HANDLE hModule = GetModuleHandle(NULL);
+    if(hModule == NULL)
+	    hModule = GetModuleHandle(NULL);
 	if (!hModule)
 		return NULL;
 	PIMAGE_DOS_HEADER MZHeader = (PIMAGE_DOS_HEADER)hModule;
@@ -128,7 +144,7 @@ void* Hook_DisplaySettings(const char* name, FARPROC oldfunc, FARPROC newfunc)
 
 static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 {
-    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    static bool app_controlled = !!CFG_GetInt("mode.FullScreen");
     //LOGD(INIT, "CDS called.\n");
     if(!app_controlled)
     {
@@ -149,7 +165,7 @@ static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 
 static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
 {
-    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    static bool app_controlled = !!CFG_GetInt("mode.FullScreen");
     if(!app_controlled)
     {
         if(lpDevMode != NULL)
@@ -188,6 +204,20 @@ static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iM
         return oldEDSW(lpszDeviceName, iModeNum, lpDevMode);
 }
 
+static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
+{
+    if(hwnd == GetHWND())
+    {
+        rect->left = 0;
+        rect->top = 0;
+        rect->right = Glide.WindowWidth;
+        rect->bottom = Glide.WindowHeight;
+        return TRUE;
+    }
+    else
+        return pfnGetClientRect(hwnd, rect);
+}
+
 BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
 {
     switch ( dwReason )
@@ -203,30 +233,48 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         InitLib();
 
         {
-            EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+            EnumDisplaySettings(NULL, ENUM_REGISTRY_SETTINGS, &currentModeA);
             DesktopWidth = currentModeA.dmPelsWidth;
             DesktopHeight = currentModeA.dmPelsHeight;
             HDC hDC = GetDC(NULL);
             DesktopColorDepth = GetDeviceCaps(hDC, BITSPIXEL);
             ReleaseDC(NULL, hDC);
-        }
+            LOGD(INIT, "desktop size: %d %d\n", DesktopWidth, DesktopHeight);
+
+            for(int i = 0; i < ARRAYSIZE(dlls); ++i)
+            {
+                HMODULE curmodule = GetModuleHandle(dlls[i]);
 
 #if HOOK_EDS
-        EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
-        oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings("EnumDisplaySettingsA", NULL, (FARPROC)_EnumDisplaySettingsA);
-        oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings("EnumDisplaySettingsW", NULL, (FARPROC)_EnumDisplaySettingsW);
+                EnumDisplaySettingsW(NULL, ENUM_REGISTRY_SETTINGS, &currentModeW);
+                oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings(curmodule, "EnumDisplaySettingsA", NULL, (FARPROC)_EnumDisplaySettingsA);
+                oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings(curmodule, "EnumDisplaySettingsW", NULL, (FARPROC)_EnumDisplaySettingsW);
 #endif
 
 #if HOOK_CDS
-        oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings("ChangeDisplaySettingsA", NULL, (FARPROC)_ChangeDisplaySettingsA);
-        oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings("ChangeDisplaySettingsW", NULL, (FARPROC)_ChangeDisplaySettingsW);
+                oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings(curmodule, "ChangeDisplaySettingsA", NULL, (FARPROC)_ChangeDisplaySettingsA);
+                oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings(curmodule, "ChangeDisplaySettingsW", NULL, (FARPROC)_ChangeDisplaySettingsW);
 #endif
 
-        if(oldEDSA) LOGD(INIT, "EnumDisplaySettingsA hooked.\n");
-        if(oldEDSW) LOGD(INIT, "EnumDisplaySettingsW hooked.\n");
-        if(oldCDSA) LOGD(INIT, "ChangeDisplaySettingsA hooked.\n");
-        if(oldCDSW) LOGD(INIT, "ChangeDisplaySettingsW hooked.\n");
+                if(oldEDSA) LOGD(INIT, "EnumDisplaySettingsA hooked.\n");
+                if(oldEDSW) LOGD(INIT, "EnumDisplaySettingsW hooked.\n");
+                if(oldCDSA) LOGD(INIT, "ChangeDisplaySettingsA hooked.\n");
+                if(oldCDSW) LOGD(INIT, "ChangeDisplaySettingsW hooked.\n");
 
+                if(oldEDSA || oldEDSW || oldCDSA || oldCDSW)
+                {
+                    module = curmodule;
+                    break;
+                }
+            }
+
+            pfnGetClientRect = (PFN_GETCLIENTRECT)GetProcAddress(GetModuleHandle("user32.dll"),"GetClientRect");
+            for(int i = 0; i < ARRAYSIZE(dlls); ++i)
+            {
+                HMODULE curmodule = GetModuleHandle(dlls[i]);
+                oldGetClientRect[i] = (PFN_GETCLIENTRECT)Hook_DisplaySettings(curmodule, "GetClientRect", NULL, (FARPROC)_GetClientRect);
+            }
+        }
         break;
 
     case DLL_THREAD_DETACH:
@@ -237,17 +285,26 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
     case DLL_PROCESS_DETACH:
 #if HOOK_CDS
         if(oldCDSA)
-            Hook_DisplaySettings("ChangeDisplaySettingsA", (FARPROC)_ChangeDisplaySettingsA, (FARPROC)oldCDSA);
+            Hook_DisplaySettings(module, "ChangeDisplaySettingsA", (FARPROC)_ChangeDisplaySettingsA, (FARPROC)oldCDSA);
         if(oldCDSW)
-            Hook_DisplaySettings("ChangeDisplaySettingsW", (FARPROC)_ChangeDisplaySettingsW, (FARPROC)oldCDSW);
+            Hook_DisplaySettings(module, "ChangeDisplaySettingsW", (FARPROC)_ChangeDisplaySettingsW, (FARPROC)oldCDSW);
 #endif
 
 #if HOOK_EDS
         if(oldEDSA)
-            Hook_DisplaySettings("EnumDisplaySettingsA", (FARPROC)_EnumDisplaySettingsA, (FARPROC)oldEDSA);
+            Hook_DisplaySettings(module, "EnumDisplaySettingsA", (FARPROC)_EnumDisplaySettingsA, (FARPROC)oldEDSA);
         if(oldEDSW)
-            Hook_DisplaySettings("EnumDisplaySettingsW", (FARPROC)_EnumDisplaySettingsW, (FARPROC)oldEDSW);
+            Hook_DisplaySettings(module, "EnumDisplaySettingsW", (FARPROC)_EnumDisplaySettingsW, (FARPROC)oldEDSW);
 #endif
+
+        for(int i = 0; i < ARRAYSIZE(dlls); ++i)
+        {
+            if(oldGetClientRect[i])
+            {
+                HMODULE curmodule = GetModuleHandle(dlls[i]);
+                Hook_DisplaySettings(curmodule, "GetClientRect", (FARPROC)_GetClientRect, (FARPROC)oldGetClientRect[i]);
+            }
+        }
 
         grGlideShutdown();
         CFG_Close();

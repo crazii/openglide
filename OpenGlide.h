@@ -215,6 +215,7 @@ struct GlideStruct
     GlideState              State;
     FxU32                   ColorBits;
     FxU32                   DepthBits;
+    int                     VoodooType;
     int                     TexMemBytes;
     int                     FBMemBytes;
     bool                    ValidTMUBits[OG_NUM_TMU];   //TMU with valid source and combine function, optimize for TMU iteration

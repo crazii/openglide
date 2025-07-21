@@ -68,4 +68,14 @@ FxBool MakeCurrent();
     MakeCurrent(); \
 }\
 
-#endif
+enum GlideEnv
+{
+    ENV_DEFAULT,
+    ENV_3DFXGL,
+    ENV_3DFXOGL,
+    ENV_3DFXVGL,
+};
+
+GlideEnv GetGlideEnv();
+
+#endif //__WINDOW_H__

@@ -310,10 +310,8 @@ grSstWinOpen(   FxU hwnd,
     ++OpenGL.WinOpen;
     #else
     if ( OpenGL.WinOpen )
-    {
         grSstWinClose( );
-        OpenGL.WinOpen = 1;
-    }
+    OpenGL.WinOpen = 1;
     #endif
 
     LOGD(DONE|INIT, "grSstWinOpen( %x, %d, %d, %d, %d, %d, %d )\n",
@@ -496,8 +494,8 @@ grSstWinOpen(   FxU hwnd,
         // is called, the value must be reset in the user config
         SkipSplash = 1;
         LOGD(INIT, "grSplash done\n" );
+        TexDB_Instance->Clear(); //clear (splash) texture records.
     }
-    //TexDB_Instance->Clear(); //clear (splash) texture records.
     LOGD(INIT, "grSstWinOpen done\n" );
 
     LOGM(INIT, LOG_SEPARATE );
@@ -528,9 +526,10 @@ grSstWinClose( void )
         return DeleteContext(context);
     }
     #else
-    LOGD(INIT, "grSstWinClose()\n" );
+    LOGD(INIT, "grSstWinClose() - %d\n", OpenGL.WinOpen);
     if(!OpenGL.WinOpen)
         return;
+    OpenGL.WinOpen = 0;
     #endif
 
     LOG_EnableChannel(INIT, !!(log_init_mask&INIT));
@@ -577,11 +576,14 @@ grSstWinClose( void )
     LFB_Close();
     OGLShaders_Close();
 
+    FinaliseOpenGLWindow( ); //should be the last one being called
+
+    LOGD(INIT, "grSstWinClose done.\n");
+    
 #if OG_INIT_LOGONCE && !defined(GLIDE3)
     log_init_mask = LOG_EnableChannel(INIT, false);
 #endif
 
-    FinaliseOpenGLWindow( ); //should be the last one being called
 #ifdef GLIDE3
     return FXTRUE;
 #endif
@@ -649,17 +651,34 @@ grSstQueryHardware( GrHwConfiguration *hwconfig )
     LOGD(DONE|INIT, "grSstQueryHardware( --- )\n" );
 
     hwconfig->num_sst = 1;
-    // hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
-    hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
-    hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbRam = CFG_GetInt("glide.fbmemMB");
-    hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbiRev = 2;
-    hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = OpenGL.MultiTextureTMUs;
-    hwconfig->SSTs[0].sstBoard.Voodoo2Config.sliDetect = FXFALSE;
-    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+
+    if(GetGlideEnv() == ENV_3DFXGL)
     {
-        hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRev = 1;
-        hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRam = CFG_GetInt("glide.tmumemMB");
+        hwconfig->SSTs[0].type = GR_SSTTYPE_VOODOO;
+        hwconfig->SSTs[0].sstBoard.VoodooConfig.fbRam = CFG_GetInt("glide.fbmemMB");
+        hwconfig->SSTs[0].sstBoard.VoodooConfig.fbiRev = 2;
+        hwconfig->SSTs[0].sstBoard.VoodooConfig.nTexelfx = OpenGL.MultiTextureTMUs;
+        hwconfig->SSTs[0].sstBoard.VoodooConfig.sliDetect = FXFALSE;
+        for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+        {
+            hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[i].tmuRev = 1;
+            hwconfig->SSTs[0].sstBoard.VoodooConfig.tmuConfig[i].tmuRam = CFG_GetInt("glide.tmumemMB");
+        }
     }
+    else
+    {
+        hwconfig->SSTs[0].type = GR_SSTTYPE_Voodoo2;
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbRam = CFG_GetInt("glide.fbmemMB");
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.fbiRev = 2;
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.nTexelfx = OpenGL.MultiTextureTMUs;
+        hwconfig->SSTs[0].sstBoard.Voodoo2Config.sliDetect = FXFALSE;
+        for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+        {
+            hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRev = 1;
+            hwconfig->SSTs[0].sstBoard.Voodoo2Config.tmuConfig[i].tmuRam = CFG_GetInt("glide.tmumemMB");
+        }
+    }
+
     return FXTRUE;
 }
 #endif

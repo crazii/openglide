@@ -84,7 +84,7 @@ FX_ENTRY void FX_CALL
 grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
 
-    LOGD(PARTDONE, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
+    LOGD(PARTDONE|MISC, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
 
     //not necessary
     // minx = CLAMP(minx, 0, Glide.WindowWidth);

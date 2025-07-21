@@ -20,7 +20,7 @@
 FX_ENTRY void FX_CALL
 grDepthBufferMode( GrDepthBufferMode_t mode )
 {
-    LOGD(DONE, "grDepthBufferMode( %d )\n", mode );
+    LOGD(DONE|DEPTH, "grDepthBufferMode( %d )\n", mode );
 
     Glide.State.DepthBufferMode = mode;
 
@@ -148,6 +148,8 @@ grDepthBiasLevel( FxI16 level )
 FX_ENTRY void FX_CALL 
 grDepthRange( FxFloat n, FxFloat f )
 {
+    LOGD(DONE|DEPTH, "grDepthRange( %f %f )\n", n, f );
+
     RenderDrawPrimitives( );
     glDepthRange(n, f);
 }

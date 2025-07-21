@@ -82,7 +82,7 @@ void InitLib( void )
     LOGM(INIT, "Clock Frequency: %-4.2f Mhz\n", ClockFreq / 1000000.0f );
     LOGM(INIT, LOG_SEPARATE );
 
-    OpenGL.WinOpen = false;
+    OpenGL.WinOpen = 0;
     OpenGL.GlideInit = false;
     NumberOfErrors = 0;
 
@@ -147,8 +147,10 @@ bool InitWindow( FxU hWnd )
 
     #ifdef GLIDE3
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus);
+    Glide.VoodooType = (OpenGL.MultiTextureTMUs>=3 ? 4 : 3);
     #else
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, tmus));
+    Glide.VoodooType = (GetGlideEnv() == ENV_3DFXGL ? 1 : 2); //quake2 (vanilla)'s 3dfxgl doesn't recognize voodoo2
     #endif
 
     LOGM(INIT, "Enabled TMU count: %d\n", OpenGL.MultiTextureTMUs);
@@ -205,6 +207,7 @@ void InitOpenGL( void )
     glMatrixMode( GL_PROJECTION );
     glLoadIdentity( );
     glOrtho( 0, Glide.WindowWidth, 0, Glide.WindowHeight, OpenGL.ZNear, OpenGL.ZFar );
+    //LOGD(INIT, "glViewport: %d %d %d %d\n", 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight);
     glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
     glScissor( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
     glDrawBuffer(GL_FRONT);
@@ -462,6 +465,10 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
+        // LOGD(DEFAULT, "glViewport: %d %d %d %d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
+        //             OpenGL.ClipMaxX - OpenGL.ClipMinX,
+        //             OpenGL.ClipMaxY - OpenGL.ClipMinY);
+
         glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
                     OpenGL.ClipMaxY - OpenGL.ClipMinY );
@@ -486,6 +493,10 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
                     Glide.State.ClipMaxY, Glide.State.ClipMinY,
                     OpenGL.ZNear, OpenGL.ZFar );
         }
+
+        // LOGD(DEFAULT, "glViewport: %d %d %d %d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+        //             OpenGL.ClipMaxX - OpenGL.ClipMinX,
+        //             OpenGL.ClipMaxY - OpenGL.ClipMinY);
 
         glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,

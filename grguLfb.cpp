@@ -227,6 +227,7 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
     {
         OGLShaders_Disable();
         //setup projection and viewport
+        //LOGD(INIT, "glViewport: %d %d %d %d\n", 0, 0, Glide.WindowWidth, Glide.WindowHeight);
         glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight);
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();

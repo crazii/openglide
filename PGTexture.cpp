@@ -150,6 +150,8 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
             startAddress, size, end, info->format,
             texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].width, texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].height,
             0, m_db->GetMemSize());
+        if(startAddress > m_db->GetMemSize())
+            return;
         size = min(size, m_db->GetMemSize()-startAddress);
     }
     
@@ -217,9 +219,9 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
         m_db->WipeRange( startAddress, end, r );
     }
 
-    //LOGD(TEXTURE, "sa=%x, size=%d\n", info->data, size);
+    LOGD(TEXTURE, "sa=%x, size=%d\n", info->data, size);
     memcpy( m_db->GetMem() + startAddress, info->data, size );
-    //LOGM(TEXTURE, "download mipmap: a=%x\n", startAddress);
+    LOGM(TEXTURE, "download mipmap: a=%x\n", startAddress);
 }
 
 void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end )
@@ -312,7 +314,7 @@ void PGTexture::ApplyClampFilterChanges() //apply TMU changes to all existed tex
 void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
     TexDB_TMU[m_tmu] = NULL;
-    m_startAddress = m_tmu_startaddr + startAddress; //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
+    m_startAddress = (Glide.VoodooType == 1 ? 0 : m_tmu_startaddr) + startAddress; //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
     m_size = TextureMemRequired( evenOdd, info );
     m_valid = ( ( m_startAddress + m_size ) <= m_db->GetMemSize() );
     
@@ -324,7 +326,7 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
         m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
     }
     else
-        LOGE(TEXTURE|DEFAULT, "invalid texture mem: a=%x,%x, %x, tmu[%d]:%x %x\n", startAddress, m_startAddress, 
+        LOGE(TEXTURE|DEFAULT, "invalid texture mem: f=%x eo=%d a=%x,%x, %x, tmu[%d]:%x %x\n", info->format, evenOdd, startAddress, m_startAddress, 
             m_startAddress + TextureMemRequired( evenOdd, info ), m_tmu, m_tmu_startaddr, m_db->GetMemSize());
     //if( m_tmu == 1) LOGM(TEXTURE, "source tmu 1 a=%x\n", m_startAddress);
 }

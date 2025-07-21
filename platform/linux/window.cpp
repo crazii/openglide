@@ -424,4 +424,9 @@ void SwapBuffers(int swap_interval)
     glDrawBuffer( OpenGL.RenderBuffer );
 }
 
+GlideEnv GetGlideEnv()
+{
+    return ENV_DEFAULT;
+}
+
 #endif // !C_USE_SDL && !WIN32

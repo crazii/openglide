@@ -8,7 +8,7 @@
 
 #define OG_NUM_TMU              4
 #define OG_DEF_TMU              2 //default config
-#define OG_INIT_LOGONCE         1 //if client call grSstWinOpen multiple times, log INIT message only once
+#define OG_INIT_LOGONCE         0 //if client call grSstWinOpen multiple times, log INIT message only once
 
 #define OG_SLOPE_BIAS           2.0
 #define OG_BIAS_SCALE           5
@@ -19,8 +19,8 @@
 #define OG_DEF_FRAME_BUFFER     4
 //per-tmu texmem in megas
 #define OG_MIN_TMU_BUFFER       2
-#define OG_MAX_TMU_BUFFER       16
-#define OG_DEF_TMU_BUFFER       4
+#define OG_MAX_TMU_BUFFER       32
+#define OG_DEF_TMU_BUFFER       8
 
 #ifdef GLIDE3
 #define OG_FOG_EXT              0
