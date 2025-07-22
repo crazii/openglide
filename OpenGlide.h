@@ -53,9 +53,9 @@ typedef void (*GLIDEERRORFUNCTION)( const char *string, FxBool fatal );
 
 struct VertexLayout
 {
-    FxU32   offset;
-    FxU32   size; //not valid on the table. used internally
-    FxBool  enabled;
+    FxU16   offset;
+    FxU8    size; //not valid on the table. used internally
+    FxU8    enabled;
 };
 
 //OpenGL stae wrapper to record changes
@@ -304,7 +304,7 @@ extern double           Fps;
 extern double           FpsAux;
 
 // Genral Prototypes
-void ConvertColor4B( GrColor_t GlideColor, FxU32 &C );
+void ConvertColor2ARGB( GrColor_t GlideColor, FxU32 &C );
 void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A );
 void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A );
 GrColor_t ConvertConstantColor( float R, float G, float B, float A );

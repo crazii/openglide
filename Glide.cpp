@@ -318,6 +318,7 @@ void EnableGLTexture(int tmu, bool enable)
         p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
     }
 
+    OpenGL.ActiveTMUBits[tmu] = enable;
     if(enable)
     {
         glEnable(GL_TEXTURE_2D);
@@ -439,7 +440,6 @@ void EnableGLTexture(int tmu, bool enable)
     else if(tmu != GR_TMU0)
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
 
-    OpenGL.ActiveTMUBits[tmu] = enable;
     //careful about ActiveTMUs as for loop ending couter, it may change,
     //usually it's OK
     OpenGL.ActiveTMUs = 0;

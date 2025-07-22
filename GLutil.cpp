@@ -58,7 +58,7 @@ void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A )
     }
 }
 
-void ConvertColor4B( GrColor_t GlideColor, FxU32 &C )
+void ConvertColor2ARGB( GrColor_t GlideColor, FxU32 &C )
 {
     switch ( Glide.State.ColorFormat )
     {
@@ -73,8 +73,8 @@ void ConvertColor4B( GrColor_t GlideColor, FxU32 &C )
         break;
 
     case GR_COLORFORMAT_RGBA:   //0xRRGGBBAA
-        C = ( ( ( GlideColor & 0x00FFFFFF ) << 8 ) ||
-              ( ( GlideColor & 0xFF000000 ) >> 24 ) );
+        C = ( ( GlideColor >> 8 ) ||
+               ( ( GlideColor) << 24 ) );
         break;
 
     case GR_COLORFORMAT_BGRA:   //0xBBGGRRAA

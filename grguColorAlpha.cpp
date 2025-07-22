@@ -541,11 +541,11 @@ guAlphaSource( GrAlphaSource_t dwMode )
 FX_ENTRY void FX_CALL
 grChromakeyValue( GrColor_t value )
 {
-    LOGD(PARTDONE, "grChromakeyValue( 0x%X )\n", value );
+    LOGD(PARTDONE|DEFAULT, "grChromakeyValue( 0x%X )\n", value );
 
     RenderDrawPrimitives( );
 
-    ConvertColor4B( value, OpenGL.ChromaColor );
+    ConvertColor2ARGB( value, OpenGL.ChromaColor );
 
 //    ConvertColorB(  value, 
 //                    OpenGL.ChromaColor.R, 
@@ -553,7 +553,7 @@ grChromakeyValue( GrColor_t value )
 //                    OpenGL.ChromaColor.B, 
 //                    OpenGL.ChromaColor.A );
 
-//    Textures->ChromakeyValue( value );
+//  Textures->ChromakeyValue( value );
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
         Textures[i]->ChromakeyValue( OpenGL.ChromaColor );
 
@@ -566,7 +566,7 @@ grChromakeyValue( GrColor_t value )
 FX_ENTRY void FX_CALL
 grChromakeyMode( GrChromakeyMode_t mode )
 {
-    LOGD(PARTDONE, "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
+    LOGD(PARTDONE|DEFAULT, "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
 
     RenderDrawPrimitives( );
 

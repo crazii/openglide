@@ -225,9 +225,10 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
     }
     else
     {
+        LOGD(LFB, "lfb draw texture ffp disable shader.\n");
         OGLShaders_Disable();
         //setup projection and viewport
-        //LOGD(INIT, "glViewport: %d %d %d %d\n", 0, 0, Glide.WindowWidth, Glide.WindowHeight);
+        //LOGD(LFB, "glViewport: %d %d %d %d\n", 0, 0, Glide.WindowWidth, Glide.WindowHeight);
         glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight);
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();
@@ -281,6 +282,7 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
 
         OpenGL.ActiveTMUs = tmu_count;
         Textures[0] = TMU0;
+        LOGD(LFB, "lfb draw texture shader disable shader.\n");
         OGLShaders_Disable();
     }
     else
@@ -660,7 +662,7 @@ void LFB_GammaBlit(GLenum buffer)
 {
     if(!LFB_UseShader)
         return;
-    LOGD(LFB, "%x %f %f %f\n", buffer, OpenGL.Gamma[0], OpenGL.Gamma[1], OpenGL.Gamma[2]);
+    LOGD(LFB, "lfb gamma %x %f %f %f\n", buffer, OpenGL.Gamma[0], OpenGL.Gamma[1], OpenGL.Gamma[2]);
     if(!OpenGL.GammaCorretion)
        return;
 
@@ -670,7 +672,7 @@ void LFB_GammaBlit(GLenum buffer)
     glReadBuffer(buffer);
     glBindTexture(GL_TEXTURE_2D, LFBTexture);
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight); //TODO: need FBO to optimize this
-    LOGD(LFB, "%x %d %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
+    LOGD(LFB, "lfb gamma correction %x %d %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
         OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_Gammablit);
     //glBindTexture(GL_TEXTURE_2D, LFB_ReadTexture565); //debug test
     LFB_DrawTexture(OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_Gammablit);
@@ -706,13 +708,13 @@ grLfbLock( GrLock_t dwType,
 
     if(dwBuffer == GR_BUFFER_ALPHABUFFER) //not supported yet, need cpu processing
     {
-        LOGW(LFB, "lfb lock unspported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+        LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
         return FXFALSE;
     }
     //not supported yet, wbuffer needs CPU processing, (4 exp 12 mantissa)
     if(dwBuffer == GR_BUFFER_DEPTHBUFFER && (Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER || Glide.State.DepthBufferMode == GR_DEPTHBUFFER_WBUFFER_COMPARE_TO_BIAS))
     {
-        LOGW(LFB, "lfb lock unspported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+        LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
         return FXFALSE;
     }
 
@@ -726,7 +728,8 @@ grLfbLock( GrLock_t dwType,
 
     if((dwBuffer == GR_BUFFER_FRONTBUFFER || dwBuffer == GR_BUFFER_BACKBUFFER) && dwWriteMode != GR_LFBWRITEMODE_565)
     {
-        LOGW(LFB, "lfb lock unspported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+        LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+        lfbInfo->lfbPtr = tmpBuf; //just for safety
         return FXFALSE; //not supported
     }
 
@@ -970,6 +973,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         if(!LFB_UseShader)
         {
 #if PIXELPIPELINE_STENCIL
+            LOGD(LFB, "lfb stencil disable shader.\n");
             OGLShaders_Disable();
             UpdateProjectionViewport(false, true);
 
@@ -1065,10 +1069,12 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         OpenGL.ActiveTMUs = tmu_count;
         Textures[0] = TMU0;
         Textures[1] = TMU1;
+        LOGD(LFB, "lfb shader write unlock disable shader.\n");
         OGLShaders_Disable();
     }
     else
     {
+        LOGD(LFB, "lfb ffp write unlock disable shader.\n");
         OGLShaders_Disable();
         UpdateProjectionViewport(false, true);
         glMatrixMode(GL_TEXTURE);

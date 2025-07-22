@@ -71,6 +71,7 @@ struct RenderStruct
 	FxU8* glide3xVertices;
 	const FxU8* glide3xDrawVertices;
 	FxU32 glide3xVertexSize;
+	FxU32 glide3xstride;
 #endif
 	GrVertex* glideVertices;
 	const GrVertex* glideDrawVertices;

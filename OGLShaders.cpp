@@ -89,8 +89,8 @@ const char uniforms[] =
 "uniform vec4 acombine_coeff; \n"
 "uniform vec4 cinvert; \n"
 "uniform vec4 ainvert; \n"
-
 //
+"uniform vec4 chromakey; \n"
 "uniform vec4 gamma; \n"
 "uniform vec4 const_color; \n"
 "uniform vec4 fog_color; \n"
@@ -157,11 +157,11 @@ const char vs3x[] =
 "    texcoord1 = vec4(mix(st0.xy, st1, stwdiff1.y), 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
 "    texcoord1.w = mix(pos_q, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#if TMU >= 3 \n"
-"    texcoord2 = vec4(mix(texcoord1.xy, st2, stwdiff1.y), 0.0, 1.0);  \n"
-"    texcoord2.w = mix(pos_q, q2, stwdiff1.x);  \n"
+"    texcoord2 = vec4(mix(texcoord1.xy, st2, stwdiff2.y), 0.0, 1.0);  \n"
+"    texcoord2.w = mix(pos_q, q2, stwdiff2.x);  \n"
 "#if TMU >= 4 \n"
-"    texcoord3 = vec4(mix(texcoord2.xy, st3, stwdiff1.y)*wh3.xy, 0.0, 1.0);  \n"
-"    texcoord3.w = mix(pos_q, q3, stwdiff1.x);  \n"
+"    texcoord3 = vec4(mix(texcoord2.xy, st3, stwdiff3.y)*wh3.xy, 0.0, 1.0);  \n"
+"    texcoord3.w = mix(pos_q, q3, stwdiff3.x);  \n"
 "#endif //TMU >= 4\n"
 "   texcoord2.xy *= wh2.xy; \n"
 "#endif //TMU >= 3\n"
@@ -248,6 +248,14 @@ const char fs[] =
 "#if TMU >= 1 \n"
 "    cother = mix(cother, texcolor, ccombine_source.z); \n"
 "#endif \n"
+
+#if 0
+//chroma key is compared with "other". TODO: use defines and shader variations, if+discard is unfriendly to shader performance.
+"   float diff = dot(abs(cother-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
+"   if( dif <= 0.001) \n"
+"       discard;"
+#endif
+
 "   vec4 cfactor = clocal*ccombine_factor.x + ccombine_source.w  + dot(vec3(cother.a, clocal.a, texcolor.a), ccombine_factor.yzw); \n"
 
 "   vec4 coeff0_c = cfactor*ccombine_coeff.x; \n"
@@ -323,6 +331,7 @@ float4 ACombFactor[14];
 float4 ACombCoeff[17];
 float4 CInvert;
 float4 AInvert;
+float4 ChormaKey;
 float4 FogOption;
 float FogTable[GR_FOG_TABLE_SIZE];
 
@@ -464,6 +473,7 @@ void OGLShaders_Init()
         programs[i].ACombCoeff = p_glGetUniformLocationARB(p, "acombine_coeff");
         programs[i].CInvert = p_glGetUniformLocationARB(p, "cinvert");
         programs[i].AInvert = p_glGetUniformLocationARB(p, "ainvert");
+        programs[i].ChromaKey = p_glGetUniformLocationARB(p, "chromakey");
         programs[i].ConstColor = p_glGetUniformLocationARB(p, "const_color");
         programs[i].FogColor = p_glGetUniformLocationARB(p, "fog_color");
         programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
@@ -669,6 +679,8 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             ACombSource[2] = (Glide.State.AlphaOther == GR_COMBINE_OTHER_TEXTURE);
             ACombSource[3] = (Glide.State.AlphaLocal == GR_COMBINE_LOCAL_DEPTH);
             AInvert[3] = !!Glide.State.AlphaInvert;
+        break;
+        case SU_CHROMAKEY:
         break;
         case SU_GAMMA:
         break;

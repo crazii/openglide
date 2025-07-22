@@ -42,6 +42,7 @@ enum SHADER_UNIFORMS
     SU_TEXCOMBINE,
     SU_COLORCOMBINE,
     SU_ALPHACOMBINE,
+    SU_CHROMAKEY, //not implemented
     SU_GAMMA,
 #ifdef GLIDE3
     SU_VERTEX_LAYOUT,
@@ -73,6 +74,7 @@ struct GLProgram
     GLint ACombCoeff;
     GLint CInvert;
     GLint AInvert;
+    GLint ChromaKey;
     GLint Gamma;
     GLint ConstColor;
     GLint FogColor;

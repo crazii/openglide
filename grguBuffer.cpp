@@ -70,7 +70,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 	
 	glClear( Bits );
 
-    LOGD(OPENGL_DEBUG, "grBufferClear" );
+    LOGD(OPENGL_DEBUG, "grBufferClear end" );
 }
 
 //*************************************************
@@ -122,7 +122,7 @@ grBufferSwap( int swap_interval )
         Frame++;
         RDTSC( InitialTick );
     }
-    LOGD(OPENGL_DEBUG, "grBufferSwap" );
+    LOGD(OPENGL_DEBUG, "grBufferSwap end" );
 }
 
 //*************************************************
@@ -155,7 +155,7 @@ grRenderBuffer( GrBuffer_t dwBuffer )
     RenderDrawPrimitives( );
     glDrawBuffer( OpenGL.RenderBuffer );
 
-    LOGD(OPENGL_DEBUG, "grRenderBuffer" );
+    LOGD(OPENGL_DEBUG, "grRenderBuffer end" );
 }
 
 #ifdef GLIDE3
