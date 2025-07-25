@@ -144,7 +144,7 @@ struct LfbLockState
 
             if(type&VIEWPORT)
             {
-                glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
+                glViewport(viewports[0], viewports[1], viewports[2], viewports[3]); //the clip window may not changed, thus not restored, but internal viewport may change.
                 grClipWindow(clipwindow[0], clipwindow[1], clipwindow[2], clipwindow[3]);
             }
             
