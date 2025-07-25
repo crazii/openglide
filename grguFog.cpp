@@ -38,13 +38,17 @@ grFogTable( const GrFog_t *ft )
     {
         memcpy( Glide.FogTable, (GrFog_t *)ft, GR_FOG_TABLE_SIZE * sizeof( FxU8 ) );
         Glide.FogTable[ GR_FOG_TABLE_SIZE ] = 255;
-        for ( int i = 0; i < GR_FOG_TABLE_SIZE; i++ )
+
+        if(!GLExt.ShaderSupported)
         {
-            for ( unsigned int j = intStartEnd[ i ]; j < intStartEnd[ i + 1 ]; j++ )
+            for ( int i = 0; i < GR_FOG_TABLE_SIZE; i++ )
             {
-                OpenGL.FogTable[ j ] = ((FxU8)( Glide.FogTable[ i ] + 
-                    ( Glide.FogTable[ i + 1 ] - Glide.FogTable[ i ] ) * ( j - intStartEnd[ i ] ) / 
-                    intEndMinusStart[ i ] )) * D1OVER255;
+                for ( unsigned int j = intStartEnd[ i ]; j < intStartEnd[ i + 1 ]; j++ )
+                {
+                    OpenGL.FogTable[ j ] = ((FxU8)( Glide.FogTable[ i ] + 
+                        ( Glide.FogTable[ i + 1 ] - Glide.FogTable[ i ] ) * ( j - intStartEnd[ i ] ) / 
+                        intEndMinusStart[ i ] )) * D1OVER255;
+                }
             }
         }
     }
@@ -56,17 +60,22 @@ grFogTable( const GrFog_t *ft )
 FX_ENTRY void FX_CALL
 grFogColorValue( GrColor_t fogcolor )
 {
-    LOGD(FOG|PARTDONE, "grFogColorValue( %x )\n", fogcolor );
+    if(Glide.State.FogColorValue == fogcolor)
+        return;
 
     RenderDrawPrimitives( );
 
+    LOGD(FOG|PARTDONE, "grFogColorValue( %x )\n", fogcolor );
+
     Glide.State.FogColorValue = fogcolor;
+
     ConvertColorF( fogcolor, 
                    OpenGL.FogColor[ 0 ], 
                    OpenGL.FogColor[ 1 ], 
                    OpenGL.FogColor[ 2 ], 
                    OpenGL.FogColor[ 3 ] );
-    glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[0] );
+    if(!GLExt.ShaderSupported)
+        glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[0] );
  
     OGLShaders_UpdateUniform(SU_FOGCOLOR);
 }
@@ -77,9 +86,10 @@ grFogMode( GrFogMode_t mode )
 {
     LOGD(FOG|PARTDONE, "grFogMode( %d )\n", mode );
 
-    static GrFogMode_t  modeSource, 
-                        modeAdd;
     static GLfloat      ZeroColor[ 4 ] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+    GrFogMode_t modeSource, 
+                modeAdd;
 #ifdef GLIDE3
 	modeSource = mode & ( GR_FOG_WITH_TABLE_ON_Q | GR_FOG_WITH_ITERATED_ALPHA_EXT | GR_FOG_WITH_TABLE_ON_FOGCOORD_EXT);
 #else
@@ -87,7 +97,7 @@ grFogMode( GrFogMode_t mode )
 #endif
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
-    OpenGL.Fog = (!!modeSource) && (GLExt._GL_EXT_fog_coord || GLExt.ShaderSupported);
+    OpenGL.Fog = (GLExt._GL_EXT_fog_coord || GLExt.ShaderSupported) ? modeSource : GR_FOG_DISABLE;
     
     if(!OpenGL.Fog.changed())
        return;
@@ -95,7 +105,6 @@ grFogMode( GrFogMode_t mode )
     RenderDrawPrimitives( );
 
     Glide.State.FogMode = modeSource; //needed by OGLShaders_UpdateUniform
-//    Glide.State.FogMode = mode;
 
     if(!GLExt.ShaderSupported)
     {

@@ -54,8 +54,8 @@ typedef void (*GLIDEERRORFUNCTION)( const char *string, FxBool fatal );
 struct VertexLayout
 {
     FxU16   offset;
-    FxU8    size; //not valid on the table. used internally
     FxU8    enabled;
+    FxU8    size; //not valid on the table. used internally
 };
 
 //OpenGL stae wrapper to record changes
@@ -272,7 +272,7 @@ struct OpenGLStruct
     GLfloat                 FogColor[ 4 ];
     float                   FogTable[ OPENGLFOGTABLESIZE ];
     OGLByteColor            ChromaColorARGB;
-    OGLStateT<bool>         Fog;
+    OGLStateT<GrFogMode_t>  Fog;
     OGLStateT<bool>         Blend;
     bool                    ColorTexture;
     bool                    AlphaTexture;

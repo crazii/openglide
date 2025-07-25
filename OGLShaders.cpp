@@ -351,6 +351,21 @@ float4 ChromaKey;
 float4 FogOption;
 float FogTable[GR_FOG_TABLE_SIZE];
 
+struct UniformState
+{
+#ifdef GLIDE3
+    struct VLayout
+    {
+        FxBool Valid;
+        FxBool ClipCoords;
+        FxBool PackedARGB;
+        VertexLayout STn[OG_NUM_TMU];
+        VertexLayout Qn[OG_NUM_TMU];
+    }Layout;
+#endif
+
+}UniformStat;
+
 class ProgramDB
 {
     struct Keywords
@@ -838,6 +853,8 @@ void OGLShaders_Init()
     ACombCoeff[GR_COMBINE_FUNCTION_BLEND_LOCAL] = float4(0, 0, -1, 1); //(1-f)*alocal
     ACombCoeff[GR_COMBINE_FUNCTION_SCALE_MINUS_LOCAL_ADD_LOCAL_ALPHA] = float4(0, 0, -1, 1); //f*(-alocal) + alocal
 
+    memset(&UniformStat, 0, sizeof(UniformStat));
+
     //some states may not be dispatched if the value not changed, initial update is needed
     for(int u = 0; u < SU_COUNT; ++u)
         OGLShaders_UpdateUniform((SHADER_UNIFORMS)u);
@@ -952,14 +969,30 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         case SU_VERTEX_LAYOUT:
         case SU_COORD_SPACE:
         {
-            STWDiff[0][2] = OGLRender.VLInfo.PARGB.enabled;
-            STWDiff[0][3] = Glide.State.v3.CS == GR_CLIP_COORDS;
-            for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+            if(!UniformStat.Layout.Valid
+                || UniformStat.Layout.ClipCoords != (Glide.State.v3.CS == GR_CLIP_COORDS)
+                || UniformStat.Layout.PackedARGB != (FxBool)OGLRender.VLInfo.PARGB.enabled
+                || memcmp(UniformStat.Layout.STn, OGLRender.VLInfo.STn, sizeof(UniformStat.Layout.STn)) != 0
+                || memcmp(UniformStat.Layout.Qn, OGLRender.VLInfo.Qn, sizeof(UniformStat.Layout.Qn)) != 0
+            )
             {
-                STWDiff[i][0] = !!OGLRender.VLInfo.Qn[i].enabled; //diff w(q)
-                if(i > 0)
-                    STWDiff[i][1] = !!OGLRender.VLInfo.STn[i].enabled; //diff st                
+                UniformStat.Layout.Valid = true;
+                UniformStat.Layout.ClipCoords = (Glide.State.v3.CS == GR_CLIP_COORDS);
+                UniformStat.Layout.PackedARGB = (FxBool)OGLRender.VLInfo.PARGB.enabled;
+                memcpy(UniformStat.Layout.STn, OGLRender.VLInfo.STn, sizeof(UniformStat.Layout.STn));
+                memcpy(UniformStat.Layout.Qn, OGLRender.VLInfo.Qn, sizeof(UniformStat.Layout.Qn));
+
+                STWDiff[0][2] = UniformStat.Layout.PackedARGB;
+                STWDiff[0][3] = UniformStat.Layout.ClipCoords;
+                for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+                {
+                    STWDiff[i][0] = !!OGLRender.VLInfo.Qn[i].enabled; //diff w(q)
+                    if(i > 0)
+                        STWDiff[i][1] = !!OGLRender.VLInfo.STn[i].enabled; //diff st                
+                }
             }
+            else
+                return;
         }
         break;
 #endif
@@ -974,8 +1007,9 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
     }
     Programs.MarkUniforms(mask);
 
-    if(CurrentProgram && CurrentProgram->UniformDirtyMask)
-        OGLShaders_UpdateUniforms(CurrentProgram);
+    // done in apply
+    // if(CurrentProgram && CurrentProgram->UniformDirtyMask)
+    //     OGLShaders_UpdateUniforms(CurrentProgram);
 }
 
 void OGLShaders_Close()
@@ -1008,9 +1042,9 @@ void OGLShaders_Apply()
 
         CurrentProgram = newProg;
         p_glUseProgramObjectARB(CurrentProgram->Handle);
-        if(CurrentProgram->UniformDirtyMask)
-            OGLShaders_UpdateUniforms(CurrentProgram);
     }
+    if(CurrentProgram->UniformDirtyMask)
+        OGLShaders_UpdateUniforms(CurrentProgram);
 
 #ifdef GLIDE3
     if(Glide.State.v3.CS != GR_CLIP_COORDS)
@@ -1355,7 +1389,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
             p_glUniform4fvARB(program->STWDiffLoc[i], 1, STWDiff[i]);
             LOGD(SHADER, "shader3x %x stwdiff %d: %f %f %f %f\n", program->id, i, STWDiff[i][0], STWDiff[i][1], STWDiff[i][2], STWDiff[i][3]);
 
-            if((program->UniformDirtyMask&(1<<SU_COORD_SPACE)) && Glide.State.v3.CS == GR_CLIP_COORDS)
+            if((program->UniformDirtyMask&(1<<SU_COORD_SPACE)) && UniformStat.Layout.ClipCoords)
                 p_glUniform4fARB(program->WH[i], 1, 1, 0, 0);
         }
     }

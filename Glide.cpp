@@ -315,19 +315,14 @@ void InitOpenGL( void )
     LOGD(INIT, "GL_AUX_BUFFERS=%d\n",aux);
 }
 
+//#define TEXTURE DEFAULT
+
 void EnableGLTexture(int tmu, bool enable)
 {
-    if(tmu != 0)
-    {
-        assert(GLExt._GL_ARB_multitexture && p_glActiveTextureARB); //invalid tmu should be filter out by grTex* functions
-        p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
-    }
-
     OpenGL.ActiveTMUBits[tmu] = enable;
+
     if(enable)
     {
-        glEnable(GL_TEXTURE_2D);
-        LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
         bool cascaded[OG_NUM_TMU] = {false};
         {for(int i = 0; i <= tmu; ++i)
             cascaded[i] = true;}
@@ -346,9 +341,12 @@ void EnableGLTexture(int tmu, bool enable)
 
             if(Glide.ValidTMUBits[i-1] && Glide.ValidTMUBits[i] && cascaded[i-1] && cascaded[i])
             {
-                LOGD(TEXTURE, "cascade enable texture at tmu: %d, cfn[%d]=%x cfa[%d]=%x\n", i, i-1, cf, i-1, Glide.State.TextureCombineCFactor[i-1]);
-                p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
-                glEnable(GL_TEXTURE_2D);
+                if(i != tmu)
+                {
+                    LOGD(TEXTURE, "cascade enable texture at tmu: %d, cfn[%d]=%x cfa[%d]=%x\n", i, i-1, cf, i-1, Glide.State.TextureCombineCFactor[i-1]);
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
+                    glEnable(GL_TEXTURE_2D);
+                }
                 OpenGL.ActiveTMUBits[i] = true;
 
                 if(!GLExt.ShaderSupported)
@@ -402,8 +400,8 @@ void EnableGLTexture(int tmu, bool enable)
                             //color*tex[i], ignore tex[0]...tex[i-1]
                             glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_EXT);
                             glTexEnvi( GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_MODULATE);
-                            glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE0_RGB_EXT, GL_TEXTURE);
-                            glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE1_RGB_EXT, GL_PRIMARY_COLOR_EXT);
+                            glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE0_RGB_EXT, GL_TEXTURE); //texture i
+                            glTexEnvi( GL_TEXTURE_ENV, GL_SOURCE1_RGB_EXT, GL_PRIMARY_COLOR_EXT); //vertex color (iterated rgb)
                         }
                         else
                             glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE ); //texenv i
@@ -415,7 +413,42 @@ void EnableGLTexture(int tmu, bool enable)
                     }
                 }
             }
-            else
+            else if(OpenGL.ActiveTMUBits[i])
+            {
+                if(i != tmu)
+                {
+                    LOGD(TEXTURE, "cascade disable texture at tmu: %d\n", i);
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
+                    glDisable(GL_TEXTURE_2D);
+                }
+                OpenGL.ActiveTMUBits[i] = false;
+            }
+        }
+
+        if(OpenGL.ActiveTMUBits[tmu])
+        {
+            p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
+
+            glEnable(GL_TEXTURE_2D);
+            LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
+        }
+    }
+    else
+    {
+
+        if(tmu != GR_TMU0)
+        {
+            assert(GLExt._GL_ARB_multitexture && p_glActiveTextureARB); //invalid tmu should be filter out by grTex* functions
+            p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
+        }
+
+        glDisable(GL_TEXTURE_2D);
+        LOGD(TEXTURE, "disable texture at tmu: %d\n", tmu);
+
+        //cascade(combine)
+        for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
+        {
+            if(OpenGL.ActiveTMUBits[i])
             {
                 LOGD(TEXTURE, "cascade disable texture at tmu: %d\n", i);
                 p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
@@ -424,25 +457,9 @@ void EnableGLTexture(int tmu, bool enable)
             }
         }
     }
-    else
-    {
-        glDisable(GL_TEXTURE_2D);
-        LOGD(TEXTURE, "disable texture at tmu: %d\n", tmu);
-
-        //cascade(combine)
-        for(int i = tmu+1; i < OpenGL.MultiTextureTMUs; ++i)
-        {
-            LOGD(TEXTURE, "cascade disable texture at tmu: %d\n", i);
-            p_glActiveTextureARB(GL_TEXTURE0_ARB + i);
-            glDisable(GL_TEXTURE_2D);
-            OpenGL.ActiveTMUBits[i] = false;
-        }
-    }
 
     //always restore to default slot
-    if(tmu == GR_TMU0 && OpenGL.MultiTextureTMUs)
-        p_glActiveTextureARB(GL_TEXTURE0_ARB);
-    else if(tmu != GR_TMU0)
+    if(OpenGL.MultiTextureTMUs)
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
 
     //careful about ActiveTMUs as for loop ending couter, it may change,

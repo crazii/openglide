@@ -289,10 +289,10 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
     }
 
     //RenderDrawPrimitives( ); //called in UpdateVertexLayout
+    Glide.v3.VLayoutDirty = Glide.v3.VLayoutDirty || Glide.v3.VLayout[param].offset != offset || Glide.v3.VLayout[param].enabled != mode;
 
     Glide.v3.VLayout[param].offset = offset;
-    Glide.v3.VLayout[param].enabled = (mode == GR_PARAM_ENABLE);
-    Glide.v3.VLayoutDirty = FXTRUE;
+    Glide.v3.VLayout[param].enabled = mode;
 }
 
 FX_ENTRY void FX_CALL 
