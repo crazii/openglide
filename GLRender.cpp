@@ -245,6 +245,13 @@ void RenderFree( void )
 #endif
 }
 
+void RenderReset()
+{
+    OGLRender.VertexCount = 0;
+    OGLRender.PrimitiveCount = 0;
+    OGLState::apply_all();
+}
+
 //fixed function pipeline
 void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsnap)
 {

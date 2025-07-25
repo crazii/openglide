@@ -86,7 +86,7 @@ static HWND oldActiveWnd;
 static HWND testmode_wnd;
 
 #if HOOK_WNDPROC
-static int  WndProcLevelMap[WM_USER+1]; //prevent recursion. client may override wndproc and after that it will be overrided by InitialiseOpenGLWindow again
+static int  WndProcLevelMap[WM_USER+2]; //prevent recursion. client may override wndproc and after that it will be overrided by InitialiseOpenGLWindow again
 static bool MessageBypass;
 static std::vector<WNDPROC> WndProcList;
 LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -355,7 +355,7 @@ void FinaliseOpenGLWindow( void)
     {
         if(hWND != testmode_wnd && GetWindowLong(hWND, GWL_WNDPROC) == (LONG)WndProc)
         {
-            LOGD(INIT, "restore window proc\n");
+            LOGD(INIT, "restore window proc %x\n", WndProcList[0]);
             SetWindowLong(hWND, GWL_WNDPROC, (LONG)WndProcList[0]);
             WndProcList.clear();
         }
@@ -575,8 +575,11 @@ void SwapBuffers(int swap_interval)
 
 void* GetContext()
 {
+    #if 0 //hDC will be checked in MakeCurrent
     if(hDC == NULL)
         hTLRC = NULL;
+    #endif
+
     return (void*)hTLRC;
 }
 
@@ -626,7 +629,7 @@ void* CreateContext()
         }
         else
         {
-            LOGD(INIT, "deleting temporary context.\n");
+            LOGD(INIT, "deleting temporary context: ");
             DeleteContext();
             hTLRC = hglrc;
             if(debugOGL)
@@ -745,10 +748,10 @@ int DeleteAllContexts()
 
 FxBool MakeCurrent()
 {
-    if(hTLRC == NULL)
+    if(hTLRC == NULL || hDC == NULL)
     {
         Sleep_millisec(50); //same some CPU if frequently called
-        LOGE(INIT, "MakeCurrent with current context NULL.\n");
+        LOGE(INIT, "MakeCurrent with current context/HDC NULL.\n");
         return 0;
     }
 
@@ -839,7 +842,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     LRESULT ret;
 
     int& WndProcLevel = uMsg < WM_USER ? WndProcLevelMap[uMsg] : WndProcLevelMap[WM_USER];
-    WNDPROC wndproc = WndProcList[WndProcLevel];
+    //recursion init check, WndProcLevelMap may be set to 0
+    volatile int& sentinel = WndProcLevelMap[WM_USER+1];
+    sentinel = 1;
+    WNDPROC wndproc = WndProcList[CLAMP(WndProcLevel, 0, WndProcList.size()-1)];
     WNDPROC proc = (MessageBypass) ? DefWindowProc : wndproc;
     //LOGD(INIT, "WndProc %x %x %x %x %x lvl %d msg %x\n", (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC), WndProc, wndproc, DefWindowProc, proc, WndProcLevel, uMsg);
     ++WndProcLevel;
@@ -859,7 +865,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         ret = CallWindowProc(proc, hwnd, uMsg, wParam, lParam);
         if((WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC) == WndProc)
         {
-            LOGD(INIT, "restore wind proc\n");
+            LOGD(INIT, "restore window proc %x\n", WndProcList[0]);
             SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcList[0]);
             WndProcList.clear();
         }
@@ -875,7 +881,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             && (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC) == WndProc
         )
         {
-            LOGD(INIT, "restore wind proc\n");
+            LOGD(INIT, "restore window proc %x\n", WndProcList[0]);
             SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcList[0]);
             WndProcList.clear();
         }
@@ -885,7 +891,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     if(calldef)
         ret = CallWindowProc(proc, hwnd, uMsg, wParam, lParam);
 
-    --WndProcLevel;
+    if(sentinel)
+    {
+        --WndProcLevel;
+        sentinel = 0;
+    }
     return ret;
 }
 #endif
@@ -907,7 +917,6 @@ BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
                 //not working, WINE related? https://bugs.winehq.org/show_bug.cgi?id=2155 probably fixed in v10.5. 04/2025
                 //but I'm using 10.7.
                 ShowWindow(hWnd, SW_HIDE);
-                //ShowWindow(hWnd, SW_SHOW);
 
                 int safecount = 256;
                 MSG msg;
@@ -916,7 +925,8 @@ BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
                     TranslateMessage(&msg); 
                     DispatchMessage(&msg);
                 }
-                SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE|SWP_NOMOVE|SWP_SHOWWINDOW);
+                ShowWindow(hWnd, SW_SHOW);
+                SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE|SWP_NOMOVE);
                 Sleep_millisec(50);
                 safecount = 256;
                 while(PeekMessage(&msg, hWnd, 0, 0, PM_REMOVE) && (--safecount > 0))
@@ -924,6 +934,7 @@ BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
                     TranslateMessage(&msg); 
                     DispatchMessage(&msg);
                 }
+                SetForegroundWindow(hWnd);
             }
             return FALSE;
         }

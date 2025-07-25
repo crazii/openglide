@@ -197,7 +197,6 @@ grGlideShutdown( void )
 
 #if GLIDE3
     //dirty hack for NFS3 exit (probably WINE 10.7 only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
-    //not working on WINE 10.0
     if(context)
     {
         LOGD(INIT, "calling exit()\n");
@@ -516,15 +515,17 @@ FX_ENTRY void FX_CALL
 grSstWinClose( void )
 #endif
 {
-    if(GetContext())
-        RenderDrawPrimitives( ); //cleanup OGLRender states.
+    RenderReset(); //cleanup OGLRender states.
 
     #ifdef GLIDE3
     LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
-    if ( --OpenGL.WinOpen != 0 )
+    if ( OpenGL.WinOpen != 1 )
     {
+        if(OpenGL.WinOpen)
+            --OpenGL.WinOpen;
         return DeleteContext(context);
     }
+    --OpenGL.WinOpen;
     #else
     LOGD(INIT, "grSstWinClose() - %d\n", OpenGL.WinOpen);
     if(!OpenGL.WinOpen)

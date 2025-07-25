@@ -143,6 +143,7 @@ extern RenderStruct		    OGLRender;
 // Main Render functions
 void RenderInitialize( void );
 void RenderFree( void );
+void RenderReset();
 
 void RenderDrawPrimitives( );
 
