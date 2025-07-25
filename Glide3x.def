@@ -106,4 +106,4 @@ _guMovieSetName@4		=	guMovieSetName@4
 _guMovieStart@0			=	guMovieStart@0
 _guMovieStop@0			=	guMovieStop@0
 _setConfig@8			=	setConfig@8
-
+_setCustomScreenSize@8  =   setCustomScreenSize@8

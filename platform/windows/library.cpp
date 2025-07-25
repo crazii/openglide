@@ -13,6 +13,7 @@
 
 #include "OpenGlide.h"
 #include <winuser.h>
+#include <sys/stat.h>
 
 #define HOOK_CDS 1
 #define HOOK_EDS 0 //bug no fixed
@@ -332,5 +333,26 @@ bool GetLocalPath(char* buf, unsigned int size)
 	return true;
 }
 
+//Note: this only works for native usage (windows/wine), not working for emulators
+GlideEnv  GetGlideEnv()
+{
+    static GlideEnv env = (GlideEnv)-1;
+
+    if(env == -1)
+    {
+        struct stat st;
+        if(GetModuleHandle("3dfxgl.dll") != NULL)
+            env = ENV_3DFXGL;
+        else if(GetModuleHandle("3dfxogl.dll") != NULL)
+            env = ENV_3DFXOGL;
+        else if(GetModuleHandle("3dfxvgl.dll") != NULL)
+            env = ENV_3DFXVGL;
+        else if(stat("Diablo II.exe", &st) == 0)
+            env = ENV_DIABLO_II;
+        else
+            env = ENV_DEFAULT;
+    }
+    return env;
+}
 
 #endif // WIN32

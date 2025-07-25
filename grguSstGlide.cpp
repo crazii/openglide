@@ -313,12 +313,13 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.WinOpen = 1;
     #endif
 
-    LOGD(DONE|INIT, "grSstWinOpen( %x, %d, %d, %d, %d, %d, %d )\n",
+    LOGD(DONE|INIT, "grSstWinOpen( %x, %x, %d, %d, %d, %d, %d )\n",
         hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
-    if (!InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight))
+    bool useCustomRes = (res&0x1000) && Glide.WindowWidth != 0 && Glide.WindowHeight != 0;
+    if (!(useCustomRes || InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight)))
     {
-        LOGD(GLIDE_DEBUG, "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
+        LOGE(GLIDE_DEBUG|DEFAULT, "grSstWinOpen: res = GR_RESOLUTION_NONE\n" );
         return FXFALSE;
     }
 
@@ -350,8 +351,8 @@ grSstWinOpen(   FxU hwnd,
         }
         else if(scalemode == 1) //fit w or h
         {
-            FxU32 h = OpenGL.DesktopWidth * (float)Glide.WindowHeight / (float)Glide.WindowWidth;
-            FxU32 w = OpenGL.DesktopHeight * (float)Glide.WindowWidth / (float)Glide.WindowHeight;
+            FxU32 h = (float)OpenGL.DesktopWidth * (float)Glide.WindowHeight / (float)Glide.WindowWidth;
+            FxU32 w = (float)OpenGL.DesktopHeight * (float)Glide.WindowWidth / (float)Glide.WindowHeight;
             if(w > OpenGL.DesktopWidth)
             {
                 OpenGL.WindowWidth = OpenGL.DesktopWidth;
@@ -384,6 +385,7 @@ grSstWinOpen(   FxU hwnd,
         OpenGL.WindowWidth = OpenGL.DesktopWidth;
         OpenGL.WindowHeight = OpenGL.DesktopHeight;
     }
+
     LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
         OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY,
         OpenGL.ScaleX, OpenGL.ScaleY);
@@ -578,6 +580,8 @@ grSstWinClose( void )
     OGLShaders_Close();
 
     FinaliseOpenGLWindow( ); //should be the last one being called
+
+    Glide.WindowWidth = Glide.WindowHeight = 0;
 
     LOGD(INIT, "grSstWinClose done.\n");
     

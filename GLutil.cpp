@@ -167,6 +167,18 @@ FX_ENTRY void FX_CALL setConfig(const char* name, const char*val)
     //CFG_SetInt("GL_SGIS_generate_mipmap", (flags & WRAPPER_FLAG_MIPMAPS) != 0);
 }
 
+//SGD2FreeRes support
+FX_ENTRY void FX_CALL setCustomScreenSize(FxU32 width, FxU32 height)
+{
+    LOGD(INIT, "OG: set custom resolution: %d %d\n", width, height);
+    Glide.WindowWidth = width;
+    Glide.WindowHeight = height;
+
+    //OpenGL.ScaleX = OpenGL.WindowWidth / (float)Glide.WindowWidth;
+    //OpenGL.ScaleY = OpenGL.WindowHeight / (float)Glide.WindowHeight;
+    //grClipWindow(0, 0, width, height); //GL not inited yet.
+}
+
 // Detect if Processor has MMX Instructions
 int DetectMMX( void )
 {
