@@ -476,8 +476,14 @@ void GLEXT_LoadFunctions( void )
             GLExt.ShaderSupported = false;
         }
         else
+        {
             GLExt.ShaderSupported = OG_ENABLE_SHADER;
+            if(!OG_ENABLE_SHADER)
+                LOGW(INIT, "shader supported but disabled in build.\n");
+        }
     }
+    if(!GLExt.ShaderSupported)
+        LOGD(INIT, "shader not supported, texture & color & alpha combine may not work properly.\n");
 
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );
 }

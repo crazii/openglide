@@ -146,6 +146,11 @@ bool InitWindow( FxU hWnd )
     int tmus = CFG_GetInt("glide.TMUs");
 
     #ifdef GLIDE3
+    if(GetGlideEnv() == ENV_DIABLO_II)
+    {
+        tmus = 1;
+        LOGW(INIT, "Diablo II detected, force TMU=1\n");
+    }
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus);
     Glide.VoodooType = (OpenGL.MultiTextureTMUs>=3 ? 4 : 3);
     #else
@@ -458,11 +463,6 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
     #else
     bool clipspace = false;
     #endif
-
-    // LOGD(DEFAULT, "viewport : %d %d %d %d\n", 
-    //     OpenGL.ClipMinX, OpenGL.ClipMinY,
-    //     OpenGL.ClipMaxX - OpenGL.ClipMinX,
-    //     OpenGL.ClipMaxY - OpenGL.ClipMinY);
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {

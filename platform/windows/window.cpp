@@ -15,6 +15,7 @@
 
 #if !defined C_USE_SDL && defined WIN32
 #include <io.h>
+#include <sys/stat.h>
 #include <math.h>
 #include <stdio.h>
 #include <set>
@@ -851,6 +852,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         ret = 0;
         calldef = FALSE;
     }
+    #if 1
     else if(uMsg == WM_CLOSE)
     {
         LOGD(INIT, "WM_CLOSE\n", uMsg);
@@ -863,6 +865,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         }
         calldef = FALSE;
     }
+    #endif
     else if(uMsg == WM_SHOWWINDOW)
     {
         LOGD(INIT, "WM_SHOWWINDOW %d\n", wParam);
@@ -929,18 +932,28 @@ BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
 }
 #endif
 
+//Note: this only works for native usage (windows/wine), not working for emulators
 GlideEnv  GetGlideEnv()
 {
-    if(GetModuleHandle("3dfxgl.dll") != NULL)
+    static GlideEnv env = (GlideEnv)-1;
+
+    if(env == -1)
     {
-        return ENV_3DFXGL;
+        struct stat st;
+        if(GetModuleHandle("3dfxgl.dll") != NULL)
+            env = ENV_3DFXGL;
+        else if(GetModuleHandle("3dfxogl.dll") != NULL)
+            env = ENV_3DFXOGL;
+        else if(GetModuleHandle("3dfxvgl.dll") != NULL)
+            env = ENV_3DFXVGL;
+        else if(stat("Diablo II.exe", &st) == 0)
+        {
+            env = ENV_DIABLO_II;
+        }
+        else
+            env = ENV_DEFAULT;
     }
-    else if(GetModuleHandle("3dfxogl.dll") != NULL)
-        return ENV_3DFXOGL;
-    else if(GetModuleHandle("3dfxvgl.dll") != NULL)
-        return ENV_3DFXVGL;
-    else
-        return ENV_DEFAULT;
+    return env;
 }
 
 HWND GetHWND()

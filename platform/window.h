@@ -70,10 +70,11 @@ FxBool MakeCurrent();
 
 enum GlideEnv
 {
-    ENV_DEFAULT,
+    ENV_DEFAULT = 0,
     ENV_3DFXGL,
     ENV_3DFXOGL,
     ENV_3DFXVGL,
+    ENV_DIABLO_II,
 };
 
 GlideEnv GetGlideEnv();

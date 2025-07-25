@@ -36,7 +36,7 @@ public:
 
     static FxU32 LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info );
     void ChromakeyMode( GrChromakeyMode_t mode );
-    void ChromakeyValue( GrColor_t value );
+    void ChromakeyValue( GrColor_t valueARGB );
     void Clear( void );
     static FxU32 TextureMemRequiredImpl( FxU32 evenOdd, GrTexInfo *info );
     bool MakeReady( void );
@@ -120,7 +120,7 @@ protected:
     GrChipID_t      m_tmu;
     TexDB *         m_db; //not owner
     GrChromakeyMode_t m_chromakey_mode;
-    FxU32           m_chromakey_value_8888;
+    FxU32           m_chromakey_value_8888_argb;
     FxU16           m_chromakey_value_565;
     float           m_wAspect;
     float           m_hAspect;

@@ -524,9 +524,9 @@ bool PGTexture::MakeReady( void )
 
         if(auto_mipmap && GLExt._GL_SGIS_generate_mipmap )
         {
-            LOGD(TEXTURE, "autogenmip: GL_GENERATE_MIPMAP_SGIS\n");
+            LOGD(TEXTURE, "autogenmip: GL_GENERATE_MIPMAP_SGIS f=%x\n", r->info.format);
             glTexParameteri( GL_TEXTURE_2D, GL_GENERATE_MIPMAP_SGIS, GL_TRUE);
-            r->mip_dirty_mask = 1 << m_info.largeLod; //is this needed?
+            r->mip_dirty_mask = 1 << m_info.largeLod; // only load first level, other levels use auto gen
         }
         else if(genmip)
             LOGD(TEXTURE, "skip auto mipmap for texture %d, f=%x a=%x llod=%d slod=%x\n", r->texNum, r->info.format, m_startAddress, r->info.largeLod, r->info.smallLod);
@@ -620,7 +620,7 @@ bool PGTexture::MakeReady( void )
                     assert(!auto_mipmap);
                     if (genmip)
                     {
-                        r->mip_dirty_mask = 0; // only load first level, other level uses genPaletteMipmaps
+                        r->mip_dirty_mask = 0; // only load first level, other levels use genPaletteMipmaps
                         LOGD(TEXTURE, "texture gen mip for P_8\n");
                         genPaletteMipmaps( texVals.width, texVals.height, data );
                     }
@@ -630,9 +630,8 @@ bool PGTexture::MakeReady( void )
                     LOGD(TEXTURE, "texture emulating P_8 automip=%d\n", auto_mipmap);
                     ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
                     OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
-                    assert(auto_mipmap == genmip);
+                    //assert(auto_mipmap == genmip);
                     //assert(auto_mipmap);
-                    r->mip_dirty_mask = 0; // only load first level, other level uses auto gen
                 }
                 break;
                 
@@ -640,9 +639,8 @@ bool PGTexture::MakeReady( void )
                 LOGD(TEXTURE, "texture emulating AP_88\n");
                 ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
                 OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
-                assert(auto_mipmap == genmip);
+                //assert(auto_mipmap == genmip);
                 //assert(auto_mipmap);
-                r->mip_dirty_mask = 0; //only load first level, other level uses auto gen
                 break;
                 
             case GR_TEXFMT_ALPHA_8:
@@ -816,19 +814,25 @@ void PGTexture::Clear( void )
 
 }
 
-void PGTexture::ChromakeyValue( GrColor_t value )
+void PGTexture::ChromakeyValue( GrColor_t valueARGB )
 {
-    m_chromakey_value_8888 = value & 0x00ffffff;
-    m_chromakey_value_565  = (FxU16)( ( value & 0x00F80000 ) >> 8 |
-                                      ( value & 0x0000FC00 ) >> 5 |
-                                      ( value & 0x000000F8 ) >> 3 );
-    m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+    if(!GLExt.ShaderSupported)
+    {
+        m_chromakey_value_8888_argb = valueARGB & 0x00ffffff;
+        m_chromakey_value_565  = (FxU16)( ( valueARGB & 0x00F80000 ) >> 8 |
+                                        ( valueARGB & 0x0000FC00 ) >> 5 |
+                                        ( valueARGB & 0x000000F8 ) >> 3 );
+        m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+    }
 }
 
 void PGTexture::ChromakeyMode( GrChromakeyMode_t mode )
 {
-    m_chromakey_mode = mode;
-    m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+    if(!GLExt.ShaderSupported)
+    {
+        m_chromakey_mode = mode;
+        m_table_dirty[GR_TEXTABLE_PALETTE] = true;
+    }
 }
 
 void PGTexture::UpdateTableHash( GrTexTable_t type )
@@ -837,6 +841,9 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
     int     i;
     //TODO: needs shaders to emulate palette, or we better need a tex cache for each palette in TexDB.
     static FxBool IgnorePaletteChange = false;//CFG_GetInt("texture.IgnorePaletteChange");
+    //LOGD(TEXTURE|DEFAULT, "texture chromakey=%d color=%x color565=%x\n", m_chromakey_mode, m_chromakey_value_8888_argb, m_chromakey_value_565);
+
+    //Note: the palette colors are ARGB colors, unrelated to the color format choosen on grSstWinOpen.
     
     if ( m_table_dirty[type] )
     {
@@ -846,9 +853,11 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
             for ( i = 0; i < 256; i++ )
             {
                 if ( ( m_chromakey_mode ) && 
-                    ( ( m_palette[i] & 0x00ffffff ) == m_chromakey_value_8888 ) )
+                    ( ( m_palette[i] & 0x00ffffff ) == m_chromakey_value_8888_argb ) )
+                    //( ( m_palette[i] ) == m_chromakey_value_8888_argb ) )
                 {
                     m_palette[i] &= 0x00ffffff;
+                    //LOGD(TEXTURE|DEFAULT, "texture chromakey set a=0\n");
                 }
                 else
                 {

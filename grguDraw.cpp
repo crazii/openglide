@@ -299,22 +299,66 @@ FX_ENTRY void FX_CALL
 grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[])
 {
     //LOGD(DRAW|GLIDE3X, "grDrawVertexArray %d %d %x\n", mode, Count, pointers);
-    #if RENDER_SHADER_BUFFER
-    for(FxU32 i = 0; i < Count; ++i)
-        RenderDrawArray(mode, 1, pointers[i], 0);
-    #else
-    FxU32 stride = OGLRender.VLInfo.Stride;
-    FxU8* buf = new FxU8 [Count*stride];
-    for(FxU32 i = 0; i < Count; ++i)
-        memcpy(buff + i*stride, pointers[i], stride);
-    RenderDrawArray(mode, Count, buf, stride);
-    delete[] buf;
-    #endif
+    if(GLExt.ShaderSupported)
+    {
+        #if RENDER_SHADER_BUFFER
+        if(mode == GR_TRIANGLES || mode == GR_LINES || mode == GR_POINTS)
+        {
+            for(FxU32 i = 0; i < Count; ++i)
+                RenderDrawArray(mode, 1, pointers[i], 0);
+
+            if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
+            {
+                RenderDrawPrimitives( );
+                glFlush( );
+            }
+        }
+        else
+        {
+            RenderDrawPrimitives();
+            RenderUpdateLayout();
+            assert(OGLRender.VertexCount == 0);
+            FxU32 stride = OGLRender.VLInfo.Stride;
+            memset(OGLRender.glide3xVertices, 0, stride*Count);
+            for(FxU32 i = 0; i < Count; ++i)
+                memcpy(OGLRender.glide3xVertices + i*stride, pointers[i], stride);
+            RenderDrawArray(mode, Count, OGLRender.glide3xVertices, stride);
+            //RenderDrawPrimitives();
+
+            if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
+                glFlush( );
+        }
+        #else
+        RenderUpdateLayout();
+        FxU32 stride = OGLRender.VLInfo.Stride;
+        FxU8* buf = new FxU8 [Count*stride]; //TODO: buffering
+        for(FxU32 i = 0; i < Count; ++i)
+            memcpy(buf + i*stride, pointers[i], stride);
+        RenderDrawArray(mode, Count, buf, stride);
+        delete[] buf;
+        #endif
+    }
+    else
+    {
+        for(FxU32 i = 0; i < Count; ++i)
+            RenderDrawArray(mode, 1, pointers[i], 0);
+
+        if(!(mode == GR_TRIANGLES || mode == GR_LINES || mode == GR_POINTS))
+            RenderDrawPrimitives( );
+
+        if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
+        {
+            RenderDrawPrimitives( );
+            glFlush( );
+        }
+    }
 }
 
 FX_ENTRY void FX_CALL 
 grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)
 {
+    //LOGD(DRAW|GLIDE3X, "grDrawVertexArrayContiguous %d %d %x %d\n", mode, Count, pointer, stride);
+
     RenderDrawArray(mode, Count, pointer, stride);
     if ( Glide.State.RenderBuffer == GR_BUFFER_FRONTBUFFER )
     {

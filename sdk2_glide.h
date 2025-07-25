@@ -600,10 +600,8 @@ typedef struct _GrState_s {
 #define GR_TRIANGLE_STRIP       4
 #define GR_TRIANGLE_FAN         5
 #define GR_TRIANGLES            6
-#ifdef GLIDE3
 #define GR_TRIANGLE_STRIP_CONTINUE       7
 #define GR_TRIANGLE_FAN_CONTINUE         8
-#endif
 
 
 /* Stuff for grGet/grReset */

@@ -30,6 +30,9 @@ grDitherMode( GrDitherMode_t mode )
 {
     LOGD(DONE, "grDitherMode( %d )\n", mode );
 
+    if(Glide.State.DitherMode == mode)
+        return;
+
     RenderDrawPrimitives( );
 
     Glide.State.DitherMode = mode;
@@ -177,11 +180,13 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     }
 
     if ( ( (function >= GR_COMBINE_FUNCTION_SCALE_OTHER && function <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA) /*other*/ &&
-        ( other == GR_COMBINE_OTHER_TEXTURE ) &&
-        ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO ) ) ||
-        ( ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA ) ||
-        ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA ) ||
-        ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) ) )
+            ( other == GR_COMBINE_OTHER_TEXTURE ) &&
+            ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO )
+         )
+        || ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA )
+        || ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA )
+        || ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) 
+    )
     {
         OpenGL.ColorTexture = true;
     }
@@ -190,7 +195,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         OpenGL.ColorTexture = false;
     }
 
-    //LOGD(COMBINE, "color combine ctex=%d blend=%d, atex=%d\n", OpenGL.ColorTexture, (bool)OpenGL.Blend, OpenGL.AlphaTexture);
+    LOGD(COMBINE, "color combine ctex=%d blend=%d, atex=%d\n", OpenGL.ColorTexture, (bool)OpenGL.Blend, OpenGL.AlphaTexture);
 
     OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
@@ -429,7 +434,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     else
     {
         //LOGD(DEFAULT, "glide blend: %x %x\n", rgb_sf, rgb_df);
-        LOGD(COLORS, "blend: %s %x %x %x %x\n", OpenGL.Blend.mNew ? "enable" : "disable", OpenGL.SrcBlend.mNew, OpenGL.DstBlend.mNew, OpenGL.SrcAlphaBlend.mNew, OpenGL.DstAlphaBlend.mNew);
+        //LOGD(COLORS, "blend: %s %x %x %x %x\n", OpenGL.Blend.mNew ? "enable" : "disable", OpenGL.SrcBlend.mNew, OpenGL.DstBlend.mNew, OpenGL.SrcAlphaBlend.mNew, OpenGL.DstAlphaBlend.mNew);
     }
 
     RenderDrawPrimitives( );
@@ -444,6 +449,8 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
         p_glBlendFuncSeparateEXT( OpenGL.SrcBlend, OpenGL.DstBlend, 
                                   OpenGL.SrcAlphaBlend, OpenGL.DstAlphaBlend );
     }
+
+    //LOGD(COMBINE, "alpha blend ctex=%d blend=%d, atex=%d\n", OpenGL.ColorTexture, (bool)OpenGL.Blend, OpenGL.AlphaTexture);
 
     OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 
@@ -493,6 +500,8 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     else
         glDisable(GL_ALPHA_TEST);
 
+    LOGD(COMBINE, "alpha combine ctex=%d blend=%d, atex=%d\n", OpenGL.ColorTexture, (bool)OpenGL.Blend, OpenGL.AlphaTexture);
+
     OpenGL_EnableTMU(0, OpenGL.ColorTexture || ( OpenGL.Blend && OpenGL.AlphaTexture ) );
 }
 
@@ -541,23 +550,21 @@ guAlphaSource( GrAlphaSource_t dwMode )
 FX_ENTRY void FX_CALL
 grChromakeyValue( GrColor_t value )
 {
-    LOGD(PARTDONE|DEFAULT, "grChromakeyValue( 0x%X )\n", value );
+    LOGD(DONE|COLORS, "grChromakeyValue( 0x%X )\n", value );
+
+    if(Glide.State.ChromakeyValue == value)
+        return;
 
     RenderDrawPrimitives( );
 
-    ConvertColor2ARGB( value, OpenGL.ChromaColor );
+    ConvertColor2ARGB( value,  OpenGL.ChromaColorARGB);
 
-//    ConvertColorB(  value, 
-//                    OpenGL.ChromaColor.R, 
-//                    OpenGL.ChromaColor.G, 
-//                    OpenGL.ChromaColor.B, 
-//                    OpenGL.ChromaColor.A );
-
-//  Textures->ChromakeyValue( value );
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-        Textures[i]->ChromakeyValue( OpenGL.ChromaColor );
+        Textures[i]->ChromakeyValue( OpenGL.ChromaColorARGB );
 
     Glide.State.ChromakeyValue = value;
+
+    OGLShaders_UpdateUniform(SU_CHROMAKEYVALUE);
 }
 
 //*************************************************
@@ -566,23 +573,21 @@ grChromakeyValue( GrColor_t value )
 FX_ENTRY void FX_CALL
 grChromakeyMode( GrChromakeyMode_t mode )
 {
-    LOGD(PARTDONE|DEFAULT, "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
+    if(Glide.State.ChromaKeyMode == mode)
+        return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE|COLORS, "grChromakeyMode( %s )\n", mode ? "TRUE" : "FALSE" );
 
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
         Textures[i]->ChromakeyMode( mode );
 
     Glide.State.ChromaKeyMode = mode;
 
-    if ( mode == GR_CHROMAKEY_ENABLE )
-    {
-        OpenGL.ChromaKey = true;
-    }
-    else
-    {
-        OpenGL.ChromaKey = false;
-    }
+    OpenGL.ChromaKey = (mode == GR_CHROMAKEY_ENABLE);
+
+    OGLShaders_UpdateUniform(SU_CHROMAKEY);
 }
 
 #ifndef GLIDE3

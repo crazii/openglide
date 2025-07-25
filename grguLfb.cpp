@@ -79,6 +79,7 @@ bool LFB_UseShader;
 struct LfbLockState
 {
     GLint viewports[4];
+    GLint clipwindow[4];
     GLboolean texenable[LFB_MAX_TEX];
     GLuint texbinding[LFB_MAX_TEX];
     GLint texenv;
@@ -95,11 +96,11 @@ struct LfbLockState
             glMatrixMode(GL_TEXTURE);
             glPushMatrix();
 
-            //glGetIntegerv(GL_VIEWPORT, viewports);
-            viewports[0] = Glide.State.ClipMinX;
-            viewports[1] = Glide.State.ClipMinY;
-            viewports[2] = Glide.State.ClipMaxX;
-            viewports[3] = Glide.State.ClipMaxY;
+            glGetIntegerv(GL_VIEWPORT, viewports);
+            clipwindow[0] = Glide.State.ClipMinX;
+            clipwindow[1] = Glide.State.ClipMinY;
+            clipwindow[2] = Glide.State.ClipMaxX;
+            clipwindow[3] = Glide.State.ClipMaxY;
 
             glGetBooleanv(GL_SCISSOR_TEST, &scissor);
             glGetBooleanv(GL_DEPTH_TEST, &depthtest);
@@ -143,8 +144,8 @@ struct LfbLockState
 
             if(type&VIEWPORT)
             {
-                //glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
-                grClipWindow(viewports[0], viewports[1], viewports[2], viewports[3]);
+                glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
+                grClipWindow(clipwindow[0], clipwindow[1], clipwindow[2], clipwindow[3]);
             }
             
             if(type&STATES)
@@ -220,7 +221,8 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
     if(program)
     {
         //set full screen viewport (shader SU_VIEWPORT)
-        grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
+        LOGD(LFB, "lfb draw texture using shader.\n");
+        grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL window size
         OGLShader_ApplyLFB(program);
     }
     else
@@ -229,7 +231,7 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
         OGLShaders_Disable();
         //setup projection and viewport
         //LOGD(LFB, "glViewport: %d %d %d %d\n", 0, 0, Glide.WindowWidth, Glide.WindowHeight);
-        glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight);
+        glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight); //Glide window size
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();
         glOrtho(0, 1, flip ? 1 : 0, flip ? 0 : 1, -1, 1);

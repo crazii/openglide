@@ -108,7 +108,6 @@ struct RenderStruct
 			};
 		};
 		VertexLayout FOG_EXT;
-    	FxBool VColorPacked; //for Glide3 packed color
 		FxBool HasColor; //one of RGB/A/PARGB is valid.
 		FxBool ValidXY;
 		FxBool ValidW;
@@ -151,6 +150,7 @@ extern void (*RenderAddPrimitives)(GLenum mode, const GrVertex* v, int count, bo
 extern void (*RenderDrawIndexedPrimitives)(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap);
 
 #ifdef GLIDE3
+void RenderUpdateLayout();
 extern void (*RenderDrawArray)(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride);
 #endif
 

@@ -38,11 +38,13 @@ enum SHADER_UNIFORMS
     SU_ZBUFFER_MODE,
     SU_VIEWPORT,
     SU_FOG,
+    SU_FOGCOLOR,
     SU_FOGTABLE,
     SU_TEXCOMBINE,
     SU_COLORCOMBINE,
     SU_ALPHACOMBINE,
-    SU_CHROMAKEY, //not implemented
+    SU_CHROMAKEY,
+    SU_CHROMAKEYVALUE,
     SU_GAMMA,
 #ifdef GLIDE3
     SU_VERTEX_LAYOUT,
@@ -51,10 +53,17 @@ enum SHADER_UNIFORMS
 
     SU_COUNT,
 };
+static_assert(SU_COUNT <= 24);
 
 struct GLProgram
 {
+    GLProgram() {Handle = 0;}
+
     GLhandleARB Handle;
+    int id; //debug id
+    FxBool FogEnabled;
+    FxBool ChromaKeyEnabled;
+
     GLint ActiveTMU;
     int UniformMask;
     int UniformDirtyMask;

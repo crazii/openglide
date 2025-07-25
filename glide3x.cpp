@@ -11,7 +11,7 @@ typedef FxI32 (*PFNGET)(int);
 
 static FxI32 GetColorBits(int channel_rgba)
 {
-    if(Glide.ColorBits == 32 && 0) //not sure but better stick to 565 for LFB compatibility
+    if(Glide.ColorBits == 32) //not sure but better stick to 565 for LFB compatibility
         return 8;
     else
     {
@@ -83,7 +83,7 @@ struct GlideGetTable
     { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //0x7 GR_GLIDE_VERTEXLAYOUT_SIZE
     { {(FxI)&grSstIsBusy, 0, 0, 0,},        1, FUNC,}, //0x8 GR_IS_BUSY. safe to cast: stdcall no parameters, caller treat it as cdecl (int)
     { {OG_LFB_PIXELPIPELINE, 0, 0, 0,},     1, VAL, }, //0x9 GR_LFB_PIXEL_PIPE
-    { {256, 0, 0, 0,},                      1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE
+    { {256, 0, 0, 0,},                      1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE. TODO: 2048 for Napalm
     { {3, 0, 0, 0,},                        1, VAL, }, //0xb GR_MAX_TEXTURE_ASPECT_RATIO
     { {(FxI)&GetMemoryFB, 0, 0, 0,},        1, FUNC, }, //0xc GR_MEMORY_FB
     { {(FxI)&GetMemoryTMU, 0, 0, 0,},       1, FUNC, }, //0xd GR_MEMORY_TMU
@@ -176,7 +176,7 @@ grGetString( FxU32 pname )
         return "Glide";
     else if(pname == GR_HARDWARE)
     {
-        static int TMUs = CFG_GetInt("glide.TMUs")-1;
+        static int TMUs = OpenGL.MultiTextureTMUs-1;
         static const char* voodooHW_Napalm[OG_NUM_TMU] = 
         {
             "Voodoo (tm)", //1 TMU

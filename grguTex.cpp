@@ -267,12 +267,13 @@ grTexFilterMode( GrChipID_t tmu,
     Glide.State.MinFilterMode[tmu] = minfilter_mode;
     Glide.State.MagFilterMode[tmu] = magfilter_mode;
 
-    static int use_mipmaps = CFG_GetInt("texture.GenMipMaps");
+    //now we upload the full mipmaps from the client, so respect the client settings.
+    const int use_mipmaps = 1;//CFG_GetInt("texture.GenMipMaps");
 
     switch ( minfilter_mode )
     {
     case GR_TEXTUREFILTER_POINT_SAMPLED:
-        if ( ( Glide.State.MipMapMode != GR_MIPMAP_DISABLE ) && 
+        if ( ( Glide.State.MipMapMode[tmu] != GR_MIPMAP_DISABLE ) && 
              ( use_mipmaps ) )
         {
             if ( Glide.State.LodBlend[tmu] )
@@ -291,7 +292,7 @@ grTexFilterMode( GrChipID_t tmu,
         break;
 
     case GR_TEXTUREFILTER_BILINEAR:
-        if ( ( Glide.State.MipMapMode != GR_MIPMAP_DISABLE )  && use_mipmaps )
+        if ( ( Glide.State.MipMapMode[tmu] != GR_MIPMAP_DISABLE )  && use_mipmaps )
         {
             if ( Glide.State.LodBlend )
             {

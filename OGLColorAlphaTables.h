@@ -855,6 +855,9 @@ void ColorAlphaCombine(color_t* pC, color_t* pC2, float* z, int n)
             }
             if ( Glide.State.AlphaInvert )
                 pC[3] = 1.0f - pC[3];
+            //hack for ChromaKey
+            if(Glide.State.ChromaKeyMode)
+                pC[3] = 1.0f;
 
             pC += 4;
             pC2 += 4;
@@ -943,6 +946,10 @@ void ColorAlphaCombine(color_t* pC, color_t* pC2, float* z, int n)
 
             pC2[3] = 0.0f;
         }
+
+        //hack for ChromaKey
+        if(Glide.State.ChromaKeyMode)
+            pC[3] = 1.0f;
 
         pC += 4;
         pC2 += 4;
@@ -1262,6 +1269,10 @@ void ColorAlphaCombine(color_t* pC, color_t* pC2, float* z, int n)
                 if ( Glide.State.AlphaInvert )
                     pC[3] = COLOR_MAX - pC[3];
 
+                //hack for ChromaKey
+                if(Glide.State.ChromaKeyMode)
+                    pC[3] = COLOR_MAX;
+
                 pC += 4;
                 pC2 += 4;
                 z += 4;
@@ -1349,6 +1360,10 @@ void ColorAlphaCombine(color_t* pC, color_t* pC2, float* z, int n)
 
             pC2[3] = 0;
         }
+
+        //hack for ChromaKey
+        if(Glide.State.ChromaKeyMode)
+            pC[3] = COLOR_MAX;
 
         pC += 4;
         pC2 += 4;

@@ -129,7 +129,7 @@ grGlideInit( void )
     OGLTables_InitTexture();
     RenderInitialize( );
 
-    Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * CFG_GetInt("glide.TMUs") * 1024 * 1024;
+    Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * OpenGL.MultiTextureTMUs * 1024 * 1024;
     Glide.FBMemBytes = CFG_GetInt("glide.fbmemMB") * 1024 * 1024;
 
     TexDB_Instance = new TexDB(Glide.TexMemBytes);

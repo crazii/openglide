@@ -68,7 +68,7 @@ grFogColorValue( GrColor_t fogcolor )
                    OpenGL.FogColor[ 3 ] );
     glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[0] );
  
-    OGLShaders_UpdateUniform(SU_FOG);
+    OGLShaders_UpdateUniform(SU_FOGCOLOR);
 }
 
 //*************************************************
