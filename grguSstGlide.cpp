@@ -412,9 +412,6 @@ grSstWinOpen(   FxU hwnd,
     // Initializing Glide and OpenGL
     InitOpenGL( );
 
-    OGLShaders_Init(); //MUST be inited before LFB_Open
-    LFB_Open();
-
     LOGD(DONE, "----Start of grSstWinOpen()\n" );
 
     for(int k = 0; k < OpenGL.MultiTextureTMUs; ++k)
@@ -422,6 +419,7 @@ grSstWinOpen(   FxU hwnd,
         Textures[k]->Reset();
         OpenGL_EnableTMU(k, false);
     }
+    RenderReset(); //cleanup OGLRender states.
 
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
@@ -476,6 +474,8 @@ grSstWinOpen(   FxU hwnd,
     grHints( GR_HINT_STWHINT, 0 );
 #endif
 
+    OGLShaders_Init(); //MUST be inited before LFB_Open
+    LFB_Open();
 
     LOGD(DONE, "----End of grSstWinOpen()\n" );
 
@@ -517,8 +517,6 @@ FX_ENTRY void FX_CALL
 grSstWinClose( void )
 #endif
 {
-    RenderReset(); //cleanup OGLRender states.
-
     #ifdef GLIDE3
     LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
     if ( OpenGL.WinOpen != 1 )

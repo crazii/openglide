@@ -71,9 +71,9 @@ GLuint LFB_ReadTextureDepth;
 GLenum LFB_TextureFilter = GL_NEAREST;
 
 GLuint LFB_ShaderTexture565;
-GLProgram* LFB_ShaderProgram;
-GLProgram* LFB_ShaderProgramPipeline;
-GLProgram* LFB_Gammablit;
+GLProgram* LFB_ShaderWrite;
+GLProgram* LFB_ShaderWritePipeline;
+GLProgram* LFB_PostProcessing;
 bool LFB_UseShader;
 
 struct LfbLockState
@@ -207,10 +207,6 @@ struct LfbLockState
 
 }LFBLockstate;
 
-#ifdef GLIDE3
-FxU8*  LFB_VertexLayout2x;
-FxU8*  LFB_VertexLayoutold;
-#endif
 
 static inline FxU32 int_log2 (FxU32 val) {
     return BSR(val-1);
@@ -218,12 +214,55 @@ static inline FxU32 int_log2 (FxU32 val) {
 
 static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLProgram* program)
 {
+    glEnable(GL_TEXTURE_2D);
+    glDisable( GL_BLEND );
+    glDisable(GL_SCISSOR_TEST);
+    glDisable( GL_ALPHA_TEST );
+    glDisable( GL_DEPTH_TEST );
+    glDepthMask( GL_FALSE );
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+
+    float mins = 0.5f, maxs = (s-0.5f);
+    float mint = 0.5f, maxt = (t-0.5f);
+
     if(program)
     {
         //set full screen viewport (shader SU_VIEWPORT)
         LOGD(LFB, "lfb draw texture using shader.\n");
         grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL window size
+
+        int tmu_count = OpenGL.ActiveTMUs;
+        OpenGL.ActiveTMUs = 1;
+        PGTexture* TMU0 = Textures[0];
+        fake_drawtex->Init(w, h);
+        Textures[0] = fake_drawtex;
+        OpenGL.ActiveTMUs = tmu_count;
+
         OGLShader_ApplyLFB(program);
+
+        float minx = 0.0f, miny = flip ? (float)Glide.WindowHeight : 0.0f, maxx = Glide.WindowWidth, maxy = flip ? 0 : (float)Glide.WindowHeight;
+
+        GrVertex vtx[4] = 
+        {
+            {(float)minx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,mint,1.0f, mins, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)maxx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,mint,1.0f, maxs, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)maxx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,maxt,1.0f, maxs, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)minx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,maxt,1.0f, mins, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
+        };
+
+        glBegin(GL_TRIANGLE_FAN);
+        for(int i = 0; i < ARRAYSIZE(vtx); ++i)
+        {
+            glColor3f(vtx[i].r, vtx[i].g, vtx[i].b);
+            glNormal3f(vtx[i].ooz, vtx[i].a, vtx[i].oow);
+            glTexCoord3f(vtx[i].tmuvtx[0].sow, vtx[i].tmuvtx[0].tow, vtx[i].tmuvtx[0].oow);
+            glVertex3f(vtx[i].x, vtx[i].y, vtx[i].z);
+        }
+        glEnd();
+
+        Textures[0] = TMU0;
+        LOGD(LFB, "lfb draw texture shader disable shader.\n");
+        OGLShaders_Disable();
     }
     else
     {
@@ -240,55 +279,7 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
         glLoadIdentity();
         glScalef(1.0f/w, 1.0f/h, 1.0f);
         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
-    }
 
-    glEnable(GL_TEXTURE_2D);
-    glDisable( GL_BLEND );
-    glDisable(GL_SCISSOR_TEST);
-    glDisable( GL_ALPHA_TEST );
-    glDisable( GL_DEPTH_TEST );
-    glDepthMask( GL_FALSE );
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
-
-    float mins = 0.5f, maxs = (s-0.5f);
-    float mint = 0.5f, maxt = (t-0.5f);
-
-    if(program)
-    {
-        float minx = 0.0f, miny = flip ? (float)Glide.WindowHeight : 0.0f, maxx = Glide.WindowWidth, maxy = flip ? 0 : (float)Glide.WindowHeight;
-
-        GrVertex vtx[4] = 
-        {
-            {(float)minx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,mint,1.0f, mins, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)maxx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,mint,1.0f, maxs, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)maxx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,maxt,1.0f, maxs, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)minx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,maxt,1.0f, mins, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
-        };
-
-        int tmu_count = OpenGL.ActiveTMUs;
-        OpenGL.ActiveTMUs = 1;
-        PGTexture* TMU0 = Textures[0];
-        fake_drawtex->Init(w, h);
-        Textures[0] = fake_drawtex;
-        //use grDraw* to setup vertex attribs for shaders
-        #ifndef GLIDE3
-        grDrawPlanarPolygonVertexList(4, vtx);
-        #else
-        //needs setup layout.
-        grGlideGetVertexLayout(LFB_VertexLayoutold);
-        grGlideSetVertexLayout(LFB_VertexLayout2x);
-        RenderDrawArray(GR_TRIANGLE_FAN, 4, vtx, sizeof(GrVertex));
-        grGlideSetVertexLayout(LFB_VertexLayoutold);
-        #endif
-        RenderDrawPrimitives();
-
-        OpenGL.ActiveTMUs = tmu_count;
-        Textures[0] = TMU0;
-        LOGD(LFB, "lfb draw texture shader disable shader.\n");
-        OGLShaders_Disable();
-    }
-    else
-    {
         float minx = 0, miny = 0, maxx = 1.0f, maxy = 1.0f; 
 
         glBegin( GL_QUADS );
@@ -576,8 +567,8 @@ void LFB_Open()
 
     if(GLExt.ShaderSupported)
     {
-        OGLShader_GenLFBProgram(LFB_ShaderProgram, LFB_ShaderProgramPipeline, LFB_Gammablit, LFB_MAX_TEX);
-        LFB_UseShader = (LFB_ShaderProgram != NULL && LFB_ShaderProgramPipeline != NULL && LFB_Gammablit != NULL);
+        OGLShader_GenLFBProgram(LFB_ShaderWrite, LFB_ShaderWritePipeline, LFB_PostProcessing, LFB_MAX_TEX);
+        LFB_UseShader = (LFB_ShaderWrite != NULL && LFB_ShaderWritePipeline != NULL && LFB_PostProcessing != NULL);
 
         if(LFB_UseShader)
         {
@@ -602,33 +593,6 @@ void LFB_Open()
     fake_tex[1] = new FakePGTexture(1, TexDB_Instance);
     fake_tex[1]->Init(ReadTexWidth, ReadTexHeight);
     fake_drawtex = new FakePGTexture(0, TexDB_Instance);
-
-#ifdef GLIDE3
-    int layoutsize = 0;
-    grGet(GR_GLIDE_VERTEXLAYOUT_SIZE, sizeof(layoutsize), &layoutsize);
-    LFB_VertexLayout2x = new FxU8[layoutsize];
-    LFB_VertexLayoutold = new FxU8[layoutsize];
-    if(!LFB_VertexLayoutold || !LFB_VertexLayout2x)
-    {
-        ReportError("failed to allocate memory");
-        exit(1);
-    }
-    grGlideGetVertexLayout(LFB_VertexLayoutold);
-
-    grReset(GR_VERTEX_PARAMETER);
-    grVertexLayout(GR_PARAM_XY, 0, GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_RGB, offsetof(GrVertex, r), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_Z, offsetof(GrVertex,z), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_A, offsetof(GrVertex,a), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_Q, offsetof(GrVertex,oow), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_ST0, offsetof(GrVertex,tmuvtx[0].sow), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_Q0, offsetof(GrVertex,tmuvtx[0].oow), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_ST1, offsetof(GrVertex,tmuvtx[1].sow), GR_PARAM_ENABLE);
-    grVertexLayout(GR_PARAM_Q1, offsetof(GrVertex,tmuvtx[1].oow), GR_PARAM_ENABLE);
-
-    grGlideGetVertexLayout(LFB_VertexLayout2x);
-    grGlideSetVertexLayout(LFB_VertexLayoutold);
-#endif
     LOGD(INIT, "LFB init done.\n");
 }
 
@@ -652,21 +616,18 @@ void LFB_Close()
     fake_tex[1] = NULL;
     delete fake_drawtex;
     fake_drawtex = NULL;
-#ifdef GLIDE3
-    delete[] LFB_VertexLayout2x;
-    delete[] LFB_VertexLayoutold;
-    LFB_VertexLayout2x = LFB_VertexLayoutold = NULL;
-#endif
     LOGD(INIT, "LFB close done.\n");
 }
 
-void LFB_GammaBlit(GLenum buffer)
+void LFB_PostProcess(GLenum buffer)
 {
     if(!LFB_UseShader)
         return;
     LOGD(LFB, "lfb gamma %x %f %f %f\n", buffer, OpenGL.Gamma[0], OpenGL.Gamma[1], OpenGL.Gamma[2]);
     if(!OpenGL.GammaCorretion)
        return;
+    if(!OG_SHADER_GAMMA_CORRECTION)
+        return;
 
     LFBLockstate.Save();
 
@@ -675,9 +636,9 @@ void LFB_GammaBlit(GLenum buffer)
     glBindTexture(GL_TEXTURE_2D, LFBTexture);
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight); //TODO: need FBO to optimize this
     LOGD(LFB, "lfb gamma correction %x %d %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
-        OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_Gammablit);
+        OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_PostProcessing);
     //glBindTexture(GL_TEXTURE_2D, LFB_ReadTexture565); //debug test
-    LFB_DrawTexture(OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_Gammablit);
+    LFB_DrawTexture(OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_PostProcessing);
 
     if((!DstBuffer.Lock && !SrcBuffer.Lock))
         LFBLockstate.Restore();
@@ -1054,19 +1015,29 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         PGTexture* TMU1 = Textures[1];
         Textures[0] = fake_tex[0];
         Textures[1] = fake_tex[1];
-        OGLShader_ApplyLFB( pipeline ? LFB_ShaderProgramPipeline : LFB_ShaderProgram);
 
-        //use grDraw* to setup vertex attribs for shaders
-        #ifndef GLIDE3
-        grDrawPlanarPolygonVertexList(4, vtx);
-        #else
-        //needs setup layout.
-        grGlideGetVertexLayout(LFB_VertexLayoutold);
-        grGlideSetVertexLayout(LFB_VertexLayout2x);
-        RenderDrawArray(GR_TRIANGLE_FAN, 4, vtx, sizeof(GrVertex));
-        grGlideSetVertexLayout(LFB_VertexLayoutold);
-        #endif
-        RenderDrawPrimitives();
+        GLProgram* lfbwrite = pipeline ? LFB_ShaderWritePipeline : LFB_ShaderWrite;
+        OGLShader_ApplyLFB(lfbwrite);
+
+        //disable gamma correction for backbuffer
+        if(DstBuffer.Buffer != GR_BUFFER_FRONTBUFFER)
+            p_glUniform4fARB(lfbwrite->Gamma, 1, 1, 1, 1);
+
+
+        glBegin(GL_TRIANGLE_FAN);
+        for(int i = 0; i < ARRAYSIZE(vtx); ++i)
+        {
+            glColor3f(vtx[i].r, vtx[i].g, vtx[i].b);
+            glNormal3f(vtx[i].ooz, vtx[i].a, vtx[i].oow);
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB, vtx[i].tmuvtx[0].sow, vtx[i].tmuvtx[0].tow, vtx[i].tmuvtx[0].oow, 0);
+            p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+1, vtx[i].tmuvtx[1].sow, vtx[i].tmuvtx[1].tow, vtx[i].tmuvtx[1].oow, 0);
+            glVertex3f(vtx[i].x, vtx[i].y, vtx[i].z);
+        }
+        glEnd();
+
+
+        if(DstBuffer.Buffer != GR_BUFFER_FRONTBUFFER)
+            p_glUniform4fvARB(lfbwrite->Gamma, 1, OpenGL.Gamma);
 
         OpenGL.ActiveTMUs = tmu_count;
         Textures[0] = TMU0;
@@ -1083,7 +1054,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         glLoadIdentity();
         glScalef(texscale_ffp_x, texscale_ffp_y, 1.0f);
         GrAlpha_t alpha = pipeline ? constAlpha : 255;
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE ); //texture alpha=1, alpha=constAlpha*1
+        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texture alpha=1, alpha=constAlpha*1
 
         glBegin( GL_QUADS );
         glColor4ub( 255, 255, 255, alpha );
@@ -1103,9 +1074,6 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
     if ( DstBuffer.Buffer == GR_BUFFER_FRONTBUFFER )
     {
-        //#if OG_SHADER_GAMMA_CORRECTION
-        //LFB_GammaBlit(GL_FRONT); //this will make front buffer brighter if multiple lock issued by client
-        //#endif
         glFlush( );
     }
     DstBuffer.Lock = false;

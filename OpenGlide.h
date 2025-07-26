@@ -313,7 +313,7 @@ void InitOpenGL( void );
 void InitLib( void );   //library setup: logs/configs
 void LFB_Open();
 void LFB_Close();
-void LFB_GammaBlit(GLenum buffer);
+void LFB_PostProcess(GLenum buffer);
 
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.

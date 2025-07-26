@@ -21,8 +21,8 @@
 // extern functions
 void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A );
 
-static FxBool ColorClearedThisFrame;
-
+//full screen clear of color
+static FxBool FSColorClearedThisFrame;
 
 //*************************************************
 //* Clear all the Buffers
@@ -58,7 +58,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
         if(Glide.State.ClipMinX == 0 && Glide.State.ClipMinY == 0
             && Glide.State.ClipMaxX == Glide.WindowWidth && Glide.State.ClipMaxY == Glide.WindowHeight)
         {
-            ColorClearedThisFrame = FXTRUE;
+            FSColorClearedThisFrame = FXTRUE;
         }
     }
     
@@ -93,25 +93,12 @@ grBufferSwap( int swap_interval )
         OGLRender.FrameTriangles = 0;
     }
 
-#if OG_SHADER_GAMMA_CORRECTION
-    if(ColorClearedThisFrame)
-        LFB_GammaBlit(OpenGL.RenderBuffer);
-#endif
+    if(FSColorClearedThisFrame)
+        LFB_PostProcess(OpenGL.RenderBuffer);
 
     SwapBuffers(swap_interval);
 
-    ColorClearedThisFrame = FXFALSE;
-    #if 0 //bug been fixed, not needed.
-    //clear regions outside glide window
-    int viewports[4] = {0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight};
-    glGetIntegerv(GL_VIEWPORT, viewports); //backup view ports
-
-    glViewport(0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight);
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-
-    glViewport(viewports[0], viewports[1], viewports[2], viewports[3]);
-    #endif
+    FSColorClearedThisFrame = FXFALSE;
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
