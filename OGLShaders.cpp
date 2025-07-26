@@ -1244,8 +1244,9 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
 const char lfb_vs[] =
 "//#version 110 \n"
 "void main() { \n"
-"    misc.x = gl_Normal.x * 0.0000152590219; \n" //iterated z
+"    misc.x = gl_Normal.x * 0.0000152590219; \n" //ooz
 "    misc.y = clamp(gl_Normal.x, 2.0, 65534.9); \n" //for table fog
+"    vcolor = vec4(0,0,0,gl_Normal.y*0.003921568627451); \n"
 "    gl_Position.xy = gl_Vertex.xy  * viewport.xy + viewport.zw; \n"
 "    gl_Position.z = (misc.x * 2.0 - 1.0); \n"
 "    gl_Position.w = 1.0; \n"

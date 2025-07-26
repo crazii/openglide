@@ -304,7 +304,8 @@ extern double           Fps;
 extern double           FpsAux;
 
 // Genral Prototypes
-void ConvertColor2ARGB( GrColor_t GlideColor, FxU32 &C );
+FxU32 ConvertColor2ARGB( GrColor_t C,  GrColorFormat_t inputFmt); //convert glide color to ARGB (logical order)
+GrColor_t ConvertColor(FxU32 C, GrColorFormat_t inputFmt); //convert color to glide color format (Glide.State.ColorFormat)
 void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A );
 void ConvertColorF( GrColor_t GlideColor, float &R, float &G, float &B, float &A );
 GrColor_t ConvertConstantColor( float R, float G, float B, float A );

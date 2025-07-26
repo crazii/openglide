@@ -20,11 +20,17 @@
 
 //changed for fast memset. the highbye and lowbyte MUST be equal
 //which works for memset and FxU16 compare.
-#define BLUE_SCREEN             (0x9F9F)
+#define BLUE_SCREEN             (0x9F9FU)
 
 #define PIXELPIPELINE_STENCIL   1
 
 #define LFB_MAX_TEX             2
+
+//TODO: check 565_REV
+#define LFB_565_TO_GLRGBA(c, a) (a)                     |   /*A*/ \
+                                ( (c) & 0x001F ) << 19  |   /*B*/ \
+                                ( (c) & 0x07E0 ) << 5   |   /*G*/ \
+                                ( (c) >> 8 )                /*R*/
 
 struct BufferStruct
 {
@@ -41,6 +47,64 @@ class FakePGTexture : public PGTexture
 public:
     FakePGTexture(int tmu, TexDB* db) :PGTexture(tmu,db) {m_valid = false;}
     void Init(float w, float h) {m_wAspect = 1.0f/w; m_hAspect = 1.0f/h;}
+};
+
+enum LFBFormat
+{
+    LFBF_565,
+    LFBF_8888,
+    LFBF_5551,
+
+    LFBF_COUNT,
+    LFBF_UNDEFINED,
+};
+
+GLenum LFB_GLFMT_InternalFmt[] =
+{
+    GL_RGB,
+    GL_RGB,
+    GL_RGBA, //GL_RGB5
+};
+
+GLenum LFB_GLFMT[] =
+{
+    GL_RGB,
+    GL_RGBA,
+    GL_RGBA,
+};
+
+GLenum LFB_GLFMT_Type[] =
+{
+    GL_UNSIGNED_SHORT_5_6_5,
+    GL_UNSIGNED_BYTE,
+    GL_UNSIGNED_SHORT_5_5_5_1_EXT,
+};
+
+static int LFBFormatMap[] = 
+{
+    LFBF_565, //GR_LFBWRITEMODE_565
+    LFBF_UNDEFINED, //LFBF_5551, //GR_LFBWRITEMODE_555 - not implemented
+    LFBF_UNDEFINED, //LFBF_5551, //GR_LFBWRITEMODE_1555 - not implemented
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED1
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_888
+    LFBF_8888, //GR_LFBWRITEMODE_8888
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED2
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED3
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED4
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED5
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED6
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_RESERVED7
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_565_DEPTH
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_555_DEPTH
+    LFBF_UNDEFINED, //GR_LFBWRITEMODE_1555_DEPTH
+};
+
+GLint LFB_RGBASwizzle[4][4] =
+{
+    {GL_BLUE, GL_GREEN, GL_RED, GL_ALPHA}, //GR_COLORFORMAT_ARGB
+    {GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA}, //GR_COLORFORMAT_ABGR
+    {GL_ALPHA, GL_BLUE, GL_GREEN, GL_RED}, //GR_COLORFORMAT_RGBA
+    {GL_GREEN, GL_BLUE, GL_ALPHA, GL_RED}, //GR_COLORFORMAT_BGRA
 };
 
 static FxU32                   GlideWindowTotalPixels;
@@ -68,7 +132,9 @@ FxU32 ReadTexWidth;
 FxU32 ReadTexHeight;
 GLuint LFB_ReadTexture565;
 GLuint LFB_ReadTextureDepth;
+GrLfbWriteMode_t LFB_CurrrentWriteMode;
 GLenum LFB_TextureFilter = GL_NEAREST;
+GLenum LFB_TextureType565;
 
 GLuint LFB_ShaderTexture565;
 GLProgram* LFB_ShaderWrite;
@@ -244,10 +310,10 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
 
         GrVertex vtx[4] = 
         {
-            {(float)minx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,mint,1.0f, mins, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)maxx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,mint,1.0f, maxs, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)maxx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,maxt,1.0f, maxs, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)minx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 1.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,maxt,1.0f, mins, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)minx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,mint,1.0f, mins, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)maxx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,mint,1.0f, maxs, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)maxx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,maxt,1.0f, maxs, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
+            {(float)minx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,maxt,1.0f, mins, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
         };
 
         glBegin(GL_TRIANGLE_FAN);
@@ -297,6 +363,7 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
             glTexCoord2f( mint, maxt );
             glVertex2f( minx, maxy );
         glEnd( );
+        LFBLockstate.Restore(LfbLockState::VIEWPORT);
     }
 }
 
@@ -325,7 +392,7 @@ static FxBool LFB_LockImpl(GrBuffer_t buffer, GrOriginLocation_t ori, GLuint glt
     bool DimMatch = (OpenGL.ViewOffsetX == 0 && OpenGL.ViewOffsetY == 0 && OpenGL.ViewWidth == Glide.WindowWidth && OpenGL.ViewHeight == Glide.WindowHeight);
     bool flip = (ori == GR_ORIGIN_UPPER_LEFT); //custom ortho needs right flip 
 
-    if(!FmtMatch || !DimMatch || flip)
+    if(!FmtMatch || !DimMatch || flip || GLExt.ShaderSupported)
     {
         //scale and fmt convert the GL frame buffer to texture.
         //this is slow compared to using FBO, but should be still faster than CPU.
@@ -551,7 +618,17 @@ void LFB_Open()
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
 
     LOGD(INIT|LFB, "lfb texsize: %d %d\n", LFBTextureWidth, LFBTextureHeight);
+
+    // GLenum type32[] = 
+    // {
+    //     GL_BGRA_EXT, //GR_COLORFORMAT_ARGB
+    //     GL_RGBA, //GR_COLORFORMAT_ABGR
+    //     GL_ABGR_EXT, //GR_COLORFORMAT_RGBA
+    //     GL_ABGR_EXT, //GR_COLORFORMAT_BGRA, need swizzle: ARGB
+    // }; //NOT USED, always use swizzle
     glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, LFBTextureWidth, LFBTextureHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+    if(!GLExt._GL_ARB_texture_swizzle)
+        LOGE(INIT, "GL_ARB_texture_swizzle not supported, LFB functions may not work properly.\n");
 
     glGenTextures(1, &LFBDepthTexture);
     glBindTexture( GL_TEXTURE_2D, LFBDepthTexture );
@@ -559,9 +636,11 @@ void LFB_Open()
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 
+    LFB_CurrrentWriteMode = GR_LFBWRITEMODE_565;
+    LFB_TextureType565 = (Glide.State.ColorFormat == GR_COLORFORMAT_ARGB || Glide.State.ColorFormat == GR_COLORFORMAT_RGBA) ? GL_UNSIGNED_SHORT_5_6_5 : GL_UNSIGNED_SHORT_5_6_5_REV;
     glGenTextures(1, &LFB_ReadTexture565);
     glBindTexture( GL_TEXTURE_2D, LFB_ReadTexture565 );
-    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Backup );
+    glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, LFB_TextureType565, LFB_Backup );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
     glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 
@@ -574,7 +653,7 @@ void LFB_Open()
         {
             glGenTextures(1, &LFB_ShaderTexture565);
             glBindTexture( GL_TEXTURE_2D, LFB_ShaderTexture565 );
-            glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL );
+            glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB, ReadTexWidth, ReadTexHeight, 0, GL_RGB, LFB_TextureType565, NULL );
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
             glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
         }
@@ -689,11 +768,18 @@ grLfbLock( GrLock_t dwType,
             dwWriteMode = GR_LFBWRITEMODE_ZA16;
     }
 
-    if((dwBuffer == GR_BUFFER_FRONTBUFFER || dwBuffer == GR_BUFFER_BACKBUFFER) && dwWriteMode != GR_LFBWRITEMODE_565)
+    if ( (dwType & 1) && dwBuffer == GR_BUFFER_DEPTHBUFFER )
+        return FXFALSE; //texture to depth needs special shader
+
+    if((dwBuffer == GR_BUFFER_FRONTBUFFER || dwBuffer == GR_BUFFER_BACKBUFFER) && dwWriteMode != LFB_CurrrentWriteMode)
     {
-        LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
-        lfbInfo->lfbPtr = tmpBuf; //just for safety
-        return FXFALSE; //not supported
+        if(LFBFormatMap[dwWriteMode] == LFBF_UNDEFINED)
+        {
+            LOGW(LFB|DEFAULT, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+            lfbInfo->lfbPtr = tmpBuf; //just for safety
+            return FXFALSE; //not supported
+        }
+        LFB_CurrrentWriteMode = dwWriteMode;
     }
 
     if(dwOrigin == GR_ORIGIN_ANY)
@@ -701,20 +787,36 @@ grLfbLock( GrLock_t dwType,
 
     if ( dwType & 1 )
     {
-        if(dwBuffer == GR_BUFFER_DEPTHBUFFER) //texture to depth needs special shader
-            return FXFALSE;
-
         LFBLockstate.Save();
 
-        if(SrcBuffer.Lock && !LFB_UseShader)
-            memcpy(LFB_Backup, LFB_Data, LFB_Stride*sizeof(FxU16)*Glide.WindowHeight);
-
-        lfbInfo->lfbPtr = DstBuffer.Address = LFB_Data;
         DstBuffer.Lock            = true;
         DstBuffer.Type            = dwType;
         DstBuffer.Buffer          = dwBuffer;
         DstBuffer.WriteMode       = dwWriteMode;
         DstBuffer.PixelPipeline   = bPixelPipeline;
+
+        if(dwWriteMode == GR_LFBWRITEMODE_565)
+        {
+            if(SrcBuffer.Lock && !LFB_UseShader)
+                memcpy(LFB_Backup, LFB_Data, LFB_Stride*sizeof(FxU16)*Glide.WindowHeight);
+            lfbInfo->lfbPtr = DstBuffer.Address = LFB_Data;
+        }
+        else
+        {
+            //GL_RGBA (byte order) is glide ABGR (logical order) on little endian platform.
+            //convert GR_COLORFORMAT_ABGR to LFB format (glide state).
+            //Note: although the fmt of the texture object is GL_RGBA, it will be swizzled on use.
+            FxU32 c = ConvertColor(LFB_565_TO_GLRGBA(BLUE_SCREEN, 0), GR_COLORFORMAT_ABGR);
+            for(FxU32 i = 0; i < Glide.WindowHeight; ++i)
+            {
+                for(FxU32 j = 0; j < Glide.WindowWidth; ++j)
+                    tmpBuf[i*LFB_Stride+j] = c;
+            } 
+            lfbInfo->lfbPtr = tmpBuf;
+            lfbInfo->writeMode = dwWriteMode;
+            lfbInfo->strideInBytes = LFB_Stride*sizeof(FxU32);
+            return FXTRUE;
+        }
     }
     else
     {
@@ -723,7 +825,7 @@ grLfbLock( GrLock_t dwType,
         //Note: for read buffer, the format always are RGB565 (or BGR565, depend on the choosed colorformat on init)
         if(!DstBuffer.Lock)
         {
-            if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Data))
+            if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, LFB_TextureType565, LFB_Data))
             {
                 LOGE(LFB, "lfb lock failed %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
                 LFBLockstate.Restore();
@@ -732,27 +834,38 @@ grLfbLock( GrLock_t dwType,
         }
         else
         {
-            if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, tmpBuf))
+            if(LFB_CurrrentWriteMode == GR_LFBWRITEMODE_565)
             {
-                LOGE(LFB, "lfb lock failed %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
-                LFBLockstate.Restore(LfbLockState::VIEWPORT);
-                return FXFALSE;
-            }
-            FxU16* tmp = (FxU16*)tmpBuf;
-
-            for(FxU32 i = 0; i < Glide.WindowHeight; ++i)
-            {
-                for(FxU32 j = 0; j < Glide.WindowWidth; ++j)
+                if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, LFB_TextureType565, tmpBuf))
                 {
-                    int idx = i*LFB_Stride+j;
-                    if(LFB_Data[idx] == LFB_Backup[idx])
-                        LFB_Data[idx] = tmp[idx];
-                    if(!LFB_UseShader)
-                        LFB_Backup[idx] = tmp[idx];
+                    LOGE(LFB, "lfb lock failed %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+                    LFBLockstate.Restore();
+                    return FXFALSE;
                 }
-            } 
+                FxU16* tmp = (FxU16*)tmpBuf;
+
+                for(FxU32 i = 0; i < Glide.WindowHeight; ++i)
+                {
+                    for(FxU32 j = 0; j < Glide.WindowWidth; ++j)
+                    {
+                        int idx = i*LFB_Stride+j;
+                        if(LFB_Data[idx] == LFB_Backup[idx])
+                            LFB_Data[idx] = tmp[idx];
+                        if(!LFB_UseShader)
+                            LFB_Backup[idx] = tmp[idx];
+                    }
+                } 
+            }
+            else
+            {
+                if(!LFB_LockImpl(dwBuffer, dwOrigin, LFB_ReadTexture565, GL_RGB, LFB_TextureType565, LFB_Data))
+                {
+                    LOGE(LFB, "lfb lock failed %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+                    LFBLockstate.Restore();
+                    return FXFALSE;
+                }
+            }
         }
-        LFBLockstate.Restore(LfbLockState::VIEWPORT); //restore viewport for lfb writes unlock
 
         lfbInfo->lfbPtr = SrcBuffer.Address = LFB_Data;
         SrcBuffer.Lock            = true;
@@ -813,14 +926,61 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
     float mins, mint, maxs, maxt;
     float ooz;
     float texscale_ffp_x, texscale_ffp_y;
+    bool lfb_alpha = false;
 
     glEnable(GL_TEXTURE_2D);
     if(LFB_UseShader)
     {
-        glBindTexture(GL_TEXTURE_2D, LFB_ShaderTexture565);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, ReadTexWidth);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, Glide.WindowHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Data);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        //TODO: the code now is messy and will be even more if more write mode added, need refactor
+        if(LFB_CurrrentWriteMode != GR_LFBWRITEMODE_565)
+        {
+            glBindTexture( GL_TEXTURE_2D, LFBTexture );
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, ReadTexWidth);
+            glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, Glide.WindowHeight, GL_RGBA,
+                GL_UNSIGNED_BYTE, tmpBuf);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
+            if(GLExt._GL_ARB_texture_swizzle)
+                glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, LFB_RGBASwizzle[Glide.State.ColorFormat]);
+
+            bool flip = (Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT);
+            glDrawBuffer(GL_AUX0);
+            
+            if(SrcBuffer.Lock)
+            {
+                LOGD(LFB, "lfb merge 8888 with 565\n");
+                glBindTexture(GL_TEXTURE_2D, LFB_ReadTexture565);
+                LFB_DrawTexture(Glide.WindowWidth, Glide.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, flip, NULL);
+                glBindTexture( GL_TEXTURE_2D, LFBTexture );
+                //use chroma key to write modified data
+                GrChromakeyMode_t cmk = Glide.State.ChromaKeyMode;
+                GrColor_t cmv = Glide.State.ChromakeyValue;
+                grChromakeyMode(GR_CHROMAKEY_ENABLE);
+                grChromakeyValue(ConvertColor(LFB_565_TO_GLRGBA(BLUE_SCREEN, 0), GR_COLORFORMAT_ABGR));
+                LFB_DrawTexture(Glide.WindowWidth, Glide.WindowHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_ShaderWritePipeline); //TODO: viewport incorrect when using programs.
+                grChromakeyMode(cmk);
+                grChromakeyValue(cmv);
+            }
+            else
+            {
+                LFB_DrawTexture(Glide.WindowWidth, Glide.WindowHeight, LFBTextureWidth, LFBTextureHeight, false, NULL);
+            }
+
+            if(GLExt._GL_ARB_texture_swizzle)
+                glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, LFB_RGBASwizzle[GR_COLORFORMAT_ABGR]);
+
+            //TODO: by copying RGBA8888 to RGB565, the alpha written to LFB is lost.
+            glBindTexture(GL_TEXTURE_2D, LFB_ShaderTexture565);
+            glReadBuffer(GL_AUX0);
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, Glide.WindowWidth, Glide.WindowHeight);
+        }
+        else
+        {
+            glBindTexture(GL_TEXTURE_2D, LFB_ShaderTexture565);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, ReadTexWidth);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, Glide.WindowHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, LFB_Data);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        }
         
         p_glActiveTextureARB(GL_TEXTURE0_ARB+1);
         glEnable(GL_TEXTURE_2D);
@@ -856,28 +1016,56 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         ooz = constDepth/65535.0f;
         texscale_ffp_x = 1.0f/(float)LFBTextureWidth;
         texscale_ffp_y = 1.0f/(float)LFBTextureHeight;
-
         const FxU32 alpha32 = 0xFF000000;
 
-        for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
+        if(LFB_CurrrentWriteMode == GR_LFBWRITEMODE_565)
         {
-            for(FxU32 x = 0; x < Glide.WindowWidth; ++x)
+            for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
             {
-                FxU32 ii = y * LFB_Stride + x;
-
-                if ( LFB_Data[ ii ] != LFB_Backup[ii] )
+                for(FxU32 x = 0; x < Glide.WindowWidth; ++x)
                 {
-                    if ( x > maxx ) maxx = x;
-                    if ( y > maxy ) maxy = y;
-                    if ( x < minx ) minx = x;
-                    if ( y < miny ) miny = y;
+                    FxU32 ii = y * LFB_Stride + x;
 
-                    tmpBuf[ ii ] = alpha32            |  // A
-                    ( LFB_Data[ ii ] & 0x001F ) << 19 |  // B
-                    ( LFB_Data[ ii ] & 0x07E0 ) << 5  |  // G
-                    ( LFB_Data[ ii ] >> 8 );             // R
-                } else
-                    tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha32);
+                    if ( LFB_Data[ ii ] != LFB_Backup[ii] )
+                    {
+                        if ( x > maxx ) maxx = x;
+                        if ( y > maxy ) maxy = y;
+                        if ( x < minx ) minx = x;
+                        if ( y < miny ) miny = y;
+
+                        tmpBuf[ ii ] = LFB_565_TO_GLRGBA(LFB_Data[ ii ], alpha32);
+                    } else
+                        tmpBuf[ ii ] = 0xFFFFFFFF & (~alpha32);
+                }
+            }
+        }
+        else
+        {
+            lfb_alpha = true;
+
+            const FxU32 bluescreen = ConvertColor(LFB_565_TO_GLRGBA(BLUE_SCREEN, 0), GR_COLORFORMAT_ABGR);
+            FxU8 r,g,b,a;
+
+            for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
+            {
+                for(FxU32 x = 0; x < Glide.WindowWidth; ++x)
+                {
+                    FxU32 ii = y * LFB_Stride + x;
+
+                    if ( tmpBuf[ ii ] != bluescreen )
+                    {
+                        if ( x > maxx ) maxx = x;
+                        if ( y > maxy ) maxy = y;
+                        if ( x < minx ) minx = x;
+                        if ( y < miny ) miny = y;
+                        ConvertColorB(tmpBuf[ii], r, g, b, a);
+                        //may work for alpha blend using src alpha, or alpha test EQ or GE, but it depends on the client,
+                        //if the client write a=0 but use pipeline alpha blend/test that a=0 is valid, 
+                        if(!(OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline)) a = 0xFF;
+                        tmpBuf[ii] = ((FxU32)r) | (((FxU32)g)<<8) | (((FxU32)b)<<16) | (((FxU32)a)<<24);
+                    } else
+                        tmpBuf[ ii ] = 0;
+                }
             }
         }
 
@@ -943,7 +1131,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glStencilMask(0xFF);
 
             //temporarily alter alpha test to write stencil
-            glAlphaFunc( GL_EQUAL, 1.0f );
+            glAlphaFunc( GL_NOTEQUAL, 0.0f );
             glEnable( GL_ALPHA_TEST );
             glDisable(GL_DEPTH_TEST);
 
@@ -994,7 +1182,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
         if(!LFB_UseShader && !pipeline)
         {
-            glAlphaFunc( GL_EQUAL, 1.0f );
+            glAlphaFunc( GL_NOTEQUAL, 0.0f );
             glEnable( GL_ALPHA_TEST );
         }
 
@@ -1052,7 +1240,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         glMatrixMode(GL_TEXTURE);
         glLoadIdentity();
         glScalef(texscale_ffp_x, texscale_ffp_y, 1.0f);
-        GrAlpha_t alpha = pipeline ? constAlpha : 255;
+        GrAlpha_t alpha = (pipeline && !lfb_alpha) ? constAlpha : 255;
         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texture alpha=1, alpha=constAlpha*1
 
         glBegin( GL_QUADS );

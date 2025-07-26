@@ -58,33 +58,68 @@ void ConvertColorB( GrColor_t GlideColor, FxU8 &R, FxU8 &G, FxU8 &B, FxU8 &A )
     }
 }
 
-void ConvertColor2ARGB( GrColor_t GlideColor, FxU32 &C )
+FxU32 ConvertColor2ARGB( GrColor_t C,  GrColorFormat_t inputFmt)
 {
-    switch ( Glide.State.ColorFormat )
+    FxU32 ret;
+    switch ( inputFmt )
     {
     case GR_COLORFORMAT_ARGB:   //0xAARRGGBB
-        C = GlideColor;
+        ret = C;
         break;
 
     case GR_COLORFORMAT_ABGR:   //0xAABBGGRR
-        C = ( ( GlideColor & 0xFF00FF00 ) |
-              ( ( GlideColor & 0x00FF0000 ) >> 16 ) |
-              ( ( GlideColor & 0x000000FF ) <<  16 ) );
+        ret = ( ( C & 0xFF00FF00 ) |
+              ( ( C & 0x00FF0000 ) >> 16 ) |
+              ( ( C & 0x000000FF ) <<  16 ) );
         break;
 
     case GR_COLORFORMAT_RGBA:   //0xRRGGBBAA
-        C = ( ( GlideColor >> 8 ) |
-               ( ( GlideColor) << 24 ) );
+        ret = ( ( C >> 8 ) | ( C << 24 ) );
         //LOGD(COLORS|DEFAULT, "ConvertColor2ARGB color=%x RGB=%x A=%x result=%x\n", GlideColor, ( GlideColor >> 8 ), ( GlideColor << 24 ), C);
         break;
 
     case GR_COLORFORMAT_BGRA:   //0xBBGGRRAA
-        C = ( ( ( GlideColor & 0xFF000000 ) >> 24 ) |
-              ( ( GlideColor & 0x00FF0000 ) >>  8 ) |
-              ( ( GlideColor & 0x0000FF00 ) <<  8 ) |
-              ( ( GlideColor & 0x000000FF ) << 24 ) );
+        ret = ( ( ( C ) >> 24 )             |   //B
+              ( ( C & 0x00FF0000 ) >>  8 )  |   //G
+              ( ( C & 0x0000FF00 ) <<  8 )  |   //R
+               (C << 24) );                     //A
+        break;
+    default:
+        LOGE(DEFAULT, "ConvertColor2ARGB: invalid input format.\n");
         break;
     }
+    return ret;
+}
+
+GrColor_t ConvertColor(FxU32 C, GrColorFormat_t inputFmt)
+{
+    C = ConvertColor2ARGB(C, inputFmt);
+
+    GrColor_t GlideColor;
+    switch ( Glide.State.ColorFormat )
+    {
+    case GR_COLORFORMAT_ARGB:   //0xAARRGGBB
+        GlideColor = C;
+        break;
+    case GR_COLORFORMAT_ABGR:   //0xAABBGGRR
+        GlideColor = ( ( C & 0xFF00FF00 ) |
+              ( ( C & 0x00FF0000 ) >> 16 ) |
+              ( ( C & 0x000000FF ) <<  16 ) );
+        break;
+
+    case GR_COLORFORMAT_RGBA:   //0xRRGGBBAA
+        GlideColor = ( ( C >> 24 ) | //A
+               ( ( C) << 8 ) ); //RGB
+        break;
+
+    case GR_COLORFORMAT_BGRA:   //0xBBGGRRAA
+        GlideColor = ( (C >> 24)            |   //A
+              ( ( C & 0x00FF0000 ) >>  8 )  |   //R
+              ( ( C & 0x0000FF00 ) <<  8 )  |   //G
+              ( C  << 24 ));                    //B
+        break;
+    }
+    return GlideColor;
 }
 
 GrColor_t ConvertConstantColor( float R, float G, float B, float A )

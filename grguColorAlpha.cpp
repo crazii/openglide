@@ -560,7 +560,7 @@ grChromakeyValue( GrColor_t value )
 
     RenderDrawPrimitives( );
 
-    ConvertColor2ARGB( value,  OpenGL.ChromaColorARGB);
+    OpenGL.ChromaColorARGB = ConvertColor2ARGB( value, Glide.State.ColorFormat);
 
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
         Textures[i]->ChromakeyValue( OpenGL.ChromaColorARGB );
