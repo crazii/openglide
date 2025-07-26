@@ -73,7 +73,7 @@ GLenum LFB_TextureFilter = GL_NEAREST;
 GLuint LFB_ShaderTexture565;
 GLProgram* LFB_ShaderWrite;
 GLProgram* LFB_ShaderWritePipeline;
-GLProgram* LFB_PostProcessing;
+GLProgram* LFB_ShaderPostProcessing;
 bool LFB_UseShader;
 
 struct LfbLockState
@@ -229,7 +229,7 @@ static void LFB_DrawTexture(float s, float t, float w, float h, bool flip, GLPro
     {
         //set full screen viewport (shader SU_VIEWPORT)
         LOGD(LFB, "lfb draw texture using shader.\n");
-        grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL window size
+        grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL view size
 
         int tmu_count = OpenGL.ActiveTMUs;
         OpenGL.ActiveTMUs = 1;
@@ -567,8 +567,8 @@ void LFB_Open()
 
     if(GLExt.ShaderSupported)
     {
-        OGLShader_GenLFBProgram(LFB_ShaderWrite, LFB_ShaderWritePipeline, LFB_PostProcessing, LFB_MAX_TEX);
-        LFB_UseShader = (LFB_ShaderWrite != NULL && LFB_ShaderWritePipeline != NULL && LFB_PostProcessing != NULL);
+        OGLShader_GenLFBProgram(LFB_ShaderWrite, LFB_ShaderWritePipeline, LFB_ShaderPostProcessing, LFB_MAX_TEX);
+        LFB_UseShader = (LFB_ShaderWrite != NULL && LFB_ShaderWritePipeline != NULL && LFB_ShaderPostProcessing != NULL);
 
         if(LFB_UseShader)
         {
@@ -634,11 +634,11 @@ void LFB_PostProcess(GLenum buffer)
     bool flip = (Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT);
     glReadBuffer(buffer);
     glBindTexture(GL_TEXTURE_2D, LFBTexture);
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight); //TODO: need FBO to optimize this
-    LOGD(LFB, "lfb gamma correction %x %d %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
-        OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_PostProcessing);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight); //TODO: need FBO to optimize this
+    LOGD(LFB, "lfb gamma correction error=%x %d %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
+        OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_ShaderPostProcessing);
     //glBindTexture(GL_TEXTURE_2D, LFB_ReadTexture565); //debug test
-    LFB_DrawTexture(OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_PostProcessing);
+    LFB_DrawTexture(OpenGL.ViewWidth, OpenGL.ViewHeight, LFBTextureWidth, LFBTextureHeight, flip, LFB_ShaderPostProcessing);
 
     if((!DstBuffer.Lock && !SrcBuffer.Lock))
         LFBLockstate.Restore();
@@ -835,7 +835,6 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             maxt = 1.0f;
             minx = miny = -1;
             maxx = maxy = 1;
-            ooz = constDepth/65535.0f * 2.0f - 1.0f;
         }
         else
 #endif
@@ -845,9 +844,9 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             minx = miny = 0;
             maxx = Glide.WindowWidth;
             maxy = Glide.WindowHeight;
-            ooz = constDepth;
-            //LOGD(LFB, "maxs: %f maxt %f maxx %d maxy %d\n", maxs, maxt, maxx, maxy);
         }
+        //LOGD(LFB, "maxs: %f maxt %f maxx %d maxy %d\n", maxs, maxt, maxx, maxy);
+        ooz = constDepth;
     }
     else
     {

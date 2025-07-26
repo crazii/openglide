@@ -386,8 +386,8 @@ grSstWinOpen(   FxU hwnd,
         OpenGL.WindowHeight = OpenGL.DesktopHeight;
     }
 
-    LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
-        OpenGL.WindowWidth, OpenGL.WindowHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY,
+    LOGD(INIT, "res: dw=%d dh=%d, ow=%d, oh=%d, vw=%d, vh=%d, gw=%d, gh=%d x=%d, y=%d sx=%f, sy=%f\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
+        OpenGL.WindowWidth, OpenGL.WindowHeight, OpenGL.ViewWidth, OpenGL.ViewHeight, Glide.WindowWidth, Glide.WindowHeight, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY,
         OpenGL.ScaleX, OpenGL.ScaleY);
     
     if ( !InitWindow( hwnd ) )
@@ -401,6 +401,10 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.ClipMinY = 0;
     OpenGL.ClipMaxX = OpenGL.WindowWidth;
     OpenGL.ClipMaxY = OpenGL.WindowHeight;
+    Glide.State.ClipMinX = 0; //invalidate grClipWindodw
+    Glide.State.ClipMaxX = 1;
+    Glide.State.ClipMinY = 0;
+    Glide.State.ClipMaxY = 1;
 
     const char* cfmt_str[] = {"ARGB", "ABGR", "RGBA", "BGRA"};
     LOGD(INIT, "color format=%s\n", cfmt_str[cformat]);

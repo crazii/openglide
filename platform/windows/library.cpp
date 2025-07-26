@@ -145,7 +145,7 @@ void* Hook_DisplaySettings(HMODULE hModule, const char* name, FARPROC oldfunc, F
 
 static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 {
-    static bool app_controlled = !!CFG_GetInt("mode.FullScreen");
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
     //LOGD(INIT, "CDS called.\n");
     if(!app_controlled)
     {
@@ -166,7 +166,7 @@ static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 
 static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
 {
-    static bool app_controlled = !!CFG_GetInt("mode.FullScreen");
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
     if(!app_controlled)
     {
         if(lpDevMode != NULL)

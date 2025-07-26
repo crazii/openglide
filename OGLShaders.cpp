@@ -879,6 +879,9 @@ void OGLShaders_Init()
     }
     OpenGL.ActiveTMUs = 0;
 
+    for(int i = 0; i < ARRAYSIZE(LFB_programs); ++i)
+        LFB_programs[i].UniformMask = 0xFFFFFFFF;
+
     //some states may not be dispatched if the value not changed, initial update is needed
     for(int u = 0; u < SU_COUNT; ++u)
         OGLShaders_UpdateUniform((SHADER_UNIFORMS)u);
@@ -1241,20 +1244,15 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
 const char lfb_vs[] =
 "//#version 110 \n"
 "void main() { \n"
-"    misc.x = clamp(gl_Normal.x * 0.0000152590219, 0.0, 1.0); \n" //iterated z
-"    misc.z = clamp(gl_Normal.z, 0.000001, 1.0); \n" //temp oow
-"    misc.y = 1.0 / misc.z; //W \n" //for table fog
-"    vcolor = vec4(gl_Color.rgb, gl_Normal.y) * 0.003921568627451; \n" // rgba/255
-"    vcolor = clamp(vcolor, vec4(0.0,0.0,0.0,0.0), vec4(1.0,1.0,1.0,1.0)); \n"
+"    misc.x = gl_Normal.x * 0.0000152590219; \n" //iterated z
+"    misc.y = clamp(gl_Normal.x, 2.0, 65534.9); \n" //for table fog
 "    gl_Position.xy = gl_Vertex.xy  * viewport.xy + viewport.zw; \n"
-"    gl_Position.z = (misc.x * 2.0 - 1.0); \n" /// z/w selection for depth: utilize stwdiff0
+"    gl_Position.z = (misc.x * 2.0 - 1.0); \n"
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
 "    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
-"    texcoord0.w = gl_MultiTexCoord0.z;  \n"
 "#if TMU >= 2 \n"
 "    texcoord1 = vec4(gl_MultiTexCoord1.xy*wh1.xy, 0.0, 1.0);  \n"
-"    texcoord1.w = gl_MultiTexCoord1.z;  \n"
 "#endif //TMU >= 2\n"
 "#endif //TMU >= 1\n"
 "} \n";
@@ -1396,13 +1394,25 @@ void OGLShader_GenLFBProgram(GLProgram*& lfb_write, GLProgram*& lfb_write_pipeli
     lfb_write_pipeline = &LFB_programs[1];
     lfb_postprocessing = &LFB_programs[2];
 
-    lfb_write->UniformMask = (1L<<SU_VIEWPORT) | (1L<<SU_GAMMA);
-    lfb_write_pipeline->UniformMask = (1L<<SU_FOG) | (1L<<SU_FOGCOLOR) | (1L<<SU_FOGTABLE) | (1L<<SU_VIEWPORT) | (1L<<SU_GAMMA) | (1L<<SU_CHROMAKEY) | (1L<<SU_CHROMAKEYVALUE);
-    lfb_postprocessing->UniformMask = (1L<<SU_GAMMA) | (1L<<SU_VIEWPORT);
+    lfb_write->UniformMask = 0;
+    lfb_write_pipeline->UniformMask = (1L<<SU_FOG) | (1L<<SU_FOGCOLOR) | (1L<<SU_FOGTABLE) | (1L<<SU_CHROMAKEY) | (1L<<SU_CHROMAKEYVALUE);
+    lfb_postprocessing->UniformMask = 0;
+
+    {for(int i = 0; i < LFB_PROGRAM_COUNT; ++i)
+    {
+        #if OG_SHADER_GAMMA_CORRECTION
+        LFB_programs[i].UniformMask |= (1L<<SU_GAMMA);
+        #endif
+        LFB_programs[i].UniformMask |= (1L<<SU_VIEWPORT);
+        LFB_programs[i].UniformDirtyMask &= LFB_programs[i].UniformMask;
+    }}
 }
 
 void OGLShader_ApplyLFB(GLProgram* prog)
 {
+    LOGD(SHADER, "shader lfb program switch: [%x]-tmu%d => [%x]-tmu%d\n", CurrentProgram ? CurrentProgram->id : -1, CurrentProgram ? CurrentProgram->ActiveTMU : -1,
+        prog->id, prog->ActiveTMU);
+
     CurrentProgram = prog;
     p_glUseProgramObjectARB(prog->Handle);
 

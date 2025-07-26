@@ -332,6 +332,9 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             TranslateMessage(&msg); 
             DispatchMessage(&msg);
         }
+
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, 
+            SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW|SWP_NOMOVE|SWP_NOSIZE);
         #if HOOK_WNDPROC
         MessageBypass = false;
         #endif
@@ -656,6 +659,9 @@ void DeleteContext()
         return;
     context_list.erase(hTLRC);
 
+    if(hCurrentRC == hTLRC)
+        hCurrentRC = NULL;
+
 #if SHARED_CONTEXT
     if(hSharedRC == hTLRC)
     {
@@ -703,6 +709,8 @@ bool DeleteContext(GrContext_t context)
 
         if(hTLRC == hGLRC)
             hTLRC = NULL;
+        if(hCurrentRC == hGLRC)
+            hCurrentRC = NULL;
 
 #if SHARED_CONTEXT
     if(hSharedRC == hGLRC)
@@ -737,6 +745,7 @@ int DeleteAllContexts()
     }
     LOGD(INIT, "\n");
     context_list.clear();
+    hCurrentRC = NULL;
 
     if( mode_changed )
     {
