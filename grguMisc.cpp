@@ -34,12 +34,12 @@ grErrorSetCallback( void (*function)(const char *string, FxBool fatal) )
 FX_ENTRY void FX_CALL
 grCullMode( GrCullMode_t mode )
 {
-
-    LOGD(DONE, "grCullMode( %d )\n", mode );
-
+    if(Glide.State.CullMode != mode)
+        return;
 
     RenderDrawPrimitives( );
 
+    LOGD(DONE, "grCullMode( %d )\n", mode );
     Glide.State.CullMode = mode;
 
     switch ( Glide.State.CullMode )

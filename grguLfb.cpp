@@ -336,7 +336,7 @@ static FxBool LFB_LockImpl(GrBuffer_t buffer, GrOriginLocation_t ori, GLuint glt
                     ? GL_FRONT : GL_BACK );
         glBindTexture(GL_TEXTURE_2D, isDepth ? LFBDepthTexture : LFBTexture);
         //glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, LFB_TextureFilter );
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
         //LOGD(LFB, "vx=%d vy=%d vw=%d vh=%d\n", OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
 
         //scale

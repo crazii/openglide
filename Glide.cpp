@@ -214,13 +214,13 @@ void InitOpenGL( void )
     glOrtho( 0, Glide.WindowWidth, 0, Glide.WindowHeight, OpenGL.ZNear, OpenGL.ZFar );
     //LOGD(INIT, "glViewport: %d %d %d %d\n", 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight);
     glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
-    glScissor( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
-    glDrawBuffer(GL_FRONT);
-    glClearColor(0,0,0,1);
-    glClearDepth(1.0f);
-    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    glClearColor(0.0f,0.0f,0.0f,1.0f);
+    glClearDepth(1.0);
     glDrawBuffer(GL_BACK);
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    SwapBuffers(1);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    SwapBuffers(1);
 
     glMatrixMode( GL_MODELVIEW );
     glLoadIdentity( );
@@ -230,6 +230,8 @@ void InitOpenGL( void )
     glPixelStorei( GL_PACK_ALIGNMENT, 2);
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
     //always enable scissor tests, client may change clip region using grClipWindow
+    glViewport( OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight );
+    glScissor( OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight );
     glEnable(GL_SCISSOR_TEST);
    
     if(GLExt.ShaderSupported)
@@ -305,6 +307,9 @@ void InitOpenGL( void )
     glGetIntegerv(GL_POLYGON_OFFSET_UNITS, &v);
     OpenGL.DepthBiasLevel = v; //GL_POLYGON_OFFSET_UNITS = 0
     OGLState::apply_all();
+
+    OpenGL.ZNear = ZBUFFERNEAR;
+    OpenGL.ZFar = ZBUFFERFAR;
 
     //clear textures: after context switch, texture names are reset, and there will be conflicts, i.e.
     //removing existing tex record later will erase newly created client textures!
@@ -496,9 +501,9 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
-        // LOGD(DEFAULT, "glViewport: %d %d %d %d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
+        // LOGD(DEFAULT, "LowerLeft: glViewport: %d %d %d %d scissor=%d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
         //             OpenGL.ClipMaxX - OpenGL.ClipMinX,
-        //             OpenGL.ClipMaxY - OpenGL.ClipMinY);
+        //             OpenGL.ClipMaxY - OpenGL.ClipMinY, scissor);
 
         glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
@@ -525,9 +530,9 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
-        // LOGD(DEFAULT, "glViewport: %d %d %d %d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+        // LOGD(DEFAULT, "UpperLeft: glViewport: %d %d %d %d scissor=%d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
         //             OpenGL.ClipMaxX - OpenGL.ClipMinX,
-        //             OpenGL.ClipMaxY - OpenGL.ClipMinY);
+        //             OpenGL.ClipMaxY - OpenGL.ClipMinY, scissor);
 
         glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,

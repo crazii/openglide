@@ -66,6 +66,7 @@ static HGLRC hCurrentRC;
 static HGLRC hSharedRC;
 typedef std::set<HGLRC> ContextList;
 static ContextList context_list; 
+static BOOL WindowIniting;
 
 static HDC   hDC;
 static HWND  hWND;
@@ -86,7 +87,7 @@ static HWND testmode_wnd;
 
 #if HOOK_WNDPROC
 static int  WndProcLevelMap[WM_USER+2]; //prevent recursion. client may override wndproc and after that it will be overrided by InitialiseOpenGLWindow again
-static bool MessageBypass;
+static BOOL MessageBypass;
 static std::vector<WNDPROC> WndProcList;
 LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 #endif
@@ -311,7 +312,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         int safecount = HOOK_WNDPROC ? 0x7FFFFFFF : 256; //msg queue never empty in WINE?
         MSG msg;
         #if HOOK_WNDPROC
-        MessageBypass = true; //some client use SHOW event to initiate sstWinOpen, set flag to skip recursion
+        MessageBypass = TRUE; //some client use SHOW event to initiate sstWinOpen, set flag to skip recursion
         ShowWindow(hwnd, SW_HIDE);
         while(PeekMessage(&msg, hwnd, 0, 0, PM_REMOVE) && (--safecount > 0))
         {
@@ -336,12 +337,14 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, 
             SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW|SWP_NOMOVE|SWP_NOSIZE);
         #if HOOK_WNDPROC
-        MessageBypass = false;
+        MessageBypass = FALSE;
         #endif
     }
     
     //create context for window
+    WindowIniting = TRUE;
     ENSURE_GLCONTEXT();
+    WindowIniting = FALSE;
 #if SHARED_CONTEXT
     if(!hSharedRC)
         hSharedRC = hTLRC;
@@ -642,12 +645,13 @@ void* CreateContext()
     context_list.insert(hTLRC);
     LOGD(INIT, "context %x created for tid: %x, total contexts: %u\n", hTLRC, GetCurrentThreadId(), context_list.size());
     //new context has saperated rendersates, needs reset states
-    if(context_list.size() > 1)
+    if(context_list.size() > 1 && !WindowIniting)
     {
         MakeCurrent();
         InitOpenGL();
         GrState s;
         grGlideGetState(&s);
+        memset(&Glide.State, 0, sizeof(Glide.State));
         grGlideSetState(&s);
     }
     return (void*)hTLRC;

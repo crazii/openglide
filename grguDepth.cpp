@@ -20,10 +20,6 @@
 FX_ENTRY void FX_CALL
 grDepthBufferMode( GrDepthBufferMode_t mode )
 {
-    LOGD(DONE|DEPTH, "grDepthBufferMode( %d )\n", mode );
-
-    Glide.State.DepthBufferMode = mode;
-
     /*
     * In AddTriangle etc.  Use of z or w for
     * depth buffering is determined by the
@@ -53,8 +49,12 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 
     if(!OpenGL.DepthBufferType.changed())
         return;
-
+    
     RenderDrawPrimitives( );
+
+    LOGD(DONE|DEPTH, "grDepthBufferMode( %d )\n", mode );
+
+    Glide.State.DepthBufferMode = mode;
 
     OGLShaders_UpdateUniform(SU_ZBUFFER_MODE);
 
@@ -97,17 +97,17 @@ grDepthMask( FxBool enable )
 FX_ENTRY void FX_CALL
 grDepthBufferFunction( GrCmpFnc_t func )
 {
-    LOGD(DONE|DEPTH, "grDepthBufferFunction( %d )\n", func );
-
     // We can do this just because we know the constant values for both OpenGL and Glide
     // To port it to anything else than OpenGL we NEED to change this code
-    Glide.State.DepthFunction = func;
     OpenGL.DepthFunction = GL_NEVER + func;
 
     if(!OpenGL.DepthFunction.changed())
         return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE|DEPTH, "grDepthBufferFunction( %d )\n", func );
+    Glide.State.DepthFunction = func;
 
     glDepthFunc( OpenGL.DepthFunction );
 
@@ -119,15 +119,17 @@ grDepthBufferFunction( GrCmpFnc_t func )
 //*************************************************
 FX_ENTRY void FX_CALL
 grDepthBiasLevel( FxI16 level )
-{
-    LOGD(PARTDONE|DEPTH, "grDepthBiasLevel( %d )\n", level );
-    
-    Glide.State.DepthBiasLevel = OpenGL.DepthBiasLevel = level;
+{   
+    OpenGL.DepthBiasLevel = level;
 
     if(!OpenGL.DepthBiasLevel.changed())
         return;
 
     RenderDrawPrimitives( );
+
+    LOGD(PARTDONE|DEPTH, "grDepthBiasLevel( %d )\n", level );
+    
+    Glide.State.DepthBiasLevel = level;
 
     glPolygonOffset(OG_SLOPE_BIAS, OpenGL.DepthBiasLevel*OG_BIAS_SCALE );
 

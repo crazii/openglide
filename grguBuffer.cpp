@@ -37,9 +37,8 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
                         BG = 0.0f, 
                         BB = 0.0f, 
                         BA = 0.0f;
-    static unsigned int Bits;
     
-    Bits = 0;
+    unsigned int Bits = 0;
     
     RenderDrawPrimitives( );
     
@@ -130,9 +129,6 @@ grBufferNumPending( void )
 FX_ENTRY void FX_CALL
 grRenderBuffer( GrBuffer_t dwBuffer )
 {
-    LOGD(DONE|BUFFER, "grRenderBuffer( %d )\n", dwBuffer );
-
-    Glide.State.RenderBuffer = dwBuffer;
     // Valid parameters are only FRONT and BACK ( 0x0 and 0x1 )
     OpenGL.RenderBuffer = GL_FRONT + dwBuffer;
 
@@ -140,6 +136,9 @@ grRenderBuffer( GrBuffer_t dwBuffer )
        return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE|BUFFER, "grRenderBuffer( %d )\n", dwBuffer );
+    Glide.State.RenderBuffer = dwBuffer;
     glDrawBuffer( OpenGL.RenderBuffer );
 
     LOGD(OPENGL_DEBUG, "grRenderBuffer end" );

@@ -56,9 +56,12 @@ grDitherMode( GrDitherMode_t mode )
 FX_ENTRY void FX_CALL
 grConstantColorValue( GrColor_t value )
 {
-    LOGD(DONE, "grConstantColorValue( 0x%X )\n", value );
+    if(Glide.State.ConstantColorValue == value)
+        return;
 
     RenderDrawPrimitives();
+
+    LOGD(DONE, "grConstantColorValue( 0x%X )\n", value );
 
     Glide.State.ConstantColorValue = value;
     ConvertColorF( value, 
@@ -297,15 +300,15 @@ guColorCombineFunction( GrColorCombineFnc_t fnc )
 FX_ENTRY void FX_CALL
 grAlphaTestReferenceValue( GrAlpha_t value )
 {
-    LOGD(DONE, "grAlphaTestReferenceValue( %d )\n", value );
-
-    Glide.State.AlphaReferenceValue = value;
     OpenGL.AlphaReferenceValue = value * D1OVER255;
 
     if(!OpenGL.AlphaReferenceValue.changed())
         return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE, "grAlphaTestReferenceValue( %d )\n", value );
+    Glide.State.AlphaReferenceValue = value;
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
     LOGD(COLORS, "Alpha Test Val %d %f\n", Glide.State.AlphaReferenceValue, OpenGL.AlphaReferenceValue);

@@ -428,6 +428,7 @@ grSstWinOpen(   FxU hwnd,
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
     //grSstOrigin( org_loc );
+    //memset(&Glide.State, 0, sizeof(Glide.State));
     Glide.State.OriginInformation = org_loc;
 #ifdef GLIDE3
     Glide.State.v3.CS = GR_WINDOW_COORDS;
@@ -483,7 +484,7 @@ grSstWinOpen(   FxU hwnd,
 
     LOGD(DONE, "----End of grSstWinOpen()\n" );
 
-    glFinish( );
+    //glFinish( );
 
     // Show the splash screen? (code copied from the linux driver src)
     static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0);
