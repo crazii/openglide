@@ -61,7 +61,7 @@ struct GLProgram
 
     GLhandleARB Handle;
     int id; //debug id
-    FxBool LFB; //special case.
+    FxBool External;
     FxBool FogEnabled;
     FxBool ChromaKeyEnabled;
 
@@ -101,8 +101,14 @@ void OGLShaders_Apply();
 
 void OGLShaders_Disable();
 
-//bad coupling with LFB, just keep it simple.
-void OGLShader_GenLFBProgram(GLProgram*& lfb_write, GLProgram*& lfb_write_pipeline, GLProgram*& lfb_postprocessing, int texCount);
-void OGLShader_ApplyLFB(GLProgram* prog);
+struct OGLShader_ExtInfo
+{
+    int texCount;
+    bool fog;
+    bool chromakey;
+};
+
+bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int count, int maxTexCount);
+void OGLShader_Apply(GLProgram* prog);
 
 #endif //__OGLSHADERS_H__

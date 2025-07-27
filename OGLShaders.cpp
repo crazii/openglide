@@ -2,9 +2,9 @@
 #include "OpenGlide.h"
 #include "GLExtensions.h"
 #include "PGTexture.h"
-
 #undef min
 #undef max
+#include <vector>
 
 #include <stdio.h>
 #ifdef _MSC_VER
@@ -732,11 +732,12 @@ public:
     }
 }; //ProgramDB
 
-#define LFB_PROGRAM_COUNT 3
-GLProgram LFB_programs[LFB_PROGRAM_COUNT]; //LFB programs
 
-GLProgram* CurrentProgram;
+typedef std::vector<GLProgram> ExtProgram;
+
+ExtProgram ExternPrograms;
 ProgramDB Programs;
+GLProgram* CurrentProgram;
 
 //private functions
 void OGLShaders_UpdateUniforms(GLProgram* program);
@@ -879,8 +880,7 @@ void OGLShaders_Init()
     }
     OpenGL.ActiveTMUs = 0;
 
-    for(int i = 0; i < ARRAYSIZE(LFB_programs); ++i)
-        LFB_programs[i].UniformMask = 0xFFFFFFFF;
+    ExternPrograms.reserve(32);
 
     //some states may not be dispatched if the value not changed, initial update is needed
     for(int u = 0; u < SU_COUNT; ++u)
@@ -1027,15 +1027,15 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
 
     //use ARRAYSIZE(programs) instead of PROGRAM_COUNT for all programs including LFB programs
     int mask = (1L<<su) | (su == SU_TEXCOMBINE ? (0x1000000L<<index) : 0);
-    for(int i = 0; i < ARRAYSIZE(LFB_programs); ++i)
+    for(size_t i = 0; i < ExternPrograms.size(); ++i)
     {
-        LFB_programs[i].UniformDirtyMask |= mask;
-        LFB_programs[i].UniformDirtyMask &= LFB_programs[i].UniformMask;
+        ExternPrograms[i].UniformDirtyMask |= mask;
+        ExternPrograms[i].UniformDirtyMask &= ExternPrograms[i].UniformMask;
     }
     Programs.MarkUniforms(mask);
 
     // done in apply
-    if(CurrentProgram && CurrentProgram->LFB && CurrentProgram->UniformDirtyMask)
+    if(CurrentProgram && CurrentProgram->External && CurrentProgram->UniformDirtyMask)
         OGLShaders_UpdateUniforms(CurrentProgram);
 }
 
@@ -1044,12 +1044,12 @@ void OGLShaders_Close()
     if(!GLExt.ShaderSupported)
         return;
     OGLShaders_Disable();
-    for(int i = 0; i < ARRAYSIZE(LFB_programs); ++i)
+    for(size_t i = 0; i < ExternPrograms.size(); ++i)
     {
-        if(LFB_programs[i].Handle)
-            p_glDeleteObjectARB(LFB_programs[i].Handle);
+        if(ExternPrograms[i].Handle)
+            p_glDeleteObjectARB(ExternPrograms[i].Handle);
     }
-    memset(LFB_programs, 0, sizeof(LFB_programs));
+    ExternPrograms.clear();
 
     Programs.Clear(); //TODO: now that the shared context is used, keep a background hidden window & context to prevent rebuild shaders
 
@@ -1265,40 +1265,37 @@ const char lfb_fs[] =
 "   vec4 c1 = texture2D(tex1, texcoord1.xy); \n"
 "   float diff = dot(abs(oColor.rgb-c1.rgb), vec3(1.0,1.0,1.0)); \n"
 "   if(diff <= 0.0001) discard; \n"
-"   oColor.a = vcolor.a; \n";
-
-const char lfb_fs_chromakey[] =
-"   diff = dot(abs(oColor-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
-"   if(diff <= 0.0001) discard; \n";
+"   oColor.a *= vcolor.a; \n";
 
 const char lfb_fs_tex1[] = 
 "#line 8001 \n"
 "void main() { \n"
 "   vec4 oColor = texture2D(tex0, texcoord0.xy); \n";
 
+const char lfb_fs_chromakey[] =
+"   float diff2 = dot(abs(oColor-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
+"   if(diff2 <= 0.0001) discard; \n";
+
 const char lfb_fs_end_gamma[] =
 "   oColor.rgb = pow(oColor.rgb, 1.0/gamma.rgb); \n"
 "   gl_FragColor = oColor; \n"
 "}\n";
 
-void OGLShader_GenLFBProgram(GLProgram*& lfb_write, GLProgram*& lfb_write_pipeline, GLProgram*& lfb_postprocessing, int texCount)
+bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int count, int maxTexCount)
 {
-    lfb_write = NULL;
-    lfb_write_pipeline = NULL;
-    lfb_postprocessing = NULL;
-    if(texCount > GLExt.MultiTexCount) //use GL texcount, ignore config
-        return;
-#if !OG_LFB_SHADER
-    return;
-#endif
+    if(maxTexCount > GLExt.MultiTexCount) //use GL texcount, ignore config
+        return false;
     
     char buff[4096];
     const char* pb[1] = {buff};
 
-    for(int i = 0; i < LFB_PROGRAM_COUNT; ++i)
+    int base = ExternPrograms.size();
+
+    for(int i = 0; i < count; ++i)
     {
         GLhandleARB p = p_glCreateProgramObjectARB();
-        int texture_count = (i == 2 ? 1 : texCount);
+        int texture_count = info[i].texCount;
+        int index = base + i;
 
         char* sp = buff;
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
@@ -1322,20 +1319,22 @@ void OGLShader_GenLFBProgram(GLProgram*& lfb_write, GLProgram*& lfb_write_pipeli
         if(texture_count == 1)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_tex1);
         else
-        {
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs);
-            if(i == 1)
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs);
+
+        if(info[i].chromakey)
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey);
+
+        if(info[i].fog)
         {
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FOG 1 \n");
-            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey);
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_fog);
         }
-        }
-#if OG_SHADER_GAMMA_CORRECTION
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_end_gamma);
-#else
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
-#endif
+
+        if(OG_SHADER_GAMMA_CORRECTION)
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_end_gamma);
+        else
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
+        
         //LOGD(INIT, "%s\n", buff);
         GLhandleARB fs = p_glCreateShaderObjectARB(GL_FRAGMENT_SHADER_ARB);
         int fslen = strlen(buff);
@@ -1343,13 +1342,14 @@ void OGLShader_GenLFBProgram(GLProgram*& lfb_write, GLProgram*& lfb_write_pipeli
         p_glCompileshaderARB(fs);
         p_glAttachObjectARB(p, fs);
 
-        LFB_programs[i].id = 0x01FB0000 | i;
-        LFB_programs[i].LFB = FXTRUE;
+        ExternPrograms.push_back(GLProgram());
+        ExternPrograms[index].id = 0x01FB0000 | index;
+        ExternPrograms[index].External = FXTRUE;
 
         p_glLinkProgramARB(p);
         GLsizei len = 0;
         p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT, "shader lfb program %x: %s\n", LFB_programs[i].id, len ? buff : "success");
+        LOGD(INIT, "shader ext program %x: %s\n", ExternPrograms[index].id, len ? buff : "success");
 
         p_glDetachObjectARB(p, vs);
         p_glDetachObjectARB(p, fs);
@@ -1361,55 +1361,54 @@ void OGLShader_GenLFBProgram(GLProgram*& lfb_write, GLProgram*& lfb_write_pipeli
         {
             snprintf(buff, sizeof(buff)-1, "tex%d", j);
             GLint texloc = p_glGetUniformLocationARB(p, buff);
-            LOGD(SHADER, "lfb shader %x texloc %d: %x\n", i, j, texloc);
+            LOGD(SHADER, "ext shader %x texloc %d: %x\n", i, j, texloc);
             p_glUniform1iARB(texloc, j);
 
             snprintf(buff, sizeof(buff)-1, "wh%d", j);
-            LFB_programs[i].WH[j] = p_glGetUniformLocationARB(p, buff);
-            LFB_programs[i].STWDiffLoc[j] = -1;
+            ExternPrograms[index].WH[j] = p_glGetUniformLocationARB(p, buff);
+            ExternPrograms[index].STWDiffLoc[j] = -1;
         }
         for(int k = texture_count; k < OG_NUM_TMU; ++k)
         {
-            LFB_programs[i].STWDiffLoc[k] = -1;
-            LFB_programs[i].TexCombFactor[k] = -1;
-            LFB_programs[i].TexCombCoeff[k] = -1;
-            LFB_programs[i].TexCombAFactor[k] = -1;
-            LFB_programs[i].TexCombACoeff[k] = -1;
-            LFB_programs[i].WH[k] = -1;
+            ExternPrograms[index].STWDiffLoc[k] = -1;
+            ExternPrograms[index].TexCombFactor[k] = -1;
+            ExternPrograms[index].TexCombCoeff[k] = -1;
+            ExternPrograms[index].TexCombAFactor[k] = -1;
+            ExternPrograms[index].TexCombACoeff[k] = -1;
+            ExternPrograms[index].WH[k] = -1;
         }
 
-        LFB_programs[i].Viewport = p_glGetUniformLocationARB(p, "viewport");
-        LFB_programs[i].FogOption = p_glGetUniformLocationARB(p, "fog_option");
-        LFB_programs[i].FogColor = p_glGetUniformLocationARB(p, "fog_color");
-        LFB_programs[i].FogTable = p_glGetUniformLocationARB(p, "fog_table");
-        LFB_programs[i].ChromaKey = p_glGetUniformLocationARB(p, "chromakey");
-        LFB_programs[i].ActiveTMU = texture_count;
-        LFB_programs[i].Gamma = p_glGetUniformLocationARB(p, "gamma");
-        p_glUniform4fARB(LFB_programs[i].Gamma, 1, 1, 1, 1);
+        ExternPrograms[index].Viewport = p_glGetUniformLocationARB(p, "viewport");
+        ExternPrograms[index].FogOption = p_glGetUniformLocationARB(p, "fog_option");
+        ExternPrograms[index].FogColor = p_glGetUniformLocationARB(p, "fog_color");
+        ExternPrograms[index].FogTable = p_glGetUniformLocationARB(p, "fog_table");
+        ExternPrograms[index].ChromaKey = p_glGetUniformLocationARB(p, "chromakey");
+        ExternPrograms[index].ActiveTMU = texture_count;
+        ExternPrograms[index].Gamma = p_glGetUniformLocationARB(p, "gamma");
+        p_glUniform4fARB(ExternPrograms[index].Gamma, 1, 1, 1, 1);
 
-        LFB_programs[i].Handle = p;
+        ExternPrograms[index].Handle = p;
+
+        ExternPrograms[index].UniformMask = (1L<<SU_VIEWPORT);
+
+        #if OG_SHADER_GAMMA_CORRECTION
+        ExternPrograms[index].UniformMask |= (1L<<SU_GAMMA);
+        #endif
+        if(info[i].fog)
+            ExternPrograms[index].UniformMask |= (1L<<SU_FOG) | (1L<<SU_FOGCOLOR) | (1L<<SU_FOGTABLE);
+        if(info[i].chromakey)
+            ExternPrograms[index].UniformMask |= (1L<<SU_CHROMAKEY) | (1L<<SU_CHROMAKEYVALUE);
+
+        ExternPrograms[index].UniformDirtyMask &= ExternPrograms[index].UniformMask;
+
+        programs[i] = &ExternPrograms[index];
     }
     p_glUseProgramObjectARB(0);
-
-    lfb_write = &LFB_programs[0];
-    lfb_write_pipeline = &LFB_programs[1];
-    lfb_postprocessing = &LFB_programs[2];
-
-    lfb_write->UniformMask = 0;
-    lfb_write_pipeline->UniformMask = (1L<<SU_FOG) | (1L<<SU_FOGCOLOR) | (1L<<SU_FOGTABLE) | (1L<<SU_CHROMAKEY) | (1L<<SU_CHROMAKEYVALUE);
-    lfb_postprocessing->UniformMask = 0;
-
-    {for(int i = 0; i < LFB_PROGRAM_COUNT; ++i)
-    {
-        #if OG_SHADER_GAMMA_CORRECTION
-        LFB_programs[i].UniformMask |= (1L<<SU_GAMMA);
-        #endif
-        LFB_programs[i].UniformMask |= (1L<<SU_VIEWPORT);
-        LFB_programs[i].UniformDirtyMask &= LFB_programs[i].UniformMask;
-    }}
+    
+    return true;
 }
 
-void OGLShader_ApplyLFB(GLProgram* prog)
+void OGLShader_Apply(GLProgram* prog)
 {
     LOGD(SHADER, "shader lfb program switch: [%x]-tmu%d => [%x]-tmu%d\n", CurrentProgram ? CurrentProgram->id : -1, CurrentProgram ? CurrentProgram->ActiveTMU : -1,
         prog->id, prog->ActiveTMU);
@@ -1420,16 +1419,11 @@ void OGLShader_ApplyLFB(GLProgram* prog)
     if(CurrentProgram->UniformDirtyMask)
         OGLShaders_UpdateUniforms(CurrentProgram);
 
-#ifdef GLIDE3
-    if(Glide.State.v3.CS != GR_CLIP_COORDS)
-#endif
+    for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
-        for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
-        {
-            float w, h;
-            Textures[i]->GetAspect(&h, &w); //H,W
-            p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
-            //LOGD(SHADER, "lfb shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], w, h);
-        }
+        float w, h;
+        Textures[i]->GetAspect(&h, &w); //H,W
+        p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
+        //LOGD(SHADER, "lfb shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], w, h);
     }
 }
