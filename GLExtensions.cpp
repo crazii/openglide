@@ -524,7 +524,6 @@ void GLEXT_LoadFunctions( void )
             LOGE(INIT, "canno get proc addr for FBO functions.\n");
             GLExt._GL_EXT_framebuffer_object = FXFALSE;
         }
-        GLExt._GL_EXT_framebuffer_object = FXFALSE;
     }
 
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );

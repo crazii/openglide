@@ -501,7 +501,7 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
-        LOGD(DEFAULT, "LowerLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
+        LOGD(GLIDE_DEBUG, "LowerLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
                     OpenGL.ClipMaxY - OpenGL.ClipMinY, viewport);
 
@@ -533,7 +533,7 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
-        LOGD(DEFAULT, "UpperLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+        LOGD(GLIDE_DEBUG, "UpperLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
                     OpenGL.ClipMaxY - OpenGL.ClipMinY, viewport);
 

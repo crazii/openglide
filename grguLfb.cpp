@@ -20,6 +20,11 @@
 #include "platform/error.h"
 
 OGLFBO OGLFbo;
+float OGLFBO::GlideWindowWidthF;
+float OGLFBO::GlideWindowHeightF;
+float OGLFBO::GlideWindowWidthD;
+float OGLFBO::GlideWindowHeightD;
+
 
 //changed for fast memset. the highbye and lowbyte MUST be equal
 //which works for memset and FxU16 compare.
@@ -49,8 +54,8 @@ struct BufferStruct
     FxU16                   *Address;
 };
 
-static BufferStruct            SrcBuffer;
-static BufferStruct            DstBuffer;
+static BufferStruct SrcBuffer;
+static BufferStruct DstBuffer;
 
 
 class FakePGTexture : public PGTexture
@@ -234,6 +239,9 @@ static FakePGTexture* fake_tex[2];
 static GrLfbWriteMode_t LFB_CurrrentWriteMode;
 
 static GLuint LFB_ShaderTexture565;
+static GLuint LFB_Texture8888; //use for FBO enabled.
+static int LFB_Texture8888_Width;
+static int LFB_Texture8888_Height;
 static float BlueScreenChromaKey[4];
 
 enum
@@ -646,6 +654,25 @@ void LFB_Open()
         }
     }
 
+    if(GLExt._GL_EXT_framebuffer_object)
+    {
+        //cannot sampling color texture to render to color texture itself, no re-use
+        glGenTextures(1, &LFB_Texture8888);
+        glBindTexture( GL_TEXTURE_2D, LFB_Texture8888 );
+        glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, OGLFbo.ReadTexWidth, OGLFbo.ReadTexHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+        glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+        LFB_Texture8888_Width = OGLFbo.ReadTexWidth;
+        LFB_Texture8888_Height = OGLFbo.ReadTexHeight;
+    }
+    else
+    {
+        //re-use color texture
+        LFB_Texture8888 = OGLFbo.ColorTexture;
+        LFB_Texture8888_Width = OGLFbo.TextureWidth;
+        LFB_Texture8888_Height = OGLFbo.TextureHeight;
+    }
+
     glBindTexture( GL_TEXTURE_2D, 0 );
 
     fake_tex[0] = new FakePGTexture(0, TexDB_Instance);
@@ -655,8 +682,8 @@ void LFB_Open()
 
     //write modes
     LFBWriteModes[GR_LFBWRITEMODE_565] = new LFBWriteMode565(LFB_Data, 0, OGLFbo.ReadTexWidth, OGLFbo.ReadTexHeight);
-    LFBWriteModes[GR_LFBWRITEMODE_8888] = new LFBWriteMode8888(LFB_Buff, OGLFbo.ColorTexture, OGLFbo.TextureWidth, OGLFbo.TextureHeight, true);
-    LFBWriteModes[GR_LFBWRITEMODE_888] = new LFBWriteMode8888(LFB_Buff, OGLFbo.ColorTexture, OGLFbo.TextureWidth, OGLFbo.TextureHeight, false);
+    LFBWriteModes[GR_LFBWRITEMODE_8888] = new LFBWriteMode8888(LFB_Buff, LFB_Texture8888, LFB_Texture8888_Width, LFB_Texture8888_Height, true);
+    LFBWriteModes[GR_LFBWRITEMODE_888] = new LFBWriteMode8888(LFB_Buff, LFB_Texture8888, LFB_Texture8888_Width, LFB_Texture8888_Height, false);
     //re-use LFB_Backup, assume client only use one write mode: if 555/5551 is used, it won't use rgb565, otherwise the data is messed up.
     LFBWriteModes[GR_LFBWRITEMODE_1555] = new LFBWriteMode5551(LFB_Backup, true);
     LFBWriteModes[GR_LFBWRITEMODE_555] = new LFBWriteMode5551(LFB_Backup, false);
@@ -678,6 +705,15 @@ void LFB_Close()
         LFB_ShaderTexture565 = 0;
     }
 
+    if(GLExt._GL_EXT_framebuffer_object)
+    {
+        if(LFB_Texture8888)
+        {
+            glDeleteTextures(1, &LFB_Texture8888);
+            LFB_Texture8888 = 0;
+        }
+    }
+
     delete[] LFB_Data;
     delete[] LFB_Backup;
     LFB_Backup = LFB_Data = NULL;
@@ -692,11 +728,12 @@ void LFB_Close()
 
 void LFB_PostProcess(GLenum buffer)
 {
+    LOGD(LFB, "lfb pp buffer=%x gamma %f %f %f\n", buffer, OpenGL.Gamma[0], OpenGL.Gamma[1], OpenGL.Gamma[2]);
+
     if(!GLExt._GL_EXT_framebuffer_object)
     {
-        if(!LFB_UseShader)
+        if(!LFB_UseShader) //FBO can use empty shader
             return;
-        LOGD(LFB, "lfb gamma %x %f %f %f\n", buffer, OpenGL.Gamma[0], OpenGL.Gamma[1], OpenGL.Gamma[2]);
         if(!OpenGL.GammaCorretion)
             return;
         if(!OG_SHADER_GAMMA_CORRECTION)
@@ -704,11 +741,15 @@ void LFB_PostProcess(GLenum buffer)
     }
 
     LFBLockstate.Save();
+    //LOGD(LFB, "LFB_PostProcess save states %d\n", LFBLockstate.lockcount);
 
     OGLFbo.FinalizeFrame(LFB_Shaders[LFB_SHADER_PP], buffer);
 
     if((!DstBuffer.Lock && !SrcBuffer.Lock))
+    {
+        //LOGD(LFB, "LFB_PostProcess restore states\n");
         LFBLockstate.Restore();
+    }
 }
 
 //*************************************************
@@ -922,8 +963,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         minx = Glide.WindowWidth;
         miny = Glide.WindowHeight;
         ooz = constDepth/65535.0f;
-        texscale_ffp_x = 1.0f/(float)OGLFbo.TextureWidth;
-        texscale_ffp_y = 1.0f/(float)OGLFbo.TextureHeight;
+        texscale_ffp_x = 1.0f/(float)LFB_Texture8888_Width;
+        texscale_ffp_y = 1.0f/(float)LFB_Texture8888_Height;
         const FxU32 alpha32 = 0xFF000000;
 
         for(FxU32 y = 0; y < Glide.WindowHeight; ++y)
@@ -949,7 +990,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             ++maxx;
             ++maxy;
             glEnable(GL_TEXTURE_2D);
-            glBindTexture( GL_TEXTURE_2D, OGLFbo.ColorTexture );
+            glBindTexture( GL_TEXTURE_2D, LFB_Texture8888 );
             glPixelStorei(GL_UNPACK_ROW_LENGTH, OGLFbo.ReadTexWidth);
             glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, ysize, GL_RGBA,
                 GL_UNSIGNED_BYTE, LFB_Buff + ( miny * Glide.WindowWidth ) );

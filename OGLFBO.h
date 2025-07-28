@@ -9,106 +9,107 @@ static inline FxU32 int_log2 (FxU32 val) {
     return BSR(val-1);
 }
 
-static void FBO_DrawTexture(float mins, float mint, float maxs, float maxt, float w, float h, bool screen, bool flip, GLProgram* program)
-{
-    //LOGD(LFB, "fbo draw texture s=%f,%f, t=%f,%f w=%f, h=%f screen=%d flip=%d, shader=%x\n", \
-        mins, maxs, mint, maxt, w, h, screen, flip, program);
-        
-    //Note: add half texel offset to avoid bilinear bleeding
-    // mins += 0.5f; 
-    // mint += 0.5f;
-    // maxs -= 0.5f;
-    // maxt -= 0.5f;
-
-    glEnable(GL_TEXTURE_2D);
-    glDisable( GL_BLEND );
-    glDisable(GL_SCISSOR_TEST);
-    glDisable( GL_ALPHA_TEST );
-    glDisable( GL_DEPTH_TEST );
-    glDepthMask( GL_FALSE );
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
-
-    //setup projection and viewport
-    if(screen || program)
-        grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL view size (screen), update SU_VIEWPORT, flip applied
-    if(!screen)
-        glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight); //Glide window size (offscreen, to texture or AUX)
-
-    //reverse flip
-    float minx = 0.0f, miny = !flip ? (float)Glide.WindowHeight : 0, maxx = (float)Glide.WindowWidth, maxy = !flip ? 0 : (float)Glide.WindowHeight;
-    //float minx = 0.0f, miny = 0, maxx = (float)Glide.WindowWidth, maxy = (float)Glide.WindowHeight;
-
-    if(program)
-    {
-        //set full screen viewport (shader SU_VIEWPORT)
-        LOGD(LFB, "fbo draw texture using shader.\n");
-
-        int tmu_count = OpenGL.ActiveTMUs;
-        OpenGL.ActiveTMUs = 1;
-        Textures[0]->OverrideAspect(true, 1.0f/w, 1.0f/h);
-        OGLShader_Apply(program);
-
-        GrVertex vtx[4] = 
-        {
-            {(float)minx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,mint,1.0f, mins, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)maxx,(float)miny,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,mint,1.0f, maxs, mint, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)maxx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {maxs,maxt,1.0f, maxs, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
-            {(float)minx,(float)maxy,1.0f /*xyz*/, 255.0f,255.0f,255.0f /*rgb*/, 0.0f /*ooz*/, 255.0f /*alpha*/, 1.0f /*oow*/, {mins,maxt,1.0f, mins, maxt, 1.0f}, /*GrTmuVertex tmuvtx*/},
-        };
-
-        glBegin(GL_QUADS);
-        for(int i = 0; i < ARRAYSIZE(vtx); ++i)
-        {
-            glColor3f(vtx[i].r, vtx[i].g, vtx[i].b);
-            glNormal3f(vtx[i].ooz, vtx[i].a, vtx[i].oow);
-            glTexCoord3f(vtx[i].tmuvtx[0].sow, vtx[i].tmuvtx[0].tow, vtx[i].tmuvtx[0].oow);
-            glVertex3f(vtx[i].x, vtx[i].y, vtx[i].z);
-        }
-        glEnd();
-
-        OpenGL.ActiveTMUs = tmu_count;
-        Textures[0]->OverrideAspect(false);
-        LOGD(LFB, "fbo draw texture shader disable shader.\n");
-        OGLShaders_Disable();
-    }
-    else
-    {
-        LOGD(LFB, "fbo draw texture ffp disable shader.\n");
-        OGLShaders_Disable();
-
-        glMatrixMode(GL_PROJECTION);
-        glLoadIdentity();
-        //same flip as grClipWindow
-        if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
-            glOrtho(0, Glide.WindowWidth, 0, Glide.WindowHeight, -1, 1);
-        else
-            glOrtho(0, Glide.WindowWidth, Glide.WindowHeight, 0, -1, 1);
-
-        glMatrixMode(GL_TEXTURE);
-        glLoadIdentity();
-        glScalef(1.0f/w, 1.0f/h, 1.0f);
-        glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
-
-        glBegin( GL_QUADS );
-            glColor3f( 1.0f, 1.0f, 1.0f );
-            glTexCoord2f( mins, mint );
-            glVertex2f( minx, miny );
-
-            glTexCoord2f(maxs, mint );
-            glVertex2f( maxx, miny );
-
-            glTexCoord2f( maxs, maxt );
-            glVertex2f( maxx, maxy );
-
-            glTexCoord2f( mint, maxt );
-            glVertex2f( minx, maxy );
-        glEnd( );
-    }
-}
-
 class OGLFBO
 {
 public:
+
+    static void DrawTexture(float mins, float mint, float maxs, float maxt, float invw, float invh, bool screen, bool flip, GLProgram* program)
+    {
+        //LOGD(LFB, "fbo draw texture s=%f,%f, t=%f,%f w=%f, h=%f screen=%d flip=%d, shader=%x\n", \
+            mins, maxs, mint, maxt, w, h, screen, flip, program);
+            
+        //Note: add half texel offset to avoid bilinear bleeding
+        // mins += 0.5f; 
+        // mint += 0.5f;
+        // maxs -= 0.5f;
+        // maxt -= 0.5f;
+
+        glEnable(GL_TEXTURE_2D);
+        glDisable( GL_BLEND );
+        glDisable(GL_SCISSOR_TEST);
+        glDisable( GL_ALPHA_TEST );
+        glDisable( GL_DEPTH_TEST );
+        glDepthMask( GL_FALSE );
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+
+        //setup projection and viewport
+        if(screen || program)
+            grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL view size (screen), update SU_VIEWPORT, flip applied
+        if(!screen)
+            glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight); //Glide window size (offscreen, to texture or AUX)
+
+
+        //check & reverse flip
+        flip = ((!!flip) != (Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT));
+        float minx = 0.0f, miny = flip ? GlideWindowHeightF : 0, maxx = GlideWindowWidthF, maxy = flip ? 0 : GlideWindowHeightF;
+
+        if(program)
+        {
+            //set full screen viewport (shader SU_VIEWPORT)
+            LOGD(LFB, "fbo draw texture using shader.\n");
+
+            int tmu_count = OpenGL.ActiveTMUs;
+            OpenGL.ActiveTMUs = 1;
+            Textures[0]->OverrideAspect(true, invw, invh);
+            OGLShader_Apply(program);
+
+            glBegin(GL_QUADS);
+                glColor3f(255.0f, 255.0f, 255.0f);
+                glNormal3f(0.0f, 255.0f, 1.0f);
+
+                glTexCoord3f( mins, mint, 1.0f);
+                glVertex3f( minx, miny, 1.0f);
+
+                glTexCoord3f(maxs, mint, 1.0f);
+                glVertex3f( maxx, miny, 1.0f);
+
+                glTexCoord3f( maxs, maxt, 1.0f);
+                glVertex3f( maxx, maxy, 1.0f);
+
+                glTexCoord3f( mins, maxt, 1.0f);
+                glVertex3f( minx, maxy, 1.0f);
+            glEnd();
+
+            OpenGL.ActiveTMUs = tmu_count;
+            Textures[0]->OverrideAspect(false);
+            LOGD(LFB, "fbo draw texture shader disable shader.\n");
+            OGLShaders_Disable();
+        }
+        else
+        {
+            LOGD(LFB, "fbo draw texture ffp disable shader.\n");
+            OGLShaders_Disable();
+
+            glMatrixMode(GL_PROJECTION);
+            glLoadIdentity();
+            //same flip as grClipWindow
+            if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
+                glOrtho(0.0, GlideWindowWidthD, 0.0, GlideWindowHeightD, -1.0, 1.0);
+            else
+                glOrtho(0.0, GlideWindowWidthD, GlideWindowHeightD, 0.0, -1.0, 1.0);
+
+            glMatrixMode(GL_TEXTURE);
+            glLoadIdentity();
+            glScalef(invw, invh, 1.0f);
+            glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+
+            glBegin( GL_QUADS );
+                glColor3f( 1.0f, 1.0f, 1.0f );
+                glTexCoord2f( mins, mint );
+                glVertex2f( minx, miny );
+
+                glTexCoord2f(maxs, mint );
+                glVertex2f( maxx, miny );
+
+                glTexCoord2f( maxs, maxt );
+                glVertex2f( maxx, maxy );
+
+                glTexCoord2f( mins, maxt );
+                glVertex2f( minx, maxy );
+            glEnd( );
+        }
+    }
+
 
     void Init()
     {
@@ -116,6 +117,18 @@ public:
         TextureHeight = OpenGL.WindowHeight;
         ReadTexWidth = Glide.WindowWidth;
         ReadTexHeight = Glide.WindowHeight;
+
+        GlideWindowWidthF = Glide.WindowWidth;
+        GlideWindowHeightF = Glide.WindowHeight;
+        GlideWindowWidthD = GlideWindowWidthF;
+        GlideWindowHeightD = GlideWindowHeightF;
+
+        OpenGLViewOffsetX = OpenGL.ViewOffsetX;
+        OpenGLViewOffsetY = OpenGL.ViewOffsetY;
+        OpenGLViewWidth = OpenGL.ViewWidth;
+        OpenGLViewHeight = OpenGL.ViewHeight;
+        OpenGLViewMaxX = OpenGLViewOffsetX + OpenGLViewWidth;
+        OpenGLViewMaxY = OpenGLViewOffsetY + OpenGLViewHeight;
 
         //handling NPOT
         if(!GLExt._GL_ARB_texture_non_power_of_two)
@@ -130,6 +143,9 @@ public:
             ? GL_UNSIGNED_SHORT_5_6_5 : GL_UNSIGNED_SHORT_5_6_5_REV;
         LOGD(LFB, "FBO tex w=%d,h=%d, read tex w=%d,h=%d, fmt565=%s\n", TextureWidth, TextureHeight, ReadTexWidth, ReadTexHeight, 
             TextureType565 == GL_UNSIGNED_SHORT_5_6_5 ? "R5G6B5" : "B5G6R5_REV");
+
+        InvTexWidth = 1.0f / (float)TextureWidth;
+        InvTexHeight = 1.0f / (float)TextureHeight;
 
         glGenTextures(1, &ReadTexture565);
         glBindTexture( GL_TEXTURE_2D, ReadTexture565 );
@@ -166,6 +182,8 @@ public:
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
+        LOGD(INIT, "Depth texture supported: %d, format=%s\n", GLExt._GL_ARB_depth_texture, 
+            internalFmtDepth==GL_DEPTH_STENCIL_EXT ? "D24S8": (internalFmtDepth==GL_DEPTH_COMPONENT32_ARB ? "D32" : "D16"));
         DepthTexture = 0;
         if(GLExt._GL_ARB_depth_texture)
         {
@@ -209,6 +227,7 @@ public:
 
         GLint mode = GL_BACK;
         glGetIntegerv(GL_DRAW_BUFFER, &mode);
+        LOGD(LFB, "FBO 0 default draw buffer: %x\n", mode);
         m_DrawBuffer = -1;
         DrawBuffer(mode);
     }
@@ -264,17 +283,18 @@ public:
         }
 
         if(m_DrawBuffer == mode)
-            return;
-
-        if(mode == GL_FRONT)
         {
-            p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
-            glDrawBuffer(mode);
+            LOGD(LFB, "fbo draw buffer skip: %x", mode);
+            return;
         }
-        else
+
+        p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+        glDrawBuffer(mode);
+
+        if(mode == GL_BACK)
         {
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_FBO); 
-            //glDrawBuffer(GL_COLOR_ATTACHMENT0_EXT); //default
+            glDrawBuffer(GL_COLOR_ATTACHMENT0_EXT); //default
         }
     }
 
@@ -295,7 +315,7 @@ public:
 
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, depth ? m_ReadDepthFBO : m_ReadColorFBO);
             glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
-            FBO_DrawTexture(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX+OpenGL.ViewWidth, OpenGL.ViewOffsetY+OpenGL.ViewHeight, TextureWidth, TextureHeight, false, flip, NULL);
+            OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, false, flip, NULL);
 
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, prev);
         }
@@ -308,19 +328,12 @@ public:
             //copy
             glReadBuffer( frontback );
             glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
-
-            //not working if xoffset/yoffst is non-zero, (no errors) why?
-            // glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
             // LOGD(LFB, "error=%x vx=%d vy=%d vw=%d vh=%d tw=%d th=%d\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight);
-            // glDrawBuffer(GL_AUX0);
-            // FBO_DrawTexture(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX+OpenGL.ViewWidth, OpenGL.ViewOffsetY+OpenGL.ViewHeight, TextureWidth, TextureHeight, false, flip, NULL);
-
-
-            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
 
             //scale
             glDrawBuffer(GL_AUX0);
-            FBO_DrawTexture(0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight, false, flip, NULL);
+            OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, false, flip, NULL);
 
             //copy
             glBindTexture(GL_TEXTURE_2D, depth ? ReadTextureDepth : ReadTexture565);
@@ -333,11 +346,14 @@ public:
     {
         if(GLExt._GL_EXT_framebuffer_object)
         {
+            LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer.\n");
             GLint prev = 0;
             glGetIntegerv(GL_FRAMEBUFFER_BINDING_EXT, &prev);
+            assert(prev == m_FBO);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+            //glDrawBuffer(frontback); //not needed
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
-            FBO_DrawTexture(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX+OpenGL.ViewWidth, OpenGL.ViewOffsetY+OpenGL.ViewHeight, TextureWidth, TextureHeight, true, false, program);
+            OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, true, false, program);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, prev);
         }
         else
@@ -345,10 +361,10 @@ public:
             glReadBuffer(frontback);
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
             glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
-            LOGD(LFB, "FBO glCopyTexSubImage2D error=%x %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
+            LOGD(LFB, "FBO FinalizeFrame glCopyTexSubImage2D error=%x %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
                 OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight, program);
             //glBindTexture(GL_TEXTURE_2D, OGLFbo.ReadTexture565); //debug test
-            FBO_DrawTexture(0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight, true, false, program);
+            OGLFBO::DrawTexture(0, 0, OpenGLViewWidth, OpenGLViewHeight, InvTexWidth, InvTexHeight, true, false, program);
         }
     }
 
@@ -361,6 +377,20 @@ public:
     GLenum TextureType565;
     GLuint ColorTexture;
     GLuint DepthTexture;
+
+    float OpenGLViewOffsetX;
+    float OpenGLViewOffsetY;
+    float OpenGLViewWidth;
+    float OpenGLViewHeight;
+    float OpenGLViewMaxX;
+    float OpenGLViewMaxY;
+    float InvTexWidth;
+    float InvTexHeight;
+
+    static float GlideWindowWidthF;
+    static float GlideWindowHeightF;
+    static float GlideWindowWidthD;
+    static float GlideWindowHeightD;
 private:
     GLuint m_FBO;
     GLuint m_ReadColorFBO;
