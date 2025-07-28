@@ -23,6 +23,7 @@
 #include <X11/extensions/xf86vmode.h>
 
 #include "OpenGlide.h"
+#include "GLExtensions.h"
 
 #include "platform/openglext.h"
 #include "platform/window.h"
@@ -370,6 +371,9 @@ void ResetScreenMode()
 
 void SwapBuffers(int swap_interval)
 {
+    if(p_glXSwapIntervalEXT)
+        p_glXSwapIntervalEXT(dpy, win, swap_interval);
+
     if (buffer_method == bmExchange)
     {
         glXSwapBuffers( dpy, win );

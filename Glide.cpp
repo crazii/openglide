@@ -478,7 +478,7 @@ void EnableGLTexture(int tmu, bool enable)
     LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }
 
-void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
+void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
 {
     #ifdef GLIDE3
     bool clipspace = (Glide.State.v3.CS == GR_CLIP_COORDS);
@@ -501,19 +501,22 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
-        // LOGD(DEFAULT, "LowerLeft: glViewport: %d %d %d %d scissor=%d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
-        //             OpenGL.ClipMaxX - OpenGL.ClipMinX,
-        //             OpenGL.ClipMaxY - OpenGL.ClipMinY, scissor);
-
-        glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
+        LOGD(DEFAULT, "LowerLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
+                    OpenGL.ClipMaxY - OpenGL.ClipMinY, viewport);
 
-        // Used for the buffer clearing
-        if(scissor)
+        if(viewport)
+        {
+            glViewport( OpenGL.ClipMinX, OpenGL.ClipMinY,
+                        OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                        OpenGL.ClipMaxY - OpenGL.ClipMinY );
+
+            // Used for the buffer clearing
             glScissor( OpenGL.ClipMinX, OpenGL.ClipMinY,
                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
+
+        }
     }
     else
     {
@@ -530,20 +533,22 @@ void UpdateProjectionViewport(bool scissor, bool force_ignoreshaer/* = false*/)
                     OpenGL.ZNear, OpenGL.ZFar );
         }
 
-        // LOGD(DEFAULT, "UpperLeft: glViewport: %d %d %d %d scissor=%d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
-        //             OpenGL.ClipMaxX - OpenGL.ClipMinX,
-        //             OpenGL.ClipMaxY - OpenGL.ClipMinY, scissor);
-
-        glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+        LOGD(DEFAULT, "UpperLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                     OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
-        // Used for the buffer clearing
-        if(scissor)
+                    OpenGL.ClipMaxY - OpenGL.ClipMinY, viewport);
+
+        if(viewport)
+        {
+            glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
+                        OpenGL.ClipMaxX - OpenGL.ClipMinX,
+                        OpenGL.ClipMaxY - OpenGL.ClipMinY );
+            // Used for the buffer clearing
             glScissor( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                    OpenGL.ClipMaxX - OpenGL.ClipMinX,
                    OpenGL.ClipMaxY - OpenGL.ClipMinY );
+        }
     }
 
-    if(!force_ignoreshaer)
+    if(!force_ignoreshaer && viewport)
         OGLShaders_UpdateUniform(SU_VIEWPORT);
 }

@@ -242,7 +242,7 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
-    LOGD(OPENGL_DEBUG, "grTexClampMode" );
+    LOGD(GLIDE_DEBUG, "grTexClampMode" );
 }
 
 //*************************************************
@@ -315,7 +315,7 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
 
-    LOGD(OPENGL_DEBUG, "grTexFilterMode" );
+    LOGD(GLIDE_DEBUG, "grTexFilterMode" );
 }
 
 //*************************************************
@@ -343,7 +343,7 @@ grTexMipMapMode( GrChipID_t     tmu,
                 Glide.State.MinFilterMode[tmu],
                 Glide.State.MagFilterMode[tmu] );
 
-    LOGD(OPENGL_DEBUG, "grTexMipMapMode" );
+    LOGD(GLIDE_DEBUG, "grTexMipMapMode" );
 }
 
 //*************************************************

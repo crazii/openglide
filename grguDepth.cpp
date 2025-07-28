@@ -68,7 +68,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     
     UpdateProjectionViewport(false);
     
-    LOGD(OPENGL_DEBUG, "grDepthBufferMode" );
+    LOGD(GLIDE_DEBUG, "grDepthBufferMode" );
 }
 
 //*************************************************
@@ -88,7 +88,7 @@ grDepthMask( FxBool enable )
 
     glDepthMask( OpenGL.DepthBufferWritting );
 
-    LOGD(OPENGL_DEBUG,  "grDepthMask" );
+    LOGD(GLIDE_DEBUG,  "grDepthMask" );
 }
 
 //*************************************************
@@ -111,7 +111,7 @@ grDepthBufferFunction( GrCmpFnc_t func )
 
     glDepthFunc( OpenGL.DepthFunction );
 
-    LOGD(OPENGL_DEBUG, "grDepthBufferFunction" );
+    LOGD(GLIDE_DEBUG, "grDepthBufferFunction" );
 }
 
 //*************************************************
@@ -142,7 +142,7 @@ grDepthBiasLevel( FxI16 level )
         glDisable( GL_POLYGON_OFFSET_FILL );
     }
 
-    LOGD(OPENGL_DEBUG, "grDepthBiasLevel" );
+    LOGD(GLIDE_DEBUG, "grDepthBiasLevel" );
 }
 
 #ifdef GLIDE3

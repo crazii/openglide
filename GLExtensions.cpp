@@ -80,6 +80,9 @@ PFNGLGETCOLORTABLEPARAMETERFVEXTPROC    p_glGetColorTableParameterfvEXT = NULL;
 PFNGLBLENDFUNCSEPARATEEXTPROC           p_glBlendFuncSeparateEXT = NULL;
 
 PFNSETSWAPINTERVALEXT p_wglSwapIntervalEXT = NULL;
+#ifdef __linux__
+PFNGLXSWAPINTERVALEXT p_glXSwapIntervalEXT = NULL;
+#endif
 
 PFNGLARRAYELEMENTEXTPROC p_glArrayElementEXT = NULL;
 PFNGLCOLORPOINTEREXTPROC p_glColorPointerEXT = NULL;
@@ -122,6 +125,16 @@ PFNGLVERTEXATTRIB2FPROC p_glVertexAttrib2fARB = NULL;
 PFNGLVERTEXATTRIB3FPROC p_glVertexAttrib3fARB = NULL;
 PFNGLVERTEXATTRIB4FPROC p_glVertexAttrib4fARB = NULL;
 PFNGLVERTEXATTRIB4NUBPROC p_glVertexAttrib4NubARB = NULL;
+
+PFNGLGENFRAMEBUFFERSEXTPROC p_glGenFramebuffersEXT = NULL;
+PFNGLDELETEFRAMEBUFFERSEXTPROC p_glDeleteFramebuffersEXT = NULL;
+PFNGLBINDFRAMEBUFFEREXTPROC p_glBindFramebufferEXT = NULL;
+PFNGLFRAMEBUFFERTEXTURE2DEXTPROC p_glFramebufferTexture2DEXT = NULL;
+PFNGLGENRENDERBUFFERSEXTPROC p_glGenRenderbuffersEXT = NULL;
+PFNGLDELETERENDERBUFFERSEXTPROC p_glDeleteRenderbuffersEXT = NULL;
+PFNGLBINDRENDERBUFFEREXTPROC p_glBindRenderbufferEXT = NULL;
+PFNGLRENDERBUFFERSTORAGEEXTPROC p_glRenderbufferStorageEXT = NULL;
+PFNGLFRAMEBUFFERRENDERBUFFEREXTPROC p_glFramebufferRenderbufferEXT = NULL;
 
 // Declarations
 void GLEXT_LoadFunctions( void );
@@ -373,7 +386,7 @@ void GLEXT_LoadFunctions( void )
         #ifdef WIN32
         p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("wglSwapIntervalEXT");
         #else
-        p_wglSwapIntervalEXT = (PFNSETSWAPINTERVALEXT) OGLGetProcAddress("glXSwapIntervalEXT");
+        p_glXSwapIntervalEXT = (PFNGLXSWAPINTERVALEXT) OGLGetProcAddress("glXSwapIntervalEXT");
         #endif
     }
 
@@ -484,6 +497,35 @@ void GLEXT_LoadFunctions( void )
     }
     if(!GLExt.ShaderSupported)
         LOGD(INIT, "shader not supported, texture & color & alpha combine may not work properly.\n");
+
+    if(GLExt._GL_EXT_framebuffer_object)
+    {
+        p_glGenFramebuffersEXT = (PFNGLGENFRAMEBUFFERSEXTPROC)OGLGetProcAddress("glGenFramebuffersEXT");
+        p_glDeleteFramebuffersEXT = (PFNGLDELETEFRAMEBUFFERSEXTPROC)OGLGetProcAddress("glDeleteFramebuffersEXT");
+        p_glBindFramebufferEXT = (PFNGLBINDFRAMEBUFFEREXTPROC)OGLGetProcAddress("glBindFramebufferEXT");
+        p_glFramebufferTexture2DEXT = (PFNGLFRAMEBUFFERTEXTURE2DEXTPROC)OGLGetProcAddress("glFramebufferTexture2DEXT");
+        p_glGenRenderbuffersEXT = (PFNGLGENRENDERBUFFERSEXTPROC)OGLGetProcAddress("glGenRenderbuffersEXT");
+        p_glDeleteRenderbuffersEXT = (PFNGLDELETERENDERBUFFERSEXTPROC)OGLGetProcAddress("glDeleteRenderbuffersEXT");
+        p_glBindRenderbufferEXT = (PFNGLBINDRENDERBUFFEREXTPROC)OGLGetProcAddress("glBindRenderbufferEXT");
+        p_glRenderbufferStorageEXT = (PFNGLRENDERBUFFERSTORAGEEXTPROC)OGLGetProcAddress("glRenderbufferStorageEXT");
+        p_glFramebufferRenderbufferEXT = (PFNGLFRAMEBUFFERRENDERBUFFEREXTPROC)OGLGetProcAddress("glFramebufferRenderbufferEXT");
+
+        if(!p_glGenFramebuffersEXT
+            || !p_glDeleteFramebuffersEXT
+            || !p_glBindFramebufferEXT
+            || !p_glFramebufferTexture2DEXT
+            || !p_glGenRenderbuffersEXT
+            || !p_glDeleteRenderbuffersEXT
+            || !p_glBindRenderbufferEXT
+            || !p_glRenderbufferStorageEXT
+            || !p_glFramebufferRenderbufferEXT
+        )
+        {
+            LOGE(INIT, "canno get proc addr for FBO functions.\n");
+            GLExt._GL_EXT_framebuffer_object = FXFALSE;
+        }
+        GLExt._GL_EXT_framebuffer_object = FXFALSE;
+    }
 
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );
 }

@@ -25,6 +25,10 @@
 #endif
 #endif
 
+#ifdef __linux__
+#include <GL/glx.h>
+#endif
+
 
 struct GLExtensions
 {
@@ -73,6 +77,11 @@ extern PFNGLBLENDFUNCSEPARATEEXTPROC            p_glBlendFuncSeparateEXT;
 
 typedef void (APIENTRY *PFNSETSWAPINTERVALEXT)(int);
 extern PFNSETSWAPINTERVALEXT p_wglSwapIntervalEXT;
+
+#ifdef __linux__
+typedef void (*PFNGLXSWAPINTERVALEXT)(Display *dpy, GLXDrawable drawable, int interval);
+extern PFNGLXSWAPINTERVALEXT p_glXSwapIntervalEXT;
+#endif
 
 extern PFNGLARRAYELEMENTEXTPROC p_glArrayElementEXT;
 extern PFNGLCOLORPOINTEREXTPROC p_glColorPointerEXT;
@@ -187,6 +196,16 @@ extern PFNGLVERTEXATTRIB2FPROC p_glVertexAttrib2fARB;
 extern PFNGLVERTEXATTRIB3FPROC p_glVertexAttrib3fARB;
 extern PFNGLVERTEXATTRIB4FPROC p_glVertexAttrib4fARB;
 extern PFNGLVERTEXATTRIB4NUBPROC p_glVertexAttrib4NubARB;
+
+extern PFNGLGENFRAMEBUFFERSEXTPROC p_glGenFramebuffersEXT;
+extern PFNGLDELETEFRAMEBUFFERSEXTPROC p_glDeleteFramebuffersEXT;
+extern PFNGLBINDFRAMEBUFFEREXTPROC p_glBindFramebufferEXT;
+extern PFNGLFRAMEBUFFERTEXTURE2DEXTPROC p_glFramebufferTexture2DEXT;
+extern PFNGLGENRENDERBUFFERSEXTPROC p_glGenRenderbuffersEXT;
+extern PFNGLDELETERENDERBUFFERSEXTPROC p_glDeleteRenderbuffersEXT;
+extern PFNGLBINDRENDERBUFFEREXTPROC p_glBindRenderbufferEXT;
+extern PFNGLRENDERBUFFERSTORAGEEXTPROC p_glRenderbufferStorageEXT;
+extern PFNGLFRAMEBUFFERRENDERBUFFEREXTPROC p_glFramebufferRenderbufferEXT;
 
 void APIENTRY DummyV( const void *a );
 

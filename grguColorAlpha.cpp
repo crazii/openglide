@@ -47,7 +47,7 @@ grDitherMode( GrDitherMode_t mode )
         glDisable( GL_DITHER );
     }
 
-    LOGD(OPENGL_DEBUG, "grDitherMode" );
+    LOGD(GLIDE_DEBUG, "grDitherMode" );
 }
 
 //*************************************************
@@ -112,7 +112,7 @@ grColorMask( FxBool rgb, FxBool a )
 
     glColorMask( rgb, rgb, rgb, a );
 
-    LOGD(OPENGL_DEBUG, "grColorMask" );
+    LOGD(GLIDE_DEBUG, "grColorMask" );
 }
 
 FX_ENTRY void FX_CALL
@@ -312,7 +312,7 @@ grAlphaTestReferenceValue( GrAlpha_t value )
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
     LOGD(COLORS, "Alpha Test Val %d %f\n", Glide.State.AlphaReferenceValue, OpenGL.AlphaReferenceValue);
-    LOGD(OPENGL_DEBUG, "grAlphaTestReferenceValue" );
+    LOGD(GLIDE_DEBUG, "grAlphaTestReferenceValue" );
 }
 
 //*************************************************
@@ -341,7 +341,7 @@ grAlphaTestFunction( GrCmpFnc_t function )
     else
         glDisable(GL_ALPHA_TEST);
 
-    LOGD(OPENGL_DEBUG, "grAlphaTestFunction" );
+    LOGD(GLIDE_DEBUG, "grAlphaTestFunction" );
 }
 
 //*************************************************
@@ -370,9 +370,9 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     case GR_BLEND_ALPHA_SATURATE:       OpenGL.SrcBlend = GL_SRC_ALPHA_SATURATE;    break;
 
     default:
-        if(LOG_ENABLED(OPENGL_DEBUG,'D'))
+        if(LOG_ENABLED(GLIDE_DEBUG,'D'))
         {
-            LOGD(OPENGL_DEBUG, "grAlphaBlendFunction: Unknow RGB source blend factor.\n" );
+            LOGD(GLIDE_DEBUG, "grAlphaBlendFunction: Unknow RGB source blend factor.\n" );
             OpenGL.SrcBlend = GL_ONE;
         }
         break;
@@ -391,9 +391,9 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     case GR_BLEND_PREFOG_COLOR:         OpenGL.DstBlend = GL_ONE;                   break;
 
     default:
-        if(LOG_ENABLED(OPENGL_DEBUG,'D'))
+        if(LOG_ENABLED(GLIDE_DEBUG,'D'))
         {
-            LOGD(OPENGL_DEBUG,  "grAlphaBlendFunction: Unknow RGB destination blend factor.\n" );
+            LOGD(GLIDE_DEBUG,  "grAlphaBlendFunction: Unknow RGB destination blend factor.\n" );
             OpenGL.DstBlend = GL_ZERO;
         }
         break;
@@ -462,7 +462,7 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
     else
         glDisable( GL_BLEND );
 
-    LOGD(OPENGL_DEBUG,  "grAlphaBlendFunction" );
+    LOGD(GLIDE_DEBUG,  "grAlphaBlendFunction" );
 }
 
 //*************************************************
@@ -613,7 +613,7 @@ grGammaCorrectionValue( float value )
         SetGamma(OpenGL.Gamma);
     }
 
-    LOGD(OPENGL_DEBUG, "grGammaCorrectionValue" );
+    LOGD(GLIDE_DEBUG, "grGammaCorrectionValue" );
 }
 #else
 

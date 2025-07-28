@@ -93,6 +93,21 @@ public:
     inline bool IsReady() const {return TexDB_TMU[m_tmu] != NULL && TexDB_TMU[m_tmu]->mip_dirty_mask == 0;}
     inline void Reapply() {if(!IsReady()) return; TexDB_TMU[m_tmu] = NULL; MakeReady();}
     inline void Reset() {TexDB_TMU[m_tmu] = NULL; m_valid = false;}
+    inline void OverrideAspect(bool _override, float w = 0.0f, float h = 0.0f)
+    {
+        if(_override)
+        {
+            m_wAspectBackup = m_wAspect;
+            m_hAspectBackup = m_hAspect;
+            m_wAspect = w;
+            m_hAspect = h;
+        }
+        else
+        {
+            m_wAspect = m_wAspectBackup;
+            m_hAspect = m_hAspectBackup;
+        }
+    }
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();
@@ -124,6 +139,8 @@ protected:
     FxU16           m_chromakey_value_565;
     float           m_wAspect;
     float           m_hAspect;
+    float           m_wAspectBackup;
+    float           m_hAspectBackup;
 
     bool            m_valid;
     FxU32           m_startAddress;

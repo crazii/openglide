@@ -74,7 +74,7 @@ grCullMode( GrCullMode_t mode )
         break;
     }
 
-    LOGD(OPENGL_DEBUG, "grCullMode" );
+    LOGD(GLIDE_DEBUG, "grCullMode" );
 }
 
 //*************************************************

@@ -324,6 +324,8 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
         m_info = *info;
         m_wAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].w;
         m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
+        m_wAspectBackup = m_wAspect;
+        m_hAspectBackup = m_hAspect;
     }
     else
         LOGE(TEXTURE|DEFAULT, "invalid texture mem: f=%x eo=%d a=%x,%x, %x, tmu[%d]:%x %x\n", info->format, evenOdd, startAddress, m_startAddress, 

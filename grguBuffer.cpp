@@ -15,6 +15,7 @@
 #include "OpenGlide.h"
 #include "GLRender.h"
 #include "GLExtensions.h"
+#include "OGLFBO.h"
 
 #include "platform/window.h"
 
@@ -69,7 +70,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
 	
 	glClear( Bits );
 
-    LOGD(OPENGL_DEBUG, "grBufferClear end" );
+    LOGD(GLIDE_DEBUG, "grBufferClear end" );
 }
 
 //*************************************************
@@ -108,7 +109,7 @@ grBufferSwap( int swap_interval )
         Frame++;
         RDTSC( InitialTick );
     }
-    LOGD(OPENGL_DEBUG, "grBufferSwap end" );
+    LOGD(GLIDE_DEBUG, "grBufferSwap end" );
 }
 
 //*************************************************
@@ -139,9 +140,9 @@ grRenderBuffer( GrBuffer_t dwBuffer )
 
     LOGD(DONE|BUFFER, "grRenderBuffer( %d )\n", dwBuffer );
     Glide.State.RenderBuffer = dwBuffer;
-    glDrawBuffer( OpenGL.RenderBuffer );
+    OGLFbo.DrawBuffer(OpenGL.RenderBuffer);
 
-    LOGD(OPENGL_DEBUG, "grRenderBuffer end" );
+    LOGD(GLIDE_DEBUG, "grRenderBuffer end" );
 }
 
 #ifdef GLIDE3

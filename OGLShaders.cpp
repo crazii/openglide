@@ -1025,7 +1025,6 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
 #endif
     }
 
-    //use ARRAYSIZE(programs) instead of PROGRAM_COUNT for all programs including LFB programs
     int mask = (1L<<su) | (su == SU_TEXCOMBINE ? (0x1000000L<<index) : 0);
     for(size_t i = 0; i < ExternPrograms.size(); ++i)
     {
@@ -1349,7 +1348,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         p_glLinkProgramARB(p);
         GLsizei len = 0;
         p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT, "shader ext program %x: %s\n", ExternPrograms[index].id, len ? buff : "success");
+        LOGD(INIT, "shader ext program %x: %d: %s\n", ExternPrograms[index].id, p, len ? buff : "success");
 
         p_glDetachObjectARB(p, vs);
         p_glDetachObjectARB(p, fs);
@@ -1361,7 +1360,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         {
             snprintf(buff, sizeof(buff)-1, "tex%d", j);
             GLint texloc = p_glGetUniformLocationARB(p, buff);
-            LOGD(SHADER, "ext shader %x texloc %d: %x\n", i, j, texloc);
+            LOGD(SHADER, "ext shader %x texloc %d: %x\n", ExternPrograms[index].id, j, texloc);
             p_glUniform1iARB(texloc, j);
 
             snprintf(buff, sizeof(buff)-1, "wh%d", j);
@@ -1399,7 +1398,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         if(info[i].chromakey)
             ExternPrograms[index].UniformMask |= (1L<<SU_CHROMAKEY) | (1L<<SU_CHROMAKEYVALUE);
 
-        ExternPrograms[index].UniformDirtyMask &= ExternPrograms[index].UniformMask;
+        ExternPrograms[index].UniformDirtyMask = ExternPrograms[index].UniformMask;
 
         programs[i] = &ExternPrograms[index];
     }
@@ -1410,7 +1409,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
 
 void OGLShader_Apply(GLProgram* prog)
 {
-    LOGD(SHADER, "shader lfb program switch: [%x]-tmu%d => [%x]-tmu%d\n", CurrentProgram ? CurrentProgram->id : -1, CurrentProgram ? CurrentProgram->ActiveTMU : -1,
+    LOGD(SHADER|LFB, "shader ext program switch: [%x]-tmu%d => [%x]-tmu%d\n", CurrentProgram ? CurrentProgram->id : -1, CurrentProgram ? CurrentProgram->ActiveTMU : -1,
         prog->id, prog->ActiveTMU);
 
     CurrentProgram = prog;
@@ -1424,6 +1423,6 @@ void OGLShader_Apply(GLProgram* prog)
         float w, h;
         Textures[i]->GetAspect(&h, &w); //H,W
         p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
-        //LOGD(SHADER, "lfb shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], w, h);
+        LOGD(SHADER|LFB, "ext shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], w, h);
     }
 }

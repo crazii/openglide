@@ -122,7 +122,9 @@ GLRender.h \
 OGLTables.h \
 PGTexture.h \
 PGUTexture.h \
-TexDB.h
+TexDB.h \
+OGLShaders.h \
+OGLFBO.h
 
 # We substitute the libtool-specific library version in configure.in.
 libglide2x_la_LDFLAGS = -no-undefined -version-info $(LIBVERSION) $(DLLFLAGS)

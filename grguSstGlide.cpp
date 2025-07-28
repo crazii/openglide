@@ -886,6 +886,6 @@ grSstIdle( void )
     glFinish( );
 
 
-    LOGD(OPENGL_DEBUG, "grSstIdle" );
+    LOGD(GLIDE_DEBUG, "grSstIdle" );
 }
 
