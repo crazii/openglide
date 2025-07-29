@@ -267,7 +267,11 @@ const char fs[] =
 
 //chroma key is compared with "other".
 "#if CHROMAKEY > 0 \n"
+"#if CHROMAKEY == 3 \n"
 "   float diff = dot(abs(cother-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
+"#else \n"
+"   float diff = dot(abs(cother.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
+"#endif \n"
 "   if( diff <= 0.0001) \n"
 "       discard; \n"
 "#endif \n"
@@ -563,7 +567,11 @@ public:
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", kw.TMUs);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FOG %d \n", kw.Fog);
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey);
+#ifdef GLIDE3
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey ? 3 : 0);
+#else
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey ? 2 : 0);
+#endif
 
 #if OGLSHADER_FULL_VARIATION
         for(int i = 0; i < kw.TMUs; ++i)
@@ -645,7 +653,7 @@ public:
         p_glLinkProgramARB(p);
         GLsizei len = 0;
         p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT, "shader program %x: %s\n", prog->id, len ? buff : "success");
+        LOGD(INIT|SHADER, "shader program %x: %s\n", prog->id, len ? buff : "success");
 
         p_glDetachObjectARB(p, vs);
         p_glDetachObjectARB(p, fs);
@@ -1271,7 +1279,11 @@ const char lfb_fs_tex1[] =
 "void main() { \n"
 "   vec4 oColor = texture2D(tex0, texcoord0.xy); \n";
 
-const char lfb_fs_chromakey[] =
+const char lfb_fs_chromakey2x[] =
+"   float diff2 = dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
+"   if(diff2 <= 0.0001) discard; \n";
+
+const char lfb_fs_chromakey3x[] =
 "   float diff2 = dot(abs(oColor-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
 "   if(diff2 <= 0.0001) discard; \n";
 
@@ -1321,7 +1333,13 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs);
 
         if(info[i].chromakey)
-            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey);
+        {
+            #ifdef GLIDE3
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey3x);
+            #else
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey2x);
+            #endif
+        }
 
         if(info[i].fog)
         {

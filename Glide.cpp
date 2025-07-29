@@ -17,6 +17,7 @@
 #include "PGTexture.h"
 #include "PGUTexture.h"
 #include "OGLShaders.h"
+#include "OGLFBO.h"
 
 #include "platform/clock.h"
 #include "platform/error.h"
@@ -108,8 +109,9 @@ void InitLib( void )
     snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d. (4 may not be recognized by games).", OG_NUM_TMU, OG_DEF_TMU);
     CFG_AddInt("glide.TMUs", buff, OG_DEF_TMU);
     CFG_AddInt("glide.UMA", "Enable UMA configuration, framebuffer/TMUs memory are in a unified space (glide3x only) .", 1);
-    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks. May cause black screens on some games.\n"
+    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks.\n"
         "needs log channel 'gldbg' enabled.", 0);
+    CFG_AddInt("render.VSync", "Enable VSync.", 1);
 
     //verify existed config
     int texmem = CFG_GetInt("glide.tmumemMB", OG_DEF_TMU_BUFFER);
@@ -195,7 +197,8 @@ GLvoid APIENTRY OpenGlide_GLDebug(GLenum source, GLenum type,
 //*************************************************
 void InitOpenGL( void )
 {
-    if(GLExt._GL_ARB_debug_output && CFG_GetInt("debug.debugOpenGL"))
+    static bool debugGL = GLExt._GL_ARB_debug_output && CFG_GetInt("debug.debugOpenGL");
+    if(debugGL)
     {
         LOGD(INIT, "set OpenGL debug message callback.\n");
         glEnable(DEBUG_OUTPUT_SYNCHRONOUS_ARB);
@@ -203,35 +206,17 @@ void InitOpenGL( void )
         //by default SEVERITY LOW is not enabled, enable them
         p_glDebugMessageControlARB(GL_DONT_CARE/*DEBUG_SOURCE_API_ARB*/, GL_DONT_CARE/*DEBUG_TYPE_ERROR_ARB*/, DEBUG_SEVERITY_LOW_ARB, 0, NULL, GL_TRUE);
     }
-
     glShadeModel( GL_SMOOTH );
-
-    OpenGL.ZNear = ZBUFFERNEAR;
-    OpenGL.ZFar = ZBUFFERFAR;
 
     glMatrixMode( GL_PROJECTION );
     glLoadIdentity( );
-    glOrtho( 0, Glide.WindowWidth, 0, Glide.WindowHeight, OpenGL.ZNear, OpenGL.ZFar );
-    //LOGD(INIT, "glViewport: %d %d %d %d\n", 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight);
-    glViewport( 0, 0, OpenGL.WindowWidth, OpenGL.WindowHeight );
-    glClearColor(0.0f,0.0f,0.0f,1.0f);
-    glClearDepth(1.0);
-    glDrawBuffer(GL_BACK);
-    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-    SwapBuffers(1);
-    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-    SwapBuffers(1);
 
     glMatrixMode( GL_MODELVIEW );
     glLoadIdentity( );
 
-    glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
-
     glPixelStorei( GL_PACK_ALIGNMENT, 2);
     glPixelStorei( GL_UNPACK_ALIGNMENT, 2);
     //always enable scissor tests, client may change clip region using grClipWindow
-    glViewport( OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight );
-    glScissor( OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight );
     glEnable(GL_SCISSOR_TEST);
    
     if(GLExt.ShaderSupported)
@@ -269,48 +254,6 @@ void InitOpenGL( void )
         }
     }
 
-    //these are the initial values of glGet*() from the spec
-    GLenum ev = 0;
-    GLfloat fv = 0;
-    GLboolean bv = GL_FALSE;
-	GLint v = 0;
-
-    glGetFloatv(GL_ALPHA_TEST_REF, &fv);
-    OpenGL.AlphaReferenceValue = fv;
-    glGetIntegerv(GL_ALPHA_TEST_FUNC, &v);
-    OpenGL.AlphaTestFunction = v;
-
-    v = GL_FRONT;
-    glGetIntegerv(GL_DRAW_BUFFER, &v);
-    OpenGL.RenderBuffer = v;
-
-    glGetBooleanv(GL_BLEND, &bv);
-    OpenGL.Blend = !!bv;
-
-    glGetIntegerv(GL_BLEND_SRC, &v);
-    OpenGL.SrcBlend = v;
-    glGetIntegerv(GL_BLEND_DST, &v);
-    OpenGL.DstBlend = v;
-    if(p_glBlendFuncSeparateEXT)
-    {
-        glGetIntegerv(GL_BLEND_SRC_ALPHA_EXT, &v);
-        OpenGL.SrcAlphaBlend = v;
-        glGetIntegerv(GL_BLEND_DST_ALPHA_EXT, &v);
-        OpenGL.DstAlphaBlend = v;
-    }
-    //glGetBooleanv(GL_DEPTH_TEST, &bv);
-    OpenGL.DepthBufferType = 0; //initial GL_DEPTH_TEST is GL_FALSE
-    glGetBooleanv(GL_DEPTH_WRITEMASK, &bv);
-    OpenGL.DepthBufferWritting = bv; //GL_DEPTH_WRITEMASK = GL_TRUE
-    glGetIntegerv(GL_DEPTH_FUNC, &v);
-    OpenGL.DepthFunction = v;
-    glGetIntegerv(GL_POLYGON_OFFSET_UNITS, &v);
-    OpenGL.DepthBiasLevel = v; //GL_POLYGON_OFFSET_UNITS = 0
-    OGLState::apply_all();
-
-    OpenGL.ZNear = ZBUFFERNEAR;
-    OpenGL.ZFar = ZBUFFERFAR;
-
     //clear textures: after context switch, texture names are reset, and there will be conflicts, i.e.
     //removing existing tex record later will erase newly created client textures!
     //TexDB_Instance->Clear(); //now shared context is used.
@@ -318,6 +261,99 @@ void InitOpenGL( void )
     int aux = -1;
     glGetIntegerv(GL_AUX_BUFFERS, &aux);
     LOGD(INIT, "GL_AUX_BUFFERS=%d\n",aux);
+
+    //sync glide states to GL
+    LOGD(INIT, "start syncing glide states to GL\n");
+
+    //set states use gl functions
+    OpenGL.AlphaReferenceValue = Glide.State.AlphaReferenceValue * D1OVER255;
+    OpenGL.AlphaTestFunction = GL_NEVER + Glide.State.AlphaTestFunction;
+    OpenGL.DepthBufferWritting = Glide.State.DepthBufferWritting;
+    OpenGL.DepthFunction = GL_NEVER + Glide.State.DepthFunction;
+    OpenGL.DepthBiasLevel = Glide.State.DepthBiasLevel;
+    OpenGL.RenderBuffer = GL_FRONT + Glide.State.RenderBuffer;
+    OGLState::apply_all();
+
+    glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
+    glDepthMask(OpenGL.DepthBufferWritting);
+    glDepthFunc( OpenGL.DepthFunction );
+    glPolygonOffset(OG_SLOPE_BIAS, OpenGL.DepthBiasLevel*OG_BIAS_SCALE );
+    OGLFbo.DrawBuffer(OpenGL.RenderBuffer, true); //rebind FBO
+    #ifdef GLIDE3
+    glDepthRange(Glide.State.v3.depth_range[0] , Glide.State.v3.depth_range[1]);
+    #endif
+
+    if(!GLExt.ShaderSupported)
+    {
+        ConvertColorF( Glide.State.FogColorValue, 
+                OpenGL.FogColor[ 0 ], 
+                OpenGL.FogColor[ 1 ], 
+                OpenGL.FogColor[ 2 ], 
+                OpenGL.FogColor[ 3 ] );
+        glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[0] );
+    }
+
+    //set complicataed states using glide functions
+    OpenGL.Blend = false;
+    OpenGL.SrcBlend = 0xFFFFFFFF;
+    OpenGL.DstBlend = 0xFFFFFFFF;
+    if(p_glBlendFuncSeparateEXT)
+    {
+        OpenGL.SrcAlphaBlend = 0xFFFFFFFF;
+        OpenGL.DstAlphaBlend = 0xFFFFFFFF;
+    }
+    OpenGL.DepthBufferType = -1;
+    OpenGL.Fog = GR_FOG_DISABLE;
+    OGLState::apply_all();
+
+    grAlphaBlendFunction( Glide.State.AlphaBlendRgbSf, Glide.State.AlphaBlendRgbDf, 
+        Glide.State.AlphaBlendAlphaSf, Glide.State.AlphaBlendAlphaDf );
+    grDepthBufferMode(Glide.State.DepthBufferMode);
+    grFogMode(Glide.State.FogMode);
+
+    FxU32 clipwindow[4] = {Glide.State.ClipMinX, Glide.State.ClipMinY, Glide.State.ClipMaxX, Glide.State.ClipMaxY};
+    Glide.State.ClipMinX = Glide.State.ClipMinY = Glide.State.ClipMaxX = Glide.State.ClipMaxY = 0;
+    grClipWindow(clipwindow[0], clipwindow[1], clipwindow[2], clipwindow[3]);
+
+    GrCullMode_t cull = Glide.State.CullMode;
+    Glide.State.CullMode = 0xFFFFFFFF;
+    grCullMode(cull);
+
+    grColorCombine( Glide.State.ColorCombineFunction, Glide.State.ColorCombineFactor, 
+                    Glide.State.ColorCombineLocal, Glide.State.ColorCombineOther, Glide.State.ColorCombineInvert );
+    grAlphaCombine( Glide.State.AlphaFunction, Glide.State.AlphaFactor, Glide.State.AlphaLocal, Glide.State.AlphaOther, Glide.State.AlphaInvert );
+
+    #ifdef GLIDE3
+    for(int i = 0; i < OG_NUM_TMU; ++i)
+    #else
+    for(int i = 0; i < GLIDE_NUM_TMU; ++i)
+    #endif
+    {
+        grTexClampMode( GR_TMU0+i, Glide.State.SClampMode[i], Glide.State.TClampMode[i] );
+        grTexFilterMode( GR_TMU0+i, Glide.State.MinFilterMode[i], Glide.State.MagFilterMode[i] );
+        grTexMipMapMode( GR_TMU0+i, Glide.State.MipMapMode[i], Glide.State.LodBlend[i] );
+        grTexCombine( GR_TMU0+i, Glide.State.TextureCombineCFunction[i], Glide.State.TextureCombineCFactor[i],
+                    Glide.State.TextureCombineAFunction[i], Glide.State.TextureCombineAFactor[i],
+                    Glide.State.TextureCombineRGBInvert[i], Glide.State.TextureCombineAInvert[i] );
+    }
+
+    //re-bind textures, only needed on context switch
+    for(int t = 0; t < OpenGL.ActiveTMUs; ++t)
+    {
+        Textures[t]->Reset();
+        Textures[t]->MakeReady();
+    }
+
+    //force update grBufferClear's internal static
+    OpenGL.ColorMask = GL_TRUE;
+    grBufferClear(0xFFFFFF, 0xFF, 0);
+    grBufferClear(0, 0, 0xFFFF);
+    glFlush(); //sync front buffer
+
+    OpenGL.ColorMask = Glide.State.ColorMask;
+    glColorMask(Glide.State.ColorMask,  Glide.State.ColorMask,  Glide.State.ColorMask, Glide.State.AlphaMask);
+
+    LOGD(INIT, "end syncing glide states to GL\n");
 }
 
 //#define TEXTURE DEFAULT
@@ -344,7 +380,7 @@ void EnableGLTexture(int tmu, bool enable)
                     || Glide.State.TextureCombineAFunction[i] != GR_COMBINE_FUNCTION_ZERO);
             }
 
-            if(Glide.ValidTMUBits[i-1] && Glide.ValidTMUBits[i] && cascaded[i-1] && cascaded[i])
+            if(/*Glide.ValidTMUBits[i-1] &&*/ Glide.ValidTMUBits[i] && cascaded[i-1] && cascaded[i])
             {
                 if(i != tmu)
                 {
@@ -430,13 +466,15 @@ void EnableGLTexture(int tmu, bool enable)
             }
         }
 
-        if(OpenGL.ActiveTMUBits[tmu])
+        if(OpenGL.ActiveTMUBits[tmu] && Glide.ValidTMUBits[tmu])
         {
             p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
 
             glEnable(GL_TEXTURE_2D);
             LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
         }
+        else
+            OpenGL.ActiveTMUBits[tmu] = false;
     }
     else
     {

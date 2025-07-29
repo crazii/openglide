@@ -189,7 +189,8 @@ struct GlideState
 #ifdef GLIDE3
     struct 
     { 
-        GrCoordinateSpaceMode_t CS;                    
+        GrCoordinateSpaceMode_t CS;
+        float depth_range[2];
     }v3;
 #endif
 };
@@ -314,7 +315,7 @@ void InitOpenGL( void );
 void InitLib( void );   //library setup: logs/configs
 void LFB_Open();
 void LFB_Close();
-void LFB_PostProcess(GLenum buffer);
+void LFB_PostProcess(FxBool frameCleared);
 
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.

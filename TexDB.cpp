@@ -12,6 +12,7 @@
 
 #include "OpenGlide.h"
 #include "TexDB.h"
+#include "GLExtensions.h"
 #undef min
 #undef max
 #include <set>
@@ -82,18 +83,28 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
     stt_sect = startAddress >> ADDR_SHIFT;
     
     //debug
-    //LOGD(UTEX, "wipe range %x %x\n", startAddress, endAddress);
+    LOGD(UTEX, "wipe range %x %x %x\n", startAddress, endAddress, startAddress&((1<<ADDR_SHIFT)-1) );
     //memset(memory + startAddress, 0, endAddress-startAddress);
 
-    if(ref && ref->startAddress == startAddress && ref->endAddress >= endAddress) //this record covers the range, erase it only
+    if(ref && ref->endAddress >= endAddress) //this record covers the range, erase it only
     {
-        LOGD(UTEX,  "Wipe single tex %d a=%x e=%x\n", ref->texNum, ref->startAddress, ref->endAddress);
-        m_first[stt_sect].erase( (Record*)ref);
+        assert(ref->startAddress == startAddress);
+
+        size_t n = m_first[stt_sect].erase( (Record*)ref);
+        LOGD(UTEX,  "Wipe single tex %d a=%x e=%x, result=%d\n", ref->texNum, ref->startAddress, ref->endAddress, n);
+        assert(n == 1);
 
         for(int tmu = 0; tmu < OG_NUM_TMU; ++tmu)
         {
             if(TexDB_TMU[tmu] == ref)
+            {
+                if(tmu != GR_TMU0)
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB+tmu);
+                glBindTexture(GL_TEXTURE_2D, 0);
                 TexDB_TMU[tmu] = NULL;
+                if(tmu != GR_TMU0)
+                    p_glActiveTextureARB(GL_TEXTURE0_ARB);
+            }
         }
         delete ref;
         return;
@@ -101,10 +112,10 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
 
    /*
     * Textures can be as large as 128K, so
-    * one that starts 3 sections back can
+    * one that starts sections back can
     * extend into this one.
     */
-    const int span = (128*1024 / ADDR_SHIFT) + 1;
+    const int span = ((128*1024) >> ADDR_SHIFT) + ((startAddress&((1<<ADDR_SHIFT)-1)) < 128*1024); //TODO: Napalm rgba8888 and 2048x2048
     if ( stt_sect < span )
     {
         stt_sect = 0;
@@ -121,29 +132,45 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
         end_sect = numberOfTexSections - 1;
     }
 
+    //LOGD(UTEX, "wipe sect range: %d-%d\n", stt_sect, end_sect);
+    //int count = 0;
+
     for ( FxU32 i = stt_sect; i <= end_sect; i++ )
     {
         TexDBData& d = m_first[ i ];
-        for(Iter i = d.begin(); i != d.end(); )
+        for(Iter it = d.begin(); it != d.end(); )
         {
-            Record * r = *i;
-            if ( ( startAddress < r->endAddress ) && 
-                 ( r->startAddress < endAddress ) )
+            Record * r = *it;
+            if ( r->startAddress < endAddress)
             {
-                LOGD(UTEX,  "Wipe tex %d a=%x e=%x\n", r->texNum, r->startAddress, r->endAddress);
-
-                for(int tmu = 0; tmu < OG_NUM_TMU; ++tmu)
+                if(r->endAddress > startAddress)
                 {
-                    if(TexDB_TMU[tmu] == r)
-                        TexDB_TMU[tmu] = NULL;
+                    LOGD(UTEX, "Wipe tex %d a=%x e=%x\n", r->texNum, r->startAddress, r->endAddress);
+
+                    for(int tmu = 0; tmu < OG_NUM_TMU; ++tmu)
+                    {
+                        if(TexDB_TMU[tmu] == r)
+                        {
+                            if(tmu != GR_TMU0)
+                                p_glActiveTextureARB(GL_TEXTURE0_ARB+tmu);
+                            glBindTexture(GL_TEXTURE_2D, 0);
+                            TexDB_TMU[tmu] = NULL;
+                            if(tmu != GR_TMU0)
+                                p_glActiveTextureARB(GL_TEXTURE0_ARB);
+                        }
+                    }
+                    it = d.erase(it);
+                    delete r;
                 }
-                delete r;
-                i = d.erase(i);
+                else
+                    ++it;
+                //++count;
             }
             else
-                ++i;
+                break;
         }
     }
+    //LOGD(UTEX, "wpie iterated count=%d\n", count);
 }
 
 const TexDB::Record *  TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info)
@@ -185,12 +212,12 @@ void TexDB::Clear( void )
     {
         RecordData& d = m_first[ i ];
         
-        while ( !d.empty() )
+        for(Iter iter = d.begin(); iter != d.end(); ++iter)
         {
-            Iter i = d.begin();
-            delete *i;
-            d.erase(i);
+            LOGD(UTEX, "delete tex: %d, tmu=%d a=%x e=%x\n", (*iter)->texNum, (*iter)->tmu, (*iter)->startAddress, (*iter)->endAddress);
+            delete *iter;
         }
+        d.clear();
     }
 }
 
@@ -212,8 +239,7 @@ void TexDB::VisitRecords(IRecordVisitor* v)
 
 TexDB::Record::Record( )
 {
-    ENSURE_GLCONTEXT();
-
+    //assert(GetContext()); //the context is garuanteed from outside, grTexDownloadMipmap*, PGTexture::MakeReady.
     glGenTextures( 1, &texNum );
 }
 
@@ -227,7 +253,7 @@ TexDB::Record::~Record( void )
 {
     if(texNum)
     {
-        ENSURE_GLCONTEXT();
+        //assert(GetContext());
         glDeleteTextures( 1, &texNum );
     }
 }

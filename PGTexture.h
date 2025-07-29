@@ -130,7 +130,7 @@ public:
 
 protected:
     void UpdateTableHash( GrTexTable_t type );
-    void GetTexValues( TexValues *tval );
+    inline void GetTexValues( TexValues *tval );
 
     GrChipID_t      m_tmu;
     TexDB *         m_db; //not owner

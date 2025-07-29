@@ -67,6 +67,7 @@ static HGLRC hSharedRC;
 typedef std::set<HGLRC> ContextList;
 static ContextList context_list; 
 static BOOL WindowIniting;
+static BOOL TransientContext;
 
 static HDC   hDC;
 static HWND  hWND;
@@ -569,9 +570,10 @@ void ResetScreenMode()
 void SwapBuffers(int swap_interval)
 {
     static int last_interval = -1;
+    static bool enablevsync = CFG_GetInt("render.VSync");
     if(last_interval != swap_interval)
     {
-        if(p_wglSwapIntervalEXT && GLExt._WGL_EXT_swap_control)
+        if(p_wglSwapIntervalEXT && enablevsync)
             p_wglSwapIntervalEXT(max(1,swap_interval));
         last_interval = swap_interval;
     }
@@ -614,7 +616,9 @@ void* CreateContext()
         if(debugOGL)
             LOGD(INIT, "create debug GL context.\n");
 
+        TransientContext = TRUE;
         MakeCurrent();
+        TransientContext = FALSE;
         
         if(!p_wglCreateContextAttribsARB)
             p_wglCreateContextAttribsARB = (PFNWGLCREATECONTEXTATTRIBSARB)OGLGetProcAddress("wglCreateContextAttribsARB");
@@ -644,16 +648,7 @@ void* CreateContext()
 
     context_list.insert(hTLRC);
     LOGD(INIT, "context %x created for tid: %x, total contexts: %u\n", hTLRC, GetCurrentThreadId(), context_list.size());
-    //new context has saperated rendersates, needs reset states
-    if(context_list.size() > 1 && !WindowIniting)
-    {
         MakeCurrent();
-        InitOpenGL();
-        GrState s;
-        grGlideGetState(&s);
-        memset(&Glide.State, 0, sizeof(Glide.State));
-        grGlideSetState(&s);
-    }
     return (void*)hTLRC;
 }
 
@@ -829,6 +824,8 @@ FxBool MakeCurrent()
     if(hCurrentRC == hTLRC)
         return true;
 
+    LOGD(OPENGL_DEBUG|INIT, "make current tid=%x: %x => %x\n", GetCurrentThreadId(), hCurrentRC, hTLRC);
+
     SetLastError(NO_ERROR);
     FxBool result = wglMakeCurrent( hDC, hTLRC);
     if( !result )
@@ -842,7 +839,12 @@ FxBool MakeCurrent()
         exit (1);
         #endif
     }
+
     hCurrentRC = hTLRC;
+
+    if(!TransientContext && !WindowIniting)
+        InitOpenGL(); //sync glide states to GL
+
     return result;
 }
 

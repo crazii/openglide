@@ -5,13 +5,12 @@
 #include "OGLShaders.h"
 #include "PGTexture.h"
 
-static inline FxU32 int_log2 (FxU32 val) {
-    return BSR(val-1);
-}
-
 class OGLFBO
 {
 public:
+    static inline FxU32 int_log2 (FxU32 val) {
+        return BSR(val-1);
+    }
 
     static void DrawTexture(float mins, float mint, float maxs, float maxt, float invw, float invh, bool screen, bool flip, GLProgram* program)
     {
@@ -54,8 +53,8 @@ public:
             OGLShader_Apply(program);
 
             glBegin(GL_QUADS);
-                glColor3f(255.0f, 255.0f, 255.0f);
-                glNormal3f(0.0f, 255.0f, 1.0f);
+                glColor3f(255.0f, 255.0f, 255.0f); //r,g,b
+                glNormal3f(0.0f, 255.0f, 1.0f); //ooz, a, oow
 
                 glTexCoord3f( mins, mint, 1.0f);
                 glVertex3f( minx, miny, 1.0f);
@@ -113,11 +112,7 @@ public:
 
     void Init()
     {
-        TextureWidth = OpenGL.WindowWidth;
-        TextureHeight = OpenGL.WindowHeight;
-        ReadTexWidth = Glide.WindowWidth;
-        ReadTexHeight = Glide.WindowHeight;
-
+        //pre-converted floats
         GlideWindowWidthF = Glide.WindowWidth;
         GlideWindowHeightF = Glide.WindowHeight;
         GlideWindowWidthD = GlideWindowWidthF;
@@ -130,22 +125,36 @@ public:
         OpenGLViewMaxX = OpenGLViewOffsetX + OpenGLViewWidth;
         OpenGLViewMaxY = OpenGLViewOffsetY + OpenGLViewHeight;
 
-        //handling NPOT
+        //sizes
+        TextureWidth = OpenGL.WindowWidth;
+        TextureHeight = OpenGL.WindowHeight;
+        ReadTexWidth = Glide.WindowWidth;
+        ReadTexHeight = Glide.WindowHeight;
+        DepthTransferTexWidth = OpenGL.ViewWidth;
+        DepthTransferTexHeight = OpenGL.ViewHeight;
+
+        //handling NPOT. if npot not present, use GL_TEXTURE_RECTANGLE_ARB? needs defines in shader to switch sampling
         if(!GLExt._GL_ARB_texture_non_power_of_two)
         {
             TextureWidth = 2 << int_log2(TextureWidth);
             TextureHeight = 2 << int_log2(TextureHeight);
             ReadTexWidth = 2 << int_log2(ReadTexWidth);
             ReadTexHeight = 2 << int_log2(ReadTexHeight);
+            DepthTransferTexWidth = 2 << int_log2(DepthTransferTexWidth);
+            DepthTransferTexHeight = 2 << int_log2(DepthTransferTexHeight);
         }
+
+        InvTexWidth = 1.0f / (float)TextureWidth;
+        InvTexHeight = 1.0f / (float)TextureHeight;
+        InvReadTexWidth = 1.0f / (float)ReadTexWidth;
+        InvReadTexHeight = 1.0f / (float)ReadTexHeight;
+        InvDepthTransferTexWidth = 1.0f / (float)DepthTransferTexWidth;
+        InvDepthTransferTexHeight = 1.0f / (float)DepthTransferTexHeight;
         
         TextureType565 = (Glide.State.ColorFormat == GR_COLORFORMAT_ARGB || Glide.State.ColorFormat == GR_COLORFORMAT_RGBA) 
             ? GL_UNSIGNED_SHORT_5_6_5 : GL_UNSIGNED_SHORT_5_6_5_REV;
         LOGD(LFB, "FBO tex w=%d,h=%d, read tex w=%d,h=%d, fmt565=%s\n", TextureWidth, TextureHeight, ReadTexWidth, ReadTexHeight, 
             TextureType565 == GL_UNSIGNED_SHORT_5_6_5 ? "R5G6B5" : "B5G6R5_REV");
-
-        InvTexWidth = 1.0f / (float)TextureWidth;
-        InvTexHeight = 1.0f / (float)TextureHeight;
 
         glGenTextures(1, &ReadTexture565);
         glBindTexture( GL_TEXTURE_2D, ReadTexture565 );
@@ -182,7 +191,7 @@ public:
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-        LOGD(INIT, "Depth texture supported: %d, format=%s\n", GLExt._GL_ARB_depth_texture, 
+        LOGD(INIT, "FBO depth texture supported: %d, format=%s\n", GLExt._GL_ARB_depth_texture, 
             internalFmtDepth==GL_DEPTH_STENCIL_EXT ? "D24S8": (internalFmtDepth==GL_DEPTH_COMPONENT32_ARB ? "D32" : "D16"));
         DepthTexture = 0;
         if(GLExt._GL_ARB_depth_texture)
@@ -194,6 +203,7 @@ public:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         }
 
+        LOGD(LFB, "FBO init textures: %d %d %d %d\n", ColorTexture, DepthTexture, ReadTexture565, ReadTextureDepth);
         glBindTexture(GL_TEXTURE_2D, 0);
 
         if(!GLExt._GL_EXT_framebuffer_object)
@@ -206,10 +216,10 @@ public:
             p_glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_TEXTURE_2D, DepthTexture, 0);
         else
         {
-            p_glGenRenderbuffersEXT(1, &m_DepthBuffer);
-            p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_DepthBuffer);
-            p_glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_DEPTH_COMPONENT, TextureWidth, TextureHeight);
-            p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_DepthBuffer);
+            p_glGenRenderbuffersEXT(1, &m_DepthRenderBuffer);
+            p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_DepthRenderBuffer);
+            p_glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, internalFmtDepth, TextureWidth, TextureHeight);
+            p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_DepthRenderBuffer);
         }
 
         p_glGenFramebuffersEXT(1, &m_ReadColorFBO);
@@ -218,22 +228,23 @@ public:
 
         p_glGenFramebuffersEXT(1, &m_ReadDepthFBO);
         p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_ReadDepthFBO);
-        if(DepthTexture)
             p_glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, ReadTextureDepth, 0);
-        else
-            p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_DepthBuffer);
+
+        m_DepthTransfer = NULL;
+        m_DepthTransferTexture = 0;
 
         p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
 
         GLint mode = GL_BACK;
         glGetIntegerv(GL_DRAW_BUFFER, &mode);
         LOGD(LFB, "FBO 0 default draw buffer: %x\n", mode);
-        m_DrawBuffer = -1;
-        DrawBuffer(mode);
+        DrawBuffer(mode, true);
     }
 
     void Close()
     {
+        LOGD(LFB, "FBO close\n");
+
         if(GLExt._GL_EXT_framebuffer_object)
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
 
@@ -241,6 +252,18 @@ public:
         {
             p_glDeleteFramebuffersEXT(1, &m_FBO);
             m_FBO = 0;
+        }
+
+        if(m_ReadColorFBO)
+        {
+            p_glDeleteFramebuffersEXT(1, &m_ReadColorFBO);
+            m_ReadColorFBO = 0;
+        }
+
+        if(m_ReadDepthFBO)
+        {
+            p_glDeleteFramebuffersEXT(1, &m_ReadDepthFBO);
+            m_ReadDepthFBO = 0;
         }
         
         if(ColorTexture)
@@ -255,10 +278,10 @@ public:
             DepthTexture = 0;
         }
 
-        if(m_DepthBuffer)
+        if(m_DepthRenderBuffer)
         {
-            p_glDeleteRenderbuffersEXT(1, &m_DepthBuffer);
-            m_DepthBuffer = 0;
+            p_glDeleteRenderbuffersEXT(1, &m_DepthRenderBuffer);
+            m_DepthRenderBuffer = 0;
         }
 
         if(ReadTexture565)
@@ -272,9 +295,22 @@ public:
             glDeleteTextures(1, &ReadTextureDepth);
             ReadTextureDepth = 0;
         }
+
+        if(m_DepthTransfer)
+        {
+            delete [] m_DepthTransfer;
+            m_DepthTransfer = NULL;
+        }
+
+        if(m_DepthTransferTexture)
+        {
+            glDeleteTextures(1, &m_DepthTransferTexture);
+            m_DepthTransferTexture = 0;
+        }
+        LOGD(LFB, "FBO close done\n");
     }
 
-    void DrawBuffer(GLenum mode)
+    void DrawBuffer(GLenum mode, bool force = false)
     {
         if(!GLExt._GL_EXT_framebuffer_object)
         {
@@ -282,17 +318,21 @@ public:
             return;
         }
 
-        if(m_DrawBuffer == mode)
+        if(m_DrawBufferMode == mode && !force)
         {
-            LOGD(LFB, "fbo draw buffer skip: %x", mode);
+            LOGD(LFB, "fbo draw buffer skip: %x\n", mode);
             return;
         }
 
+        LOGD(LFB, "fbo DrawBuffer: %x\n", mode);
+
         p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
         glDrawBuffer(mode);
+        m_DrawBufferMode = mode;
 
-        if(mode == GL_BACK)
+        if(mode == GL_BACK && m_FBO)
         {
+            LOGD(LFB, "fbo bind: %d\n", m_FBO);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_FBO); 
             glDrawBuffer(GL_COLOR_ATTACHMENT0_EXT); //default
         }
@@ -305,17 +345,37 @@ public:
             GLint prev = 0;
             glGetIntegerv(GL_FRAMEBUFFER_BINDING_EXT, &prev);
 
-            if(frontback == GL_FRONT)
+            //special case for non-depth texture, there's no way to copy depth to color, do it manually (less efficient)
+            if(depth && !DepthTexture)
             {
-                p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
-                glReadBuffer( frontback );
-                glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
-                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
-            }
+                assert(m_DepthRenderBuffer);
+                EnsureDepthTransferData();
 
-            p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, depth ? m_ReadDepthFBO : m_ReadColorFBO);
-            glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
-            OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, false, flip, NULL);
+                //download to system memory
+                p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_FBO);
+                glReadPixels(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, m_DepthTransfer);
+                //upload to texture
+                glBindTexture(GL_TEXTURE_2D, m_DepthTransferTexture);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight, GL_RED, GL_UNSIGNED_SHORT, m_DepthTransfer);
+                //scale to target
+                p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_ReadDepthFBO);
+                OGLFBO::DrawTexture(0, 0, OpenGLViewWidth, OpenGLViewHeight, InvDepthTransferTexWidth, InvDepthTransferTexHeight, false, flip, NULL);
+            }
+            else
+            {
+                if(frontback == GL_FRONT && !depth)
+                {
+                    p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
+                    glReadBuffer( frontback );
+                    glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
+                    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
+                }
+
+                p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, depth ? m_ReadDepthFBO : m_ReadColorFBO);
+                glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
+                //TODO: need a special shader to downscale depth, or convert to linear depth before scale
+                OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, false, flip, NULL);
+            }
 
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, prev);
         }
@@ -325,15 +385,31 @@ public:
             //this is slow compared to using FBO, but should be still faster than CPU.
             //lock depth for read UNTESTED.
 
-            //copy
-            glReadBuffer( frontback );
-            glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
-            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
-            // LOGD(LFB, "error=%x vx=%d vy=%d vw=%d vh=%d tw=%d th=%d\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight);
+            //special case for non-depth texture
+            if(depth && !DepthTexture)
+            {
+                EnsureDepthTransferData();
+                //download to system memory
+                glReadPixels(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, m_DepthTransfer);
+                //upload to texture
+                glBindTexture(GL_TEXTURE_2D, m_DepthTransferTexture);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewWidth, OpenGL.ViewHeight, GL_RED, GL_UNSIGNED_SHORT, m_DepthTransfer);
+                //scale
+                glDrawBuffer(GL_AUX0);
+                OGLFBO::DrawTexture(0, 0, OpenGLViewWidth, OpenGLViewHeight, InvDepthTransferTexWidth, InvDepthTransferTexHeight, false, flip, NULL);
+            }
+            else
+            {
+                //copy
+                glReadBuffer( frontback );
+                glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
+                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
+                // LOGD(LFB, "error=%x vx=%d vy=%d vw=%d vh=%d tw=%d th=%d\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight);
 
-            //scale
-            glDrawBuffer(GL_AUX0);
-            OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, false, flip, NULL);
+                //scale
+                glDrawBuffer(GL_AUX0);
+                OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, false, flip, NULL);
+            }
 
             //copy
             glBindTexture(GL_TEXTURE_2D, depth ? ReadTextureDepth : ReadTexture565);
@@ -342,42 +418,40 @@ public:
         }
     }
 
-    void FinalizeFrame(GLProgram* program, GLenum frontback)
+    void FinalizeFrame(GLProgram* program)
     {
         if(GLExt._GL_EXT_framebuffer_object)
         {
-            LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer.\n");
             GLint prev = 0;
             glGetIntegerv(GL_FRAMEBUFFER_BINDING_EXT, &prev);
+            LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer. fbo=%d %d, mode=%x\n", prev, m_FBO, m_DrawBufferMode);
             assert(prev == m_FBO);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
-            //glDrawBuffer(frontback); //not needed
+            //glDrawBuffer(OpenGL.RenderBuffer); //not needed
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
             OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, true, false, program);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, prev);
         }
         else
         {
-            glReadBuffer(frontback);
+            glReadBuffer(m_DrawBufferMode);
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
             glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
-            LOGD(LFB, "FBO FinalizeFrame glCopyTexSubImage2D error=%x %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
+            LOGD(LFB, "FBO FinalizeFrame glCopyTexSubImage2D error=%x. %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
                 OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight, program);
             //glBindTexture(GL_TEXTURE_2D, OGLFbo.ReadTexture565); //debug test
             OGLFBO::DrawTexture(0, 0, OpenGLViewWidth, OpenGLViewHeight, InvTexWidth, InvTexHeight, true, false, program);
         }
     }
 
+    //type & dimensions
+    GLenum TextureType565;
     GLuint TextureWidth;
     GLuint TextureHeight;
     FxU32 ReadTexWidth;
     FxU32 ReadTexHeight;
-    GLuint ReadTexture565;
-    GLuint ReadTextureDepth;
-    GLenum TextureType565;
-    GLuint ColorTexture;
-    GLuint DepthTexture;
 
+    //pre-convereted float dimensions
     float OpenGLViewOffsetX;
     float OpenGLViewOffsetY;
     float OpenGLViewWidth;
@@ -386,17 +460,47 @@ public:
     float OpenGLViewMaxY;
     float InvTexWidth;
     float InvTexHeight;
-
+    float InvReadTexWidth;
+    float InvReadTexHeight;
     static float GlideWindowWidthF;
     static float GlideWindowHeightF;
     static float GlideWindowWidthD;
     static float GlideWindowHeightD;
+
+    //objects
+    GLuint ReadTexture565;
+    GLuint ReadTextureDepth;
+    GLuint ColorTexture;
+    GLuint DepthTexture;
 private:
+    //private objects
     GLuint m_FBO;
     GLuint m_ReadColorFBO;
     GLuint m_ReadDepthFBO;
-    GLuint m_DepthBuffer;
-    GLenum m_DrawBuffer;
+    GLuint m_DepthRenderBuffer;
+
+    GLenum m_DrawBufferMode;
+
+    //depth workarounds, lazy init
+    unsigned short* m_DepthTransfer;
+    GLuint m_DepthTransferTexture;
+    FxU32 DepthTransferTexWidth;
+    FxU32 DepthTransferTexHeight;
+    float InvDepthTransferTexWidth;
+    float InvDepthTransferTexHeight;
+    void EnsureDepthTransferData()
+    {
+        if(!m_DepthTransfer)
+            m_DepthTransfer = new unsigned short[OpenGL.ViewWidth*OpenGL.ViewHeight];
+        if(!m_DepthTransferTexture)
+        {
+            glGenTextures(1, &m_DepthTransferTexture);
+            glBindTexture(GL_TEXTURE_2D, m_DepthTransferTexture);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, DepthTransferTexWidth, DepthTransferTexHeight, 0, GL_RED, GL_UNSIGNED_SHORT, NULL);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        }
+    }
 };
 
 extern OGLFBO OGLFbo;

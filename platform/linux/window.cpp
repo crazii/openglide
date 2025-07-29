@@ -371,8 +371,14 @@ void ResetScreenMode()
 
 void SwapBuffers(int swap_interval)
 {
-    if(p_glXSwapIntervalEXT)
-        p_glXSwapIntervalEXT(dpy, win, swap_interval);
+    static int last_interval = -1;
+    static bool enablevsync = CFG_GetInt("render.VSync");
+    if(last_interval != swap_interval)
+    {
+        if(p_glXSwapIntervalEXT && enablevsync)
+            p_glXSwapIntervalEXT(dpy, win, max(1,swap_interval));
+        last_interval = swap_interval;
+    }
 
     if (buffer_method == bmExchange)
     {

@@ -79,12 +79,15 @@ grDepthMask( FxBool enable )
 {
     LOGD(DONE|DEPTH, "grDepthMask( %d )\n", enable );
 
-    Glide.State.DepthBufferWritting = OpenGL.DepthBufferWritting = enable;
+    OpenGL.DepthBufferWritting = enable;
 
     if(!OpenGL.DepthBufferWritting.changed())
         return;
 
     RenderDrawPrimitives( );
+
+    Glide.State.DepthBufferWritting = enable;
+
 
     glDepthMask( OpenGL.DepthBufferWritting );
 
@@ -153,7 +156,10 @@ grDepthRange( FxFloat n, FxFloat f )
     LOGD(DONE|DEPTH, "grDepthRange( %f %f )\n", n, f );
 
     RenderDrawPrimitives( );
-    glDepthRange(n, f);
+
+    Glide.State.v3.depth_range[0] = n;
+    Glide.State.v3.depth_range[1] = f;
+    glDepthRange(Glide.State.v3.depth_range[0] , Glide.State.v3.depth_range[1]);
 }
 
 #endif

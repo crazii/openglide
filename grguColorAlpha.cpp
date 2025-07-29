@@ -101,6 +101,9 @@ grConstantColorValue4( float a, float r, float g, float b )
 FX_ENTRY void FX_CALL
 grColorMask( FxBool rgb, FxBool a )
 {
+    if(Glide.State.ColorMask == rgb && Glide.State.AlphaMask == a)
+        return;
+
     LOGD(DONE, "grColorMask( %s, %s )\n", 
         rgb ? "TRUE" : "FALSE", a  ? "TRUE" : "FALSE" );
 
@@ -321,10 +324,6 @@ grAlphaTestReferenceValue( GrAlpha_t value )
 FX_ENTRY void FX_CALL
 grAlphaTestFunction( GrCmpFnc_t function )
 {
-    LOGD(DONE, "grAlphaTestFunction( %d )\n", function );
-
-    Glide.State.AlphaTestFunction = function;
-
     // We can do this just because we know the constant values for both OpenGL and Glide
     // To port it to anything else than OpenGL we NEED to change this code
     OpenGL.AlphaTestFunction = GL_NEVER + function;
@@ -333,6 +332,10 @@ grAlphaTestFunction( GrCmpFnc_t function )
       return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE, "grAlphaTestFunction( %d )\n", function );
+
+    Glide.State.AlphaTestFunction = function;
 
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 

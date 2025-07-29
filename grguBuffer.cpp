@@ -53,6 +53,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
         }
         glClearColor( BR, BG, BB, BA );
 
+        //LOGD(BUFFER, "clear color=%f %f %f %f\n",  BR, BG, BB, BA);
         //LOGD(BUFFER, "%d %d %d %d\n", Glide.State.ClipMinX, Glide.State.ClipMinY, Glide.State.ClipMaxX, Glide.State.ClipMaxY);
 
         if(Glide.State.ClipMinX == 0 && Glide.State.ClipMinY == 0
@@ -68,6 +69,10 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
         Bits |= GL_DEPTH_BUFFER_BIT;
     }
 	
+    //there might be a warning for some clients when debug.debugOpenGL enabled:
+    //texture state usage warning: The texture object (0) bound to texture image unit 0 does not have a defined base level and cannot be used for texture mapping.
+    //this is due to texture unit0 is enabled (via grTexSource), but not yet bound (not makeready), it can be ignored.
+    //GL check this state on glClear, but it should only be checked on draw calls.
 	glClear( Bits );
 
     LOGD(GLIDE_DEBUG, "grBufferClear end" );
@@ -93,8 +98,7 @@ grBufferSwap( int swap_interval )
         OGLRender.FrameTriangles = 0;
     }
 
-    if(FSColorClearedThisFrame)
-        LFB_PostProcess(OpenGL.RenderBuffer);
+    LFB_PostProcess(FSColorClearedThisFrame);
 
     SwapBuffers(swap_interval);
 

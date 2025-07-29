@@ -109,6 +109,11 @@ grGlideInit( void )
 
     OpenGL.GlideInit = true;
 
+#ifdef GLIDE3
+    Glide.State.v3.depth_range[0] = 0.0f;
+    Glide.State.v3.depth_range[1] = 1.0f;
+#endif
+
     static bool FristTimeTest = true; //only call once
     //init window (testing mode) to fully init glext related values, i.e. OpenGL.MultiTextureTMUs
     //this is because glGetString() only works when a window&context is present.
@@ -421,7 +426,7 @@ grSstWinOpen(   FxU hwnd,
     for(int k = 0; k < OpenGL.MultiTextureTMUs; ++k)
     {
         Textures[k]->Reset();
-        OpenGL_EnableTMU(k, false);
+        //OpenGL_EnableTMU(k, false);
     }
     RenderReset(); //cleanup OGLRender states.
 
@@ -477,6 +482,8 @@ grSstWinOpen(   FxU hwnd,
 //  grGammaCorrectionValue( 1.6f );
 #ifndef GLIDE3
     grHints( GR_HINT_STWHINT, 0 );
+#else
+    grDepthRange(0.0f, 1.0f);
 #endif
 
     OGLShaders_Init(); //MUST be inited before LFB_Open
@@ -484,7 +491,7 @@ grSstWinOpen(   FxU hwnd,
 
     LOGD(DONE, "----End of grSstWinOpen()\n" );
 
-    //glFinish( );
+    glFinish( ); //in case context switched early without execute, LFB tex upload is not working.
 
     // Show the splash screen? (code copied from the linux driver src)
     static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0);
@@ -502,6 +509,7 @@ grSstWinOpen(   FxU hwnd,
         LOGD(INIT, "grSplash done\n" );
         TexDB_Instance->Clear(); //clear (splash) texture records.
     }
+
     LOGD(INIT, "grSstWinOpen done\n" );
 
     LOGM(INIT, LOG_SEPARATE );
@@ -578,6 +586,8 @@ grSstWinClose( void )
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
 
+    //ENSURE_GLCONTEXT(); //any context is OK. need more test (especially diferent WINE version).
+    glBindTexture(GL_TEXTURE_2D, 0);
     TexDB_Instance->Clear( );
     LFB_Close();
     OGLShaders_Close();

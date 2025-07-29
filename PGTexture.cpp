@@ -536,6 +536,8 @@ bool PGTexture::MakeReady( void )
     else
         glBindTexture( GL_TEXTURE_2D, r->texNum );
 
+    //LOGD(TEXTURE, "bind texture: %d\n", r->texNum);
+
     TexDB_FilterClampChanger::setClampAndFilter(m_tmu, r);
 
     if (dirty)

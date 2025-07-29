@@ -92,7 +92,7 @@ grTexSource( GrChipID_t tmu,
 
     RenderDrawPrimitives( );
 
-    LOGD(DONE|TEXTURE, "grTexSource( %d, %x, %d, --- )\n", tmu, startAddress, evenOdd );
+    LOGD(DONE|GLIDE_DEBUG, "grTexSource( %d, %x, %d, --- )\n", tmu, startAddress, evenOdd );
 
     Textures[tmu]->Source( startAddress, evenOdd, info );
     //this will cause clamp/min/mag ping-pong, MakeReady will be called on Render.
@@ -497,10 +497,11 @@ grTexCombine( GrChipID_t tmu,
     Glide.State.TextureCombineRGBInvert[tmu] = rgb_invert;
     Glide.State.TextureCombineAInvert[tmu]   = alpha_invert;
 
-    Glide.ValidTMUBits[tmu] = //Textures[tmu]->IsValid() && //some clients may only use tmu 1 with tmu 0 invalid (no sourced) on some senarios (i.e.quake2 menu), remove valid flag or tmu1 will be disabled (cascade)
-        ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
-        
-    OpenGL_EnableTMU_Combine(tmu, Glide.ValidTMUBits[tmu]);
+    bool valid_combine = ( rgb_function != GR_COMBINE_FUNCTION_ZERO || alpha_function != GR_COMBINE_FUNCTION_ZERO );
+    Glide.ValidTMUBits[tmu] = Textures[tmu]->IsValid() && valid_combine;
+    
+    //some clients may only use tmu 1 with tmu 0 invalid (no sourced) on some senarios (i.e.quake2 menu), remove valid flag or tmu1 will be disabled (cascade)
+    OpenGL_EnableTMU_Combine(tmu, valid_combine);
 
     OGLShaders_UpdateUniform(SU_TEXCOMBINE, tmu);
 }
