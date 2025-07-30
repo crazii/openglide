@@ -34,12 +34,12 @@ grFogTable( const GrFog_t *ft )
         LOGD(FOG, "\n");
     }
   
-    if ( GLExt._GL_EXT_fog_coord || GLExt.ShaderSupported)
+    if ( GLExt._GL_EXT_fog_coord || GLExt.ShaderEnabled)
     {
         memcpy( Glide.FogTable, (GrFog_t *)ft, GR_FOG_TABLE_SIZE * sizeof( FxU8 ) );
         Glide.FogTable[ GR_FOG_TABLE_SIZE ] = 255;
 
-        if(!GLExt.ShaderSupported)
+        if(!GLExt.ShaderEnabled)
         {
             for ( int i = 0; i < GR_FOG_TABLE_SIZE; i++ )
             {
@@ -74,7 +74,7 @@ grFogColorValue( GrColor_t fogcolor )
                    OpenGL.FogColor[ 1 ], 
                    OpenGL.FogColor[ 2 ], 
                    OpenGL.FogColor[ 3 ] );
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
         glFogfv( GL_FOG_COLOR, &OpenGL.FogColor[0] );
  
     OGLShaders_UpdateUniform(SU_FOGCOLOR);
@@ -97,7 +97,7 @@ grFogMode( GrFogMode_t mode )
 #endif
     modeAdd = mode & ( GR_FOG_MULT2 | GR_FOG_ADD2 );
 
-    OpenGL.Fog = (GLExt._GL_EXT_fog_coord || GLExt.ShaderSupported) ? modeSource : GR_FOG_DISABLE;
+    OpenGL.Fog = (GLExt._GL_EXT_fog_coord || GLExt.ShaderEnabled) ? modeSource : GR_FOG_DISABLE;
     
     if(!OpenGL.Fog.changed())
        return;
@@ -106,7 +106,7 @@ grFogMode( GrFogMode_t mode )
 
     Glide.State.FogMode = modeSource; //needed by OGLShaders_UpdateUniform
 
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
     {
         if (OpenGL.Fog)
         {

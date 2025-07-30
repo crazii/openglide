@@ -148,7 +148,7 @@ void RenderInitialize( void )
 #endif
 
     const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
 #if GLIDE3
         Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
@@ -490,7 +490,7 @@ void RenderDrawPrimitives( )
     {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
         Textures[i]->MakeReady();}
 
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
     {
 #ifdef GLIDE3
         if(OGLRender.VLInfo.PARGB.enabled)
@@ -502,7 +502,7 @@ void RenderDrawPrimitives( )
         }
     }
    
-    if(GLExt.ShaderSupported || (!Glide.State.ChromaKeyMode/* || OpenGL.Blend*/)) //the blend function may not utilize alpha.
+    if(GLExt.ShaderEnabled || (!Glide.State.ChromaKeyMode/* || OpenGL.Blend*/)) //the blend function may not utilize alpha.
         Render_Internal_DrawPrimitives();
     else
     {
@@ -526,7 +526,7 @@ void RenderDrawPrimitives( )
     }   
   
     //Note: 2nd color is needed bascically if texturing only apply to 1st color (result of color/alpha combine functions). 
-    if ( !GLExt.ShaderSupported && !GLExt._GL_EXT_secondary_color )
+    if ( !GLExt.ShaderEnabled && !GLExt._GL_EXT_secondary_color )
     {
         glBlendFunc( GL_ONE, GL_ONE );
         glEnable( GL_BLEND );
@@ -668,7 +668,7 @@ void RenderUpdateLayout()
     if(!OGLRender.VLInfo.ValidQ)
         LOGE(DRAW|GLIDE3X, "invalid vertex layut: GR_PARAM_Q not enabled for window coords, default to 1.\n");
 
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         if(OGLRender.VLInfo.Z.enabled)
             p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_Z);

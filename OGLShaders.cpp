@@ -259,22 +259,22 @@ const char fs[] =
 
 //color combine
 "   #line 4001 \n"
-"   vec4 clocal = mix(vcolor, const_color, ccombine_source.x); \n"
 "   vec4 cother = mix(vcolor, const_color, ccombine_source.y); \n"
 "#if TMU >= 1 \n"
 "    cother = mix(cother, texcolor, ccombine_source.z); \n"
 "#endif \n"
 
-//chroma key is compared with "other".
+//chroma key is compared with "other". 24bit (rgb) color
 "#if CHROMAKEY > 0 \n"
-"#if CHROMAKEY == 3 \n"
-"   float diff = dot(abs(cother-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
-"#else \n"
 "   float diff = dot(abs(cother.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
-"#endif \n"
-"   if( diff <= 0.0001) \n"
+"   if( diff <= 0.000001) \n"
+"   { \n"
 "       discard; \n"
+//"      gl_FragColor = vec4(1.0,0.0,1.0,1.0); return; \n" //debug
+"   } \n"
 "#endif \n"
+
+"   vec4 clocal = mix(vcolor, const_color, ccombine_source.x); \n"
 
 "   vec4 cfactor = clocal*ccombine_factor.x + ccombine_source.w  + dot(vec3(cother.a, clocal.a, texcolor.a), ccombine_factor.yzw); \n"
 
@@ -567,11 +567,7 @@ public:
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", kw.TMUs);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FOG %d \n", kw.Fog);
-#ifdef GLIDE3
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey ? 3 : 0);
-#else
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey ? 2 : 0);
-#endif
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey);
 
 #if OGLSHADER_FULL_VARIATION
         for(int i = 0; i < kw.TMUs; ++i)
@@ -753,7 +749,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program);
 
 void OGLShaders_Init()
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
         return;
     OGLShaders_Close();
 
@@ -900,7 +896,7 @@ void OGLShaders_Init()
 
 void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
         return;
 
     switch(su)
@@ -991,7 +987,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         case SU_CHROMAKEY:
             if(CurrentProgram && CurrentProgram->ChromaKeyEnabled != OpenGL.ChromaKey )
             {
-                LOGD(SHADER, "chroma key changed: %d\n", OpenGL.ChromaKey);
+                LOGD(SHADER|DEFAULT, "chroma key changed: %d\n", OpenGL.ChromaKey);
                 CurrentProgram = NULL;
             }
         break;
@@ -1048,7 +1044,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
 
 void OGLShaders_Close()
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
         return;
     OGLShaders_Disable();
     for(size_t i = 0; i < ExternPrograms.size(); ++i)
@@ -1065,7 +1061,7 @@ void OGLShaders_Close()
 
 void OGLShaders_Apply()
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
         return;
 
     if(!CurrentProgram || CurrentProgram->ActiveTMU != OpenGL.ActiveTMUs)
@@ -1096,7 +1092,7 @@ void OGLShaders_Apply()
 
 void OGLShaders_Disable()
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
         return;
     CurrentProgram = NULL;
     p_glUseProgramObjectARB(0);
@@ -1217,7 +1213,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
     if(program->UniformDirtyMask&(1<<SU_CHROMAKEYVALUE))
     {
         p_glUniform4fvARB(program->ChromaKey, 1, ChromaKey);
-        LOGD(SHADER, "shader %x chromakey: %x - %f %f %f %f\n", program->id, program->ChromaKey, ChromaKey.x, ChromaKey.y, ChromaKey.z, ChromaKey.w);
+        LOGD(SHADER|DEFAULT, "shader %x chromakey: %x - %f %f %f %f\n", program->id, program->ChromaKey, ChromaKey.x, ChromaKey.y, ChromaKey.z, ChromaKey.w);
     }
 
     if(program->UniformDirtyMask&(1<<SU_GAMMA))
@@ -1279,12 +1275,8 @@ const char lfb_fs_tex1[] =
 "void main() { \n"
 "   vec4 oColor = texture2D(tex0, texcoord0.xy); \n";
 
-const char lfb_fs_chromakey2x[] =
+const char lfb_fs_chromakey[] =
 "   float diff2 = dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
-"   if(diff2 <= 0.0001) discard; \n";
-
-const char lfb_fs_chromakey3x[] =
-"   float diff2 = dot(abs(oColor-chromakey), vec4(1.0,1.0,1.0,1.0)); \n"
 "   if(diff2 <= 0.0001) discard; \n";
 
 const char lfb_fs_end_gamma[] =
@@ -1333,13 +1325,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs);
 
         if(info[i].chromakey)
-        {
-            #ifdef GLIDE3
-            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey3x);
-            #else
-            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey2x);
-            #endif
-        }
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_chromakey);
 
         if(info[i].fog)
         {

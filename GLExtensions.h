@@ -34,7 +34,7 @@ struct GLExtensions
 {
     int     OGLVersion;
     int     MultiTexCount; //make it self contained
-    bool    ShaderSupported;
+    bool    ShaderEnabled;
     bool    MMXEnable;
 
     #define GLEXT_REF(n, r, t, d) FxBool _##n; //need a prefix to avoid conflict with GLEXT defined macros

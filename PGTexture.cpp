@@ -742,7 +742,7 @@ bool PGTexture::MakeReady( void )
 
     }//dirty
 
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
     {
         glMatrixMode(GL_TEXTURE);
         glLoadIdentity();
@@ -820,7 +820,7 @@ void PGTexture::Clear( void )
 
 void PGTexture::ChromakeyValue( GrColor_t valueARGB )
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
     {
         m_chromakey_value_8888_argb = valueARGB & 0x00ffffff;
         m_chromakey_value_565  = (FxU16)( ( valueARGB & 0x00F80000 ) >> 8 |
@@ -832,7 +832,7 @@ void PGTexture::ChromakeyValue( GrColor_t valueARGB )
 
 void PGTexture::ChromakeyMode( GrChromakeyMode_t mode )
 {
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
     {
         m_chromakey_mode = mode;
         m_table_dirty[GR_TEXTABLE_PALETTE] = true;

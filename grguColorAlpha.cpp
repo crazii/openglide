@@ -134,7 +134,7 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.State.ColorCombineOther       = other;
     Glide.State.ColorCombineInvert      = invert;
 
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         OGLShaders_UpdateUniform(SU_COLORCOMBINE);
     }
@@ -485,7 +485,7 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
     Glide.State.AlphaOther = other;
     Glide.State.AlphaInvert = invert;
 
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         OGLShaders_UpdateUniform(SU_ALPHACOMBINE);
     }
@@ -556,17 +556,17 @@ guAlphaSource( GrAlphaSource_t dwMode )
 FX_ENTRY void FX_CALL
 grChromakeyValue( GrColor_t value )
 {
-    LOGD(DONE|COLORS, "grChromakeyValue( 0x%X )\n", value );
-
     if(Glide.State.ChromakeyValue == value)
         return;
 
+    LOGD(DONE|COLORS, "grChromakeyValue( 0x%X )\n", value );
+
     RenderDrawPrimitives( );
 
-    OpenGL.ChromaColorARGB = ConvertColor2ARGB( value, Glide.State.ColorFormat);
+    OGLByteColor ChromaColorARGB = ConvertColor2ARGB( value, Glide.State.ColorFormat);
 
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-        Textures[i]->ChromakeyValue( OpenGL.ChromaColorARGB );
+        Textures[i]->ChromakeyValue( ChromaColorARGB );
 
     Glide.State.ChromakeyValue = value;
 
@@ -608,7 +608,7 @@ grGammaCorrectionValue( float value )
     OpenGL.GammaCorretion = (value != 1.0f);
 
 #if OG_SHADER_GAMMA_CORRECTION
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
         OGLShaders_UpdateUniform(SU_GAMMA);
     else
 #endif
@@ -631,7 +631,7 @@ guGammaCorrectionRGB( FxFloat red, FxFloat green, FxFloat blue )
     OpenGL.GammaCorretion = (red != 1.0f || green != 1.0f || blue != 1.0f);
 
 #if OG_SHADER_GAMMA_CORRECTION
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
         OGLShaders_UpdateUniform(SU_GAMMA);
     else
 #endif

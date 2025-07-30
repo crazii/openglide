@@ -272,7 +272,6 @@ struct OpenGLStruct
     GLfloat                 ZFar;
     GLfloat                 FogColor[ 4 ];
     float                   FogTable[ OPENGLFOGTABLESIZE ];
-    OGLByteColor            ChromaColorARGB;
     OGLStateT<GrFogMode_t>  Fog;
     OGLStateT<bool>         Blend;
     bool                    ColorTexture;

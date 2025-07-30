@@ -301,7 +301,7 @@ static FxBool LFB_LockRead(GrBuffer_t buffer, GrOriginLocation_t ori, void* dest
     bool flip = (ori == GR_ORIGIN_UPPER_LEFT);
     GLenum glbuffer = (buffer == GR_BUFFER_FRONTBUFFER ? GL_FRONT : GL_BACK);
 
-    if(!FmtMatch || !DimMatch || flip || GLExt.ShaderSupported || GLExt._GL_EXT_framebuffer_object)
+    if(!FmtMatch || !DimMatch || flip || GLExt.ShaderEnabled || GLExt._GL_EXT_framebuffer_object)
     {
         OGLFbo.ReadFrameBuffer(glbuffer, isDepth, flip);
         glBindTexture(GL_TEXTURE_2D, isDepth ? OGLFbo.ReadTextureDepth : OGLFbo.ReadTexture565);
@@ -637,7 +637,7 @@ void LFB_Open()
     glBindTexture(GL_TEXTURE_2D, OGLFbo.ReadTexture565);
     glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, Glide.WindowHeight, GL_RGB, OGLFbo.TextureType565, LFB_Backup );
 
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         LFB_UseShader = OG_LFB_SHADER && OGLShader_GenPrograms(LFB_Shaders, LFBShaderInfo, LFB_SHADER_COUNT, LFB_MAX_TEX);
 

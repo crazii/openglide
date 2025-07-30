@@ -357,6 +357,7 @@ void FinaliseOpenGLWindow( void)
 {
 
 #if HOOK_WNDPROC
+    //LOGD(INIT, "FinaliseOpenGLWindow hwnd=%x iswindow=%d, proc=%x %x\n", hWND, IsWindow(hWND), GetWindowLong(hWND, GWL_WNDPROC), WndProc);
     if(IsWindow(hWND))
     {
         if(hWND != testmode_wnd && GetWindowLong(hWND, GWL_WNDPROC) == (LONG)WndProc)
@@ -729,7 +730,7 @@ bool DeleteContext(GrContext_t context)
 
 int DeleteAllContexts()
 {
-#if HOOK_WNDPROC
+#if HOOK_WNDPROC && 0 //old wnd proc may not be restored, keep the list
     WndProcList.clear();
 #endif
 
@@ -859,9 +860,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     //recursion init check, WndProcLevelMap may be set to 0
     volatile int& sentinel = WndProcLevelMap[WM_USER+1];
     sentinel = 1;
-    WNDPROC wndproc = WndProcList[CLAMP(WndProcLevel, 0, WndProcList.size()-1)];
-    WNDPROC proc = (MessageBypass) ? DefWindowProc : wndproc;
-    //LOGD(INIT, "WndProc %x %x %x %x %x lvl %d msg %x\n", (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC), WndProc, wndproc, DefWindowProc, proc, WndProcLevel, uMsg);
+    WNDPROC oldwndproc = WndProcList[CLAMP(WndProcLevel, 0, WndProcList.size()-1)];
+    WNDPROC proc = (MessageBypass) ? DefWindowProc : oldwndproc;
+    LOGD(INIT, "WndProc %x %x %x %x %x lvl %d msg %x\n", (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC), WndProc, oldwndproc, DefWindowProc, proc, WndProcLevel, uMsg);
     ++WndProcLevel;
 
     if(uMsg == WM_WINDOWPOSCHANGING)

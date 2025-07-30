@@ -486,17 +486,17 @@ void GLEXT_LoadFunctions( void )
             GLExt._GL_ARB_shader_objects = FXFALSE;
             GLExt._GL_ARB_vertex_shader = FXFALSE;
             GLExt._GL_ARB_fragment_shader = FXFALSE;
-            GLExt.ShaderSupported = false;
+            GLExt.ShaderEnabled = false;
         }
         else
         {
-            GLExt.ShaderSupported = OG_ENABLE_SHADER;
+            GLExt.ShaderEnabled = OG_ENABLE_SHADER;
             if(!OG_ENABLE_SHADER)
                 LOGW(INIT, "shader supported but disabled in build.\n");
         }
     }
-    if(!GLExt.ShaderSupported)
-        LOGD(INIT, "shader not supported, texture & color & alpha combine may not work properly.\n");
+    if(!GLExt.ShaderEnabled)
+        LOGW(INIT, "shader not supported, texture & color & alpha combine may not work properly.\n");
 
     if(GLExt._GL_EXT_framebuffer_object)
     {

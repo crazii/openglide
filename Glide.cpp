@@ -219,7 +219,7 @@ void InitOpenGL( void )
     //always enable scissor tests, client may change clip region using grClipWindow
     glEnable(GL_SCISSOR_TEST);
    
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
 #ifdef GLIDE3
         p_glEnableVertexAttribArrayARB(SHADER3_ATTRIB_XY);
@@ -283,7 +283,7 @@ void InitOpenGL( void )
     glDepthRange(Glide.State.v3.depth_range[0] , Glide.State.v3.depth_range[1]);
     #endif
 
-    if(!GLExt.ShaderSupported)
+    if(!GLExt.ShaderEnabled)
     {
         ConvertColorF( Glide.State.FogColorValue, 
                 OpenGL.FogColor[ 0 ], 
@@ -340,7 +340,7 @@ void InitOpenGL( void )
     //re-bind textures, only needed on context switch
     for(int t = 0; t < OpenGL.ActiveTMUs; ++t)
     {
-        Textures[t]->Reset();
+        TexDB_TMU[t] = NULL;
         Textures[t]->MakeReady();
     }
 
@@ -390,7 +390,7 @@ void EnableGLTexture(int tmu, bool enable)
                 }
                 OpenGL.ActiveTMUBits[i] = true;
 
-                if(!GLExt.ShaderSupported)
+                if(!GLExt.ShaderEnabled)
                 {
                     //Note: the Glide combine functions are complicated and some cannot be emulated by fixed function pipline,
                     //here the easiest one (and probably mostly used one) is emulated.
@@ -526,7 +526,7 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        if(!GLExt.ShaderSupported || force_ignoreshaer) //temp fix for lfb
+        if(!GLExt.ShaderEnabled || force_ignoreshaer) //temp fix for lfb
         {
             glMatrixMode( GL_PROJECTION );
             glLoadIdentity();
@@ -558,7 +558,7 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
     }
     else
     {
-        if(!GLExt.ShaderSupported || force_ignoreshaer)
+        if(!GLExt.ShaderEnabled || force_ignoreshaer)
         {
             glMatrixMode( GL_PROJECTION );
             glLoadIdentity();

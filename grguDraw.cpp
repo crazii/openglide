@@ -24,7 +24,7 @@
 
 static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c, bool unsnap)
 {
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         #if RENDER_SHADER_BUFFER
         RenderAddPrimitives(GL_TRIANGLES, a, 1, unsnap );
@@ -54,7 +54,7 @@ static inline void _DrawTriangle(const GrVertex *a, const GrVertex *b, const GrV
 
 static inline void _DrawLine(const GrVertex* a, const GrVertex* b)
 {
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         #if RENDER_SHADER_BUFFER
         RenderAddPrimitives(GL_LINES, a, 1, true );
@@ -299,7 +299,7 @@ FX_ENTRY void FX_CALL
 grDrawVertexArray(FxU32 mode, FxU32 Count, const void *pointers[])
 {
     //LOGD(DRAW|GLIDE3X, "grDrawVertexArray %d %d %x\n", mode, Count, pointers);
-    if(GLExt.ShaderSupported)
+    if(GLExt.ShaderEnabled)
     {
         #if RENDER_SHADER_BUFFER
         if(mode == GR_TRIANGLES || mode == GR_LINES || mode == GR_POINTS)
