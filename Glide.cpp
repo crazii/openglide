@@ -338,10 +338,12 @@ void InitOpenGL( void )
     }
 
     //re-bind textures, only needed on context switch
-    for(int t = 0; t < OpenGL.ActiveTMUs; ++t)
+    for(int t = 0; t < OpenGL.MultiTextureTMUs; ++t)
     {
         TexDB_TMU[t] = NULL;
-        Textures[t]->MakeReady();
+        Textures[t]->InitSampler(); //re-bind sample object to tu
+        if(t < OpenGL.ActiveTMUs)
+            Textures[t]->MakeReady();
     }
 
     //force update grBufferClear's internal static

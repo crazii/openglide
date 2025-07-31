@@ -388,7 +388,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
 void FinaliseOpenGLWindow( void)
 {
-
+    LOGD(INIT, "FinaliseOpenGLWindow\n");
 #if HOOK_WNDPROC
     //LOGD(INIT, "FinaliseOpenGLWindow hwnd=%x iswindow=%d, proc=%x %x\n", hWND, IsWindow(hWND), GetWindowLong(hWND, GWL_WNDPROC), WndProcData->WindProcHook);
     if(IsWindow(hWND))
@@ -465,6 +465,8 @@ void FinaliseOpenGLWindow( void)
     EnumWindows(EnumNextWindowsProc, (LPARAM)cpid);
     LOGD(INIT, "\n");
 #endif
+
+    LOGD(INIT, "FinaliseOpenGLWindow done\n");
 }
 
 void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)

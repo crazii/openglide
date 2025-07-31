@@ -33,8 +33,6 @@ public:
         //user data, TexDB doesn't care
         mutable FxU32 hash;
         //NOTE: these are Glide enums, not OpenGL
-        mutable GrMipMapMode_t glide_mipmap_mode; //mipmap mode will affect the filtering
-        mutable FxBool glide_lodblend; //lod blend will affect the filtering
         mutable GrTextureClampMode_t glide_sclamp;
         mutable GrTextureClampMode_t glide_tclamp;
         mutable GrTextureFilterMode_t glide_minfilter;

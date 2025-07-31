@@ -183,14 +183,6 @@ grGlideShutdown( void )
 
     RenderFree( );
     
-    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
-    {
-        delete Textures[i];
-        Textures[i] = NULL;
-    }
-    delete TexDB_Instance;
-    TexDB_Instance = NULL;
-
     #ifdef GLIDE3
     GrContext_t context = (GrContext_t)GetContext();
     if(context)
@@ -199,6 +191,14 @@ grGlideShutdown( void )
     grSstWinClose( );
     #endif
     DeleteAllContexts();
+
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+    {
+        delete Textures[i];
+        Textures[i] = NULL;
+    }
+    delete TexDB_Instance;
+    TexDB_Instance = NULL;
 
 #if GLIDE3
     //dirty hack for NFS3 exit (probably WINE 10.7 only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
@@ -426,6 +426,7 @@ grSstWinOpen(   FxU hwnd,
     for(int k = 0; k < OpenGL.MultiTextureTMUs; ++k)
     {
         Textures[k]->Reset();
+        Textures[k]->InitSampler();
         //OpenGL_EnableTMU(k, false);
     }
     RenderReset(); //cleanup OGLRender states.
@@ -591,6 +592,9 @@ grSstWinClose( void )
     TexDB_Instance->Clear( );
     LFB_Close();
     OGLShaders_Close();
+
+    for(int k = 0; k < OpenGL.MultiTextureTMUs; ++k)
+        Textures[k]->DeinitSampler();
 
     FinaliseOpenGLWindow( ); //should be the last one being called
 

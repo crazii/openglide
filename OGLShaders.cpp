@@ -987,7 +987,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         case SU_CHROMAKEY:
             if(CurrentProgram && CurrentProgram->ChromaKeyEnabled != OpenGL.ChromaKey )
             {
-                LOGD(SHADER|DEFAULT, "chroma key changed: %d\n", OpenGL.ChromaKey);
+                LOGD(SHADER, "chroma key changed: %d\n", OpenGL.ChromaKey);
                 CurrentProgram = NULL;
             }
         break;
@@ -1213,7 +1213,7 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
     if(program->UniformDirtyMask&(1<<SU_CHROMAKEYVALUE))
     {
         p_glUniform4fvARB(program->ChromaKey, 1, ChromaKey);
-        LOGD(SHADER|DEFAULT, "shader %x chromakey: %x - %f %f %f %f\n", program->id, program->ChromaKey, ChromaKey.x, ChromaKey.y, ChromaKey.z, ChromaKey.w);
+        LOGD(SHADER, "shader %x chromakey: %x - %f %f %f %f\n", program->id, program->ChromaKey, ChromaKey.x, ChromaKey.y, ChromaKey.z, ChromaKey.w);
     }
 
     if(program->UniformDirtyMask&(1<<SU_GAMMA))

@@ -279,9 +279,7 @@ void TexDB_FilterClampChanger::setClampAndFilter(int tmu, const TexDB::Record* r
         r->glide_tclamp = Glide.State.TClampMode[tmu];
     }
 
-    bool mip_filter_changed = r->glide_mipmap_mode != Glide.State.MipMapMode[tmu] || r->glide_lodblend != Glide.State.LodBlend[tmu];
-
-    if(r->glide_minfilter != Glide.State.MinFilterMode[tmu] || mip_filter_changed)
+    if(r->glide_minfilter != Glide.State.MinFilterMode[tmu])
     {
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[tmu] );
         r->glide_minfilter = Glide.State.MinFilterMode[tmu];
@@ -290,12 +288,6 @@ void TexDB_FilterClampChanger::setClampAndFilter(int tmu, const TexDB::Record* r
     {
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[tmu] );
         r->glide_magfilter = Glide.State.MagFilterMode[tmu];
-    }
-    
-    if(mip_filter_changed)
-    {
-        r->glide_mipmap_mode = Glide.State.MipMapMode[tmu];
-        r->glide_lodblend = Glide.State.LodBlend[tmu];
     }
 }
 

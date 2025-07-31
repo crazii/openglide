@@ -242,6 +242,9 @@ grTexClampMode( GrChipID_t tmu,
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
     }
+
+    Textures[tmu]->UpdateSampler();
+
     LOGD(GLIDE_DEBUG, "grTexClampMode" );
 }
 
@@ -315,6 +318,8 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_BILINEAR:         OpenGL.MagFilterMode[tmu] = GL_LINEAR;       break;
     }
 
+    Textures[tmu]->UpdateSampler();
+    
     LOGD(GLIDE_DEBUG, "grTexFilterMode" );
 }
 

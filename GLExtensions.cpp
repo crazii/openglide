@@ -136,6 +136,11 @@ PFNGLBINDRENDERBUFFEREXTPROC p_glBindRenderbufferEXT = NULL;
 PFNGLRENDERBUFFERSTORAGEEXTPROC p_glRenderbufferStorageEXT = NULL;
 PFNGLFRAMEBUFFERRENDERBUFFEREXTPROC p_glFramebufferRenderbufferEXT = NULL;
 
+PFNGLGENSAMPLERSPROC p_glGenSamplers = NULL;
+PFNGLDELETESAMPLERSPROC p_glDeleteSamplers = NULL;
+PFNGLBINDSAMPLERPROC p_glBindSampler = NULL;
+PFNGLSAMPLERPARAMETERIPROC p_glSamplerParameteri = NULL;
+
 // Declarations
 void GLEXT_LoadFunctions( void );
 
@@ -523,6 +528,19 @@ void GLEXT_LoadFunctions( void )
         {
             LOGE(INIT, "canno get proc addr for FBO functions.\n");
             GLExt._GL_EXT_framebuffer_object = FXFALSE;
+        }
+    }
+
+    if(GLExt._GL_ARB_sampler_objects)
+    {
+        p_glGenSamplers = (PFNGLGENSAMPLERSPROC)OGLGetProcAddress("glGenSamplers");
+        p_glDeleteSamplers = (PFNGLDELETESAMPLERSPROC)OGLGetProcAddress("glDeleteSamplers");
+        p_glBindSampler = (PFNGLBINDSAMPLERPROC)OGLGetProcAddress("glBindSampler");
+        p_glSamplerParameteri = (PFNGLSAMPLERPARAMETERIPROC)OGLGetProcAddress("glSamplerParameteri");
+        if(!p_glGenSamplers || !p_glDeleteSamplers || !p_glBindSampler || !p_glSamplerParameteri)
+        {
+            LOGE(INIT, "canno get proc addr for sampler functions.\n");
+            GLExt._GL_ARB_sampler_objects = FXFALSE;
         }
     }
 

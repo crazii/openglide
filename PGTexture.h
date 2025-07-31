@@ -17,17 +17,10 @@
 #include "TexDB.h"
 #include "openglide_config.h" //make this header self contained.
 #include "OGLTables.h"
+#include "GLExtensions.h"
 
 class PGTexture  
 {
-    struct TexValues
-    {
-        GrLOD_t lod;
-        FxU32 width;
-        FxU32 height;
-        FxU32 nPixels;
-    };
-
 public:
     #ifdef GLIDE3
     static
@@ -50,6 +43,9 @@ public:
     void DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info );
     void DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info, int start, int end );
     void ApplyClampFilterChanges(); //apply Glide state changes to current texture,
+    void InitSampler();
+    void DeinitSampler();
+    void UpdateSamplerImpl();
 
     static inline FxU32 MipMapMemRequired( GrLOD_t lod, GrAspectRatio_t aspectRatio, 
                                     GrTextureFormat_t format )
@@ -108,6 +104,7 @@ public:
             m_hAspect = m_hAspectBackup;
         }
     }
+    inline void UpdateSampler() {if(GLExt._GL_ARB_sampler_objects) UpdateSamplerImpl();}
 
     PGTexture( GrChipID_t tmu, TexDB* db );
     virtual ~PGTexture();
@@ -130,6 +127,14 @@ public:
 
 protected:
     void UpdateTableHash( GrTexTable_t type );
+
+    struct TexValues
+    {
+        GrLOD_t lod;
+        FxU32 width;
+        FxU32 height;
+        FxU32 nPixels;
+    };
     inline void GetTexValues( TexValues *tval );
 
     GrChipID_t      m_tmu;
@@ -149,6 +154,17 @@ protected:
     FxU32           m_size;
     FxU32           m_tmu_startaddr;
     FxU32           m_tmu_endaddr;
+
+    //sampler data
+    struct Sampler
+    {
+        GrTextureClampMode_t glide_sclamp;
+        GrTextureClampMode_t glide_tclamp;
+        GrTextureFilterMode_t glide_minfilter;
+        GrTextureFilterMode_t glide_magfilter;
+        GLuint        glsampler;
+    }m_sampler;
+
 #ifndef GLIDE3
     bool            m_table_dirty[3];
     FxU32           m_table_hash[3];
