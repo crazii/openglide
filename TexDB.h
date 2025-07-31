@@ -40,6 +40,9 @@ public:
         mutable GrTextureFilterMode_t glide_minfilter;
         mutable GrTextureFilterMode_t glide_magfilter;
         mutable FxU32 mip_dirty_mask;
+        DATA_ALIGN(16) mutable FxU8 userdata[128];
+        typedef void (*USER_DATA_CLEANUP)(const Record* r);
+        mutable USER_DATA_CLEANUP userdata_cleanup_fn;
 
     private:
         Record();

@@ -39,4 +39,6 @@
 //only download mip0 and use HW generate mipmaps. helps with debug tex memories (overlaps)
 #define OG_TEX_MIP0ONLY         0
 
+#define OG_TEX_PALETTE_CACHE   1
+
 #endif

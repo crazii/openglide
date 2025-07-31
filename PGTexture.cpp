@@ -15,6 +15,11 @@
 #include "GLExtensions.h"
 #include "FormatConversion.h"
 #include "comppb.h" //TODO: license issue (GPL vs LGPL)
+#undef min
+#undef max
+#include <map>
+
+using namespace std;
 
 #define OGL_LOAD_CREATE_TEXTURE( compnum, compformat, comptype, texdata )   \
     {                                                                       \
@@ -89,6 +94,53 @@ static void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
 
         glTexImage2D( GL_TEXTURE_2D, lod, GL_COLOR_INDEX8_EXT, mmwidth, mmheight, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, buf );
     }
+}
+
+typedef std::map<FxU32, GLuint> PaletteMap; //hash to gl tex
+
+static void cleanPaletteCache(const TexDB::Record* r)
+{
+    assert(r->userdata_cleanup_fn == cleanPaletteCache);
+
+    PaletteMap* pm = (PaletteMap*)r->userdata;
+    for(PaletteMap::iterator i = pm->begin(); i != pm->end(); ++i)
+    {
+        if(i->second != r->texNum)
+            glDeleteTextures(1, &i->second);
+    }
+    pm->~PaletteMap();
+}
+
+static void initPaletteCache(const TexDB::Record* r, FxU32 hash)
+{
+    assert(sizeof(r->userdata) <= sizeof(PaletteMap));
+    new (r->userdata) PaletteMap(); //placement new
+    PaletteMap* pm = (PaletteMap*)r->userdata;
+    //add initial entry
+    (*pm)[hash] = r->texNum;
+
+    r->userdata_cleanup_fn = cleanPaletteCache;
+}
+
+static void updatePaletteCache(const TexDB::Record* r, FxU32 hash)
+{
+    assert(r->userdata_cleanup_fn == cleanPaletteCache);
+    PaletteMap* pm = (PaletteMap*)r->userdata;
+    GLuint& tex = (*pm)[hash];
+    if(!tex)
+    {
+        glGenTextures(1, &tex);
+        r->glide_mipmap_mode = 0xFF;
+        r->glide_lodblend = 0xFF;
+        r->glide_sclamp = 0xFF;
+        r->glide_tclamp = 0xFF;
+        r->glide_minfilter = 0xFF;
+        r->glide_magfilter = 0xFF;
+    }
+    else
+        LOGD(TEXTURE, "re-use palette cache tex %d\n", tex);
+    //dirty hack
+    const_cast<TexDB::Record*>(r)->texNum = tex;
 }
 
 PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
@@ -521,6 +573,11 @@ bool PGTexture::MakeReady( void )
         r->glide_tclamp = 0xFF;
         r->glide_minfilter = 0xFF;
         r->glide_magfilter = 0xFF;
+
+#if OG_TEX_PALETTE_CACHE
+        if(table_index != -1 && (!GLExt._GL_EXT_paletted_texture || m_info.format != GR_TEXFMT_P_8))
+            initPaletteCache(r, hash);
+#endif
         
         glBindTexture( GL_TEXTURE_2D, r->texNum );
 
@@ -534,7 +591,13 @@ bool PGTexture::MakeReady( void )
             LOGD(TEXTURE, "skip auto mipmap for texture %d, f=%x a=%x llod=%d slod=%x\n", r->texNum, r->info.format, m_startAddress, r->info.largeLod, r->info.smallLod);
     }
     else
+    {
+#if OG_TEX_PALETTE_CACHE
+        if(table_index != -1 && (!GLExt._GL_EXT_paletted_texture || m_info.format != GR_TEXFMT_P_8))
+            updatePaletteCache(r, hash);
+#endif
         glBindTexture( GL_TEXTURE_2D, r->texNum );
+    }
 
     //LOGD(TEXTURE, "bind texture: %d\n", r->texNum);
 
@@ -728,8 +791,8 @@ bool PGTexture::MakeReady( void )
 
             data += MipMapMemRequired(lod, m_info.aspectRatio, m_info.format);
             ++texVals.lod;
-            texVals.width = max(1, texVals.width/2);
-            texVals.height = max(1, texVals.height/2);
+            texVals.width = max(1U, texVals.width/2);
+            texVals.height = max(1U, texVals.height/2);
             lastpixels = texVals.nPixels;
             texVals.nPixels = texVals.width * texVals.height;
             r->mip_dirty_mask &= ~(1<<lod);

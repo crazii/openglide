@@ -13,7 +13,7 @@
 #define __PLATFORM_H__
 
 
-#ifdef _MSC_VER
+#ifdef _MSC_VER //MSVC6
 #pragma warning(disable:4244) //double to float
 #define snprintf _snprintf //note: always use size-1 for legacy vc6 compatibility
 #define ThreadLocal __declspec(thread)
@@ -35,6 +35,8 @@ static inline int BSR(int v)
 
 #define static_assert(exp) extern char neg_index[(exp)?1:-1]
 
+#define DATA_ALIGN(n) __declspec(align(n))
+
 #endif//_MSC_VER
 
 
@@ -50,6 +52,8 @@ static inline int BSR(int v)
 #define BSF __builtin_ctzll
 #define BSR __builtin_clzll
 #endif
+
+#define DATA_ALIGN(n) alignas(16) //C++11
 
 #endif//__GNUC__
 

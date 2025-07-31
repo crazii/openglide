@@ -241,16 +241,21 @@ TexDB::Record::Record( )
 {
     //assert(GetContext()); //the context is garuanteed from outside, grTexDownloadMipmap*, PGTexture::MakeReady.
     glGenTextures( 1, &texNum );
+    userdata_cleanup_fn = NULL;
 }
 
 TexDB::Record::Record(FxU32 addr)
 {
     startAddress = addr;
     texNum = 0;
+    userdata_cleanup_fn = NULL;
 }
 
 TexDB::Record::~Record( void )
 {
+    if(userdata_cleanup_fn)
+        userdata_cleanup_fn(this);
+
     if(texNum)
     {
         //assert(GetContext());
