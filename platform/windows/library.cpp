@@ -207,7 +207,7 @@ static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iM
 
 static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
 {
-    LOGD(INIT, "GetClientRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    //LOGD(INIT, "GetClientRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
     if(hwnd == GetHWND())
     {
         rect->left = 0;

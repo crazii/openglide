@@ -25,11 +25,15 @@
 #include "GLExtensions.h"
 #include "platform/window.h"
 #include "platform/openglext.h"
+#include <memoryapi.h>
+
 
 //create window for CREATE_WINDOW_TESTINGMODE
 //otherwise might crash on client quaility settings switching.
 #define CREATE_TESTWINDOW 1
 #define HOOK_WNDPROC 1
+#define PERSIST_WNDPROC 1 //keep wndproc in memory after unloading, incase wndproc is referenced by clients.
+#define PERSIST_WNDPROC_SIZE 4096
 #define SHARED_CONTEXT 1
 
 //after hooking ChangeDisplaySettings, some client didn't/failed to bring its window to foreground, do it manually:
@@ -87,10 +91,15 @@ static HWND oldActiveWnd;
 static HWND testmode_wnd;
 
 #if HOOK_WNDPROC
-static int  WndProcLevelMap[WM_USER+2]; //prevent recursion. client may override wndproc and after that it will be overrided by InitialiseOpenGLWindow again
-static BOOL MessageBypass;
-static std::vector<WNDPROC> WndProcList;
-LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+struct WNDPROCDATA
+{
+    HWND    hwnd;
+    WNDPROC WindProcHook;
+    WNDPROC OldWndProc;
+    LONG Addr;
+};
+WNDPROCDATA* WndProcData;
+static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 #endif
 
 #if FOREGROUND_FIXUP
@@ -288,32 +297,52 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     #endif
 
 #if HOOK_WNDPROC
+    if(!WndProcData)
+    {
+        WndProcData = (WNDPROCDATA*)VirtualAlloc(NULL, PERSIST_WNDPROC_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        DWORD dummy;
+        VirtualProtect(WndProcData, PERSIST_WNDPROC_SIZE, PAGE_EXECUTE_READWRITE, &dummy);
+#if PERSIST_WNDPROC
+        WndProcData->WindProcHook = (WNDPROC)ALIGN(((FxU)WndProcData + sizeof(WNDPROCDATA)),64);
+        unsigned char* bytes = (unsigned char*)WndProcData->WindProcHook;
+        //abs indrect jmp to [WndProcData->Add]
+        *(bytes++) = 0xFF;
+        *(bytes++) = 0x25;
+        *(LONG*)(bytes) = (LONG)&WndProcData->Addr;
+        WndProcData->Addr = (LONG)WndProc;
+#else
+        WndProcData->WindProcHook = WndProc;
+#endif
+    }
+
+    LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
+    WNDPROC oldWndProc = NULL;
     if(hwnd != testmode_wnd && full_screen != 1
         //&& resolution != 0
-        && GetWindowLong(hwnd, GWL_WNDPROC) != (LONG)WndProc
+        && GetWindowLong(hwnd, GWL_WNDPROC) != (LONG)WndProcData->WindProcHook
         )
     {
-        WNDPROC oldWndProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProc);
-        if(WndProcList.size() == 0)
-            WndProcList.reserve(256);
-        WndProcList.push_back(NULL);
-        memmove(&WndProcList[0]+1, &WndProcList[0], (WndProcList.size()-1)*sizeof(WNDPROC));
-        WndProcList[0] = oldWndProc;
-        LOGD(INIT, "old wnd proc: ");
-        for(int i = 0; i < WndProcList.size(); ++i)
-            LOGD(INIT, "%x ", WndProcList[i]);
-        LOGD(INIT, "\n");
-        memset(WndProcLevelMap, 0, sizeof(WndProcLevelMap));
+        oldWndProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcData->WindProcHook);
+        if(WndProcData->hwnd != hwnd)
+        {
+            WndProcData->OldWndProc = oldWndProc;
+            LOGD(INIT, "old wndproc: %x\n", oldWndProc);
+            WndProcData->hwnd = hwnd;
+            oldWndProc = NULL;
+        }
+        else
+            assert(WndProcData->OldWndProc);
     }
-#endif
+#endif //HOOK_WNDPROC
 
     //process message to make window changes immediately
     if(curentThread)
     {
+        WNDPROC OldWndProc = WndProcData->OldWndProc;
         int safecount = HOOK_WNDPROC ? 0x7FFFFFFF : 256; //msg queue never empty in WINE?
         MSG msg;
         #if HOOK_WNDPROC
-        MessageBypass = TRUE; //some client use SHOW event to initiate sstWinOpen, set flag to skip recursion
+        WndProcData->OldWndProc = DefWindowProc; //some client use SHOW event to initiate sstWinOpen, set flag to skip recursion
         ShowWindow(hwnd, SW_HIDE);
         while(PeekMessage(&msg, hwnd, 0, 0, PM_REMOVE) && (--safecount > 0))
         {
@@ -337,8 +366,12 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
         SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, 
             SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW|SWP_NOMOVE|SWP_NOSIZE);
+
         #if HOOK_WNDPROC
-        MessageBypass = FALSE;
+        WndProcData->OldWndProc = OldWndProc;
+        //disable recursion
+        if(oldWndProc)
+            SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldWndProc);
         #endif
     }
     
@@ -357,15 +390,27 @@ void FinaliseOpenGLWindow( void)
 {
 
 #if HOOK_WNDPROC
-    //LOGD(INIT, "FinaliseOpenGLWindow hwnd=%x iswindow=%d, proc=%x %x\n", hWND, IsWindow(hWND), GetWindowLong(hWND, GWL_WNDPROC), WndProc);
+    //LOGD(INIT, "FinaliseOpenGLWindow hwnd=%x iswindow=%d, proc=%x %x\n", hWND, IsWindow(hWND), GetWindowLong(hWND, GWL_WNDPROC), WndProcData->WindProcHook);
     if(IsWindow(hWND))
     {
-        if(hWND != testmode_wnd && GetWindowLong(hWND, GWL_WNDPROC) == (LONG)WndProc)
+        if(hWND != testmode_wnd)
         {
-            LOGD(INIT, "restore window proc %x\n", WndProcList[0]);
-            SetWindowLong(hWND, GWL_WNDPROC, (LONG)WndProcList[0]);
-            WndProcList.clear();
+            LONG curWndProc = GetWindowLong(hWND, GWL_WNDPROC);
+            if(curWndProc == (LONG)WndProcData->WindProcHook)
+            {
+                LOGD(INIT, "restore window proc %x\n", WndProcData->OldWndProc);
+                SetWindowLong(hWND, GWL_WNDPROC, (LONG)WndProcData->OldWndProc);
+                WndProcData->hwnd = NULL;
+                WndProcData->OldWndProc = NULL;
+            }
+            else
+                LOGD(INIT, "skip restore window proc: %x, cur=%x\n", WndProcData->OldWndProc, curWndProc);
         }
+    }
+    else
+    {
+        WndProcData->hwnd = NULL;
+        WndProcData->OldWndProc = NULL;
     }
 #endif
 
@@ -730,9 +775,22 @@ bool DeleteContext(GrContext_t context)
 
 int DeleteAllContexts()
 {
-#if HOOK_WNDPROC && 0 //old wnd proc may not be restored, keep the list
-    WndProcList.clear();
-#endif
+#if HOOK_WNDPROC
+    if(!WndProcData->hwnd 
+        || (IsWindow(WndProcData->hwnd) && GetWindowLong(WndProcData->hwnd, GWL_WNDPROC) == (LONG)WndProcData->WindProcHook))
+    {
+        if(IsWindow(WndProcData->hwnd))
+            SetWindowLong(WndProcData->hwnd, GWL_WNDPROC, (LONG)WndProcData->OldWndProc);
+        LOGD(INIT, "free windproc data\n");
+        VirtualFree(WndProcData, PERSIST_WNDPROC_SIZE, MEM_DECOMMIT|MEM_RELEASE);
+        WndProcData = NULL;
+    }
+    else
+    {
+        LOGD(INIT, "keep windproc data\n");
+        WndProcData->Addr = (LONG)WndProcData->OldWndProc;
+    }
+#endif //HOOK_WNDPROC
 
     int count = (int)context_list.size();
 
@@ -741,6 +799,8 @@ int DeleteAllContexts()
     for(ContextList::iterator i = context_list.begin(); i != context_list.end(); ++i)
     {
         LOGD(INIT, "%x ", *i);
+        if(wglGetCurrentContext() == *i)
+            wglMakeCurrent(NULL, NULL);
         wglDeleteContext(*i);
     }
     LOGD(INIT, "\n");
@@ -851,19 +911,16 @@ FxBool MakeCurrent()
 
 
 #if HOOK_WNDPROC
-LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+
+static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    BOOL calldef = TRUE;
+    WNDPROCDATA* wndprocdata = WndProcData;
+    BOOL chain = TRUE;
     LRESULT ret;
 
-    int& WndProcLevel = uMsg < WM_USER ? WndProcLevelMap[uMsg] : WndProcLevelMap[WM_USER];
-    //recursion init check, WndProcLevelMap may be set to 0
-    volatile int& sentinel = WndProcLevelMap[WM_USER+1];
-    sentinel = 1;
-    WNDPROC oldwndproc = WndProcList[CLAMP(WndProcLevel, 0, WndProcList.size()-1)];
-    WNDPROC proc = (MessageBypass) ? DefWindowProc : oldwndproc;
-    LOGD(INIT, "WndProc %x %x %x %x %x lvl %d msg %x\n", (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC), WndProc, oldwndproc, DefWindowProc, proc, WndProcLevel, uMsg);
-    ++WndProcLevel;
+    WNDPROC oldwndproc = wndprocdata->OldWndProc;
+    WNDPROC curproc = (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC);
+    //LOGD(INIT, "WndProc %x %x %x %x msg %x\n", curproc, wndprocdata->WindProcHook, oldwndproc, DefWindowProc, uMsg);
 
     if(uMsg == WM_WINDOWPOSCHANGING)
     {
@@ -871,49 +928,42 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         wps->flags |= SWP_NOMOVE | SWP_NOSIZE;
         //wps->flags &= ~(SWP_FRAMECHANGED|SWP_DRAWFRAME);
         ret = 0;
-        calldef = FALSE;
+        chain = FALSE;
     }
     #if 1
     else if(uMsg == WM_CLOSE)
     {
-        LOGD(INIT, "WM_CLOSE\n", uMsg);
-        ret = CallWindowProc(proc, hwnd, uMsg, wParam, lParam);
-        if((WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC) == WndProc)
+        //LOGD(INIT, "WM_CLOSE\n", uMsg);
+        ret = CallWindowProc(oldwndproc, hwnd, uMsg, wParam, lParam);
+        if(curproc == wndprocdata->WindProcHook)
         {
-            LOGD(INIT, "restore window proc %x\n", WndProcList[0]);
-            SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcList[0]);
-            WndProcList.clear();
+            //LOGD(INIT, "restore window proc %x\n", oldwndproc);
+            SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldwndproc);
         }
-        calldef = FALSE;
+        chain = FALSE;
     }
     #endif
     else if(uMsg == WM_SHOWWINDOW)
     {
         LOGD(INIT, "WM_SHOWWINDOW %d\n", wParam);
 
-        ret = CallWindowProc(proc, hwnd, uMsg, wParam, lParam);
-        if(!MessageBypass && !wParam 
-            && (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC) == WndProc
+        ret = CallWindowProc(oldwndproc, hwnd, uMsg, wParam, lParam);
+        if(oldwndproc != DefWindowProc && !wParam 
+            && curproc == wndprocdata->WindProcHook
         )
         {
-            LOGD(INIT, "restore window proc %x\n", WndProcList[0]);
-            SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcList[0]);
-            WndProcList.clear();
+            //LOGD(INIT, "restore window proc %x\n", oldwndproc);
+            SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldwndproc);
         }
-        calldef = FALSE;
+        chain = FALSE;
     }
 
-    if(calldef)
-        ret = CallWindowProc(proc, hwnd, uMsg, wParam, lParam);
-
-    if(sentinel)
-    {
-        --WndProcLevel;
-        sentinel = 0;
-    }
+    if(chain)
+        ret = CallWindowProc(oldwndproc, hwnd, uMsg, wParam, lParam);
     return ret;
 }
-#endif
+
+#endif //HOOK_WNDPROC
 
 #if FOREGROUND_FIXUP
 BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
