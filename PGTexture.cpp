@@ -100,6 +100,7 @@ typedef std::map<FxU32, GLuint> PaletteMap; //hash to gl tex
 
 static void cleanPaletteCache(const TexDB::Record* r)
 {
+    LOGD(TEXTURE, "texture clean palette\n", sizeof(r->userdata), sizeof(PaletteMap));
     assert(r->userdata_cleanup_fn == cleanPaletteCache);
 
     PaletteMap* pm = (PaletteMap*)r->userdata;
@@ -113,7 +114,8 @@ static void cleanPaletteCache(const TexDB::Record* r)
 
 static void initPaletteCache(const TexDB::Record* r, FxU32 hash)
 {
-    assert(sizeof(r->userdata) <= sizeof(PaletteMap));
+    LOGD(TEXTURE, "texture init palette: %d %d\n", sizeof(r->userdata), sizeof(PaletteMap));
+    assert(sizeof(PaletteMap) <= sizeof(r->userdata));
     new (r->userdata) PaletteMap(); //placement new
     PaletteMap* pm = (PaletteMap*)r->userdata;
     //add initial entry

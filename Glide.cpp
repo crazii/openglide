@@ -341,7 +341,7 @@ void InitOpenGL( void )
     for(int t = 0; t < OpenGL.MultiTextureTMUs; ++t)
     {
         TexDB_TMU[t] = NULL;
-        Textures[t]->InitSampler(); //re-bind sample object to tu
+        Textures[t]->InitSampler(); //re-bind sampler object to tu
         if(t < OpenGL.ActiveTMUs)
             Textures[t]->MakeReady();
     }

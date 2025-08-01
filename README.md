@@ -5,7 +5,7 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
 
 1. Maintainance and engineering: improve logging/configs/glextensions.
 2. Glide improvement:
-    - Client threading support.
+    - Client threading support (multi-contexts).
     - Windowed & Fullscreen mode with scale methods.
     - VSync.
     - Compeleting features and bugfixes (WIP).
@@ -13,12 +13,12 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
         - TMU improvements (2 TMUs tested)
         - Optimizations (WIP)
         - Glide3x (testing)
-        - Alpha/color/texture Combine functions (planned)
+        - Alpha/color/texture Combine functions (full emulation done through Shaders)
         - LFB improvements (testing)
         - Napalm (WIP)
-        - Shaders (WIP)
+        - Shaders
 
-The code still uses OpenGL 1.1 with extensions to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
+Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:
 
 ``
@@ -37,3 +37,24 @@ There are 4 build scripts to help with the build: `build2x_mingw.sh` to build gl
 
 Note that the current focus is the win32 build and the modifications are tested in WINE, so the linux build is broken now, but will be fixed.
 
+## Install and Configs
+For 32bit windows, copy the ``glide2x.dll`` and ``glide3x.dll`` to ``C:\Windows\System32\``, for 64bit windows, the folder is ``C:\Windows\SysWOW64``.
+The config file is OpenGlide.ini, on windows, it should be generated at ``C:\Users\%USERNAME%\AppData\Local\OpenGlide.ini``, after the first time you use Openglide to run 3dfx games. Please read the comments in the ini file before modify it.  
+An installation program and a GUI config tool is planned so that you do not need to modify the ini file directly.
+
+## Napalm
+Napalm emulation (Voodoo 4/5) have advanced features, i.e. up to 2048x2048 texture size, 32bpp RGBA textures, DXT textures, FXT1 textures etc.  
+To enable Napam, the ``glide.TMUs`` in openglide.ini needs to be set to 3 or 4. (3 is recommended, as 4 is not recognized for some games and cause them to use 1 TMU).  
+The current state of Napalm emulation is incomplete and needs more testing.
+
+## Diablo II Hi-resolution
+Although Openglide is not a D2 dedicated wrapper, it supports high-res for Diablo II. Unlike D2DX, the hi-res feature is not builtin, so to enable hi-res, you need:  
+* PlugY (http://plugy.free.fr/en/index.html)
+* SGD2FreeRes (https://github.com/mir-diablo-ii-tools/SlashGaming-Diablo-II-Free-Resolution/releases)
+* Copy PlugY files and SGD2FreeRes.dll, to Diablo II folder, ``the glide3x.dll is also needed to be copied to Diablo II folder``, as SGD2FreeRes only recoginze it in local folder.
+* Edit PlugY.ini, set ``DllToLoad=SGD2FreeRes.dll`` in ``[GENERAL]`` section
+* An optional pre-created ``SGD2FreeResolution.json``, or run ``PlugY.exe -3dfx`` with the modified ini for the first time and exit, the json file will be created automatically.
+* Edit ``SGD2FreeResolution.json``, add you custom resolutions in the ``Ingame Resolutions``, the recommended resolution is "1280x720"  
+
+Note that the resolution is treated as game resolution, and Openglide may still changes display modes with proper scales, i.e. windowed/full screen modes, based on OpenGlide.ini.  
+Diablo II is known for its bugs with 2 TMUs, however, you don't need change ``glide.TMUs=1``, it is internally handled.
