@@ -756,7 +756,7 @@ void LFB_PostProcess(FxBool frameCleared)
     //LOGD(LFB, "LFB_PostProcess save states %d\n", LFBLockstate.lockcount);
 
     if(GLExt._GL_ARB_sampler_objects)
-        p_glBindSampler(0, 0);
+        p_glBindSampler(0, 0); //use texture sampler states
 
     //disable gamma correction for non-fullscreen rendering, otherwise the gamma correction is performed multiple times and
     //accumulated, making colors brighter each frame.
@@ -919,6 +919,7 @@ grLfbLock( GrLock_t dwType,
 
     if(GLExt._GL_ARB_sampler_objects)
     {
+        //use texture sampler states
         p_glBindSampler(0, 0);
         p_glBindSampler(1, 0);
     }
@@ -980,9 +981,9 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
     {
         LFBWriteModes[LFB_CurrrentWriteMode]->WriteUnlock_Shader();
 
-        mins = mint = 0.5f;
-        maxs = (float)Glide.WindowWidth - 0.5f;
-        maxt = (float)Glide.WindowHeight - 0.5f;
+        mins = mint = 0;
+        maxs = (float)Glide.WindowWidth;
+        maxt = (float)Glide.WindowHeight;
         minx = miny = 0;
         maxx = Glide.WindowWidth;
         maxy = Glide.WindowHeight;

@@ -32,11 +32,10 @@ public:
 
         //user data, TexDB doesn't care
         mutable FxU32 hash;
-        //NOTE: these are Glide enums, not OpenGL
-        mutable GrTextureClampMode_t glide_sclamp;
-        mutable GrTextureClampMode_t glide_tclamp;
-        mutable GrTextureFilterMode_t glide_minfilter;
-        mutable GrTextureFilterMode_t glide_magfilter;
+        mutable GLenum gl_sclamp;
+        mutable GLenum gl_tclamp;
+        mutable GLenum gl_minfilter;
+        mutable GLenum gl_magfilter;
         mutable FxU32 mip_dirty_mask;
         DATA_ALIGN(16) mutable FxU8 userdata[128];
         typedef void (*USER_DATA_CLEANUP)(const Record* r);

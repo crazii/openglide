@@ -245,8 +245,9 @@ public:
 
             p_glGenRenderbuffersEXT(1, &m_MSAADepth);
             p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_MSAADepth);
-            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtDepth, TextureWidth, TextureHeight); // Or GL_DEPTH24_STENCIL8 for depth/stencil
+            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtDepth, TextureWidth, TextureHeight);
             p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_MSAADepth);
+            LOGD(LFB, "MSAA samples: %d, fbo=%d\n", m_MSAA, m_MSAAFBO);
         }
         else
         {
@@ -470,7 +471,7 @@ public:
         {
             GLint prev = 0;
             glGetIntegerv(GL_FRAMEBUFFER_BINDING_EXT, &prev);
-            LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer. fbo=%d %d, mode=%x\n", prev, m_FBO, m_DrawBufferMode);
+            LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer. fbo=%d, %d %d, mode=%x\n", prev, m_FBO, m_MSAAFBO, m_DrawBufferMode);
             assert(prev == m_FBO || prev == m_MSAAFBO);
             ResolveMSAA();
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
@@ -537,10 +538,11 @@ private:
     {
         if(m_MSAAFBO)
         {
+            LOGD(LFB, "MSAA resolve\n");
             p_glBindFramebufferEXT(GL_READ_FRAMEBUFFER_EXT, m_MSAAFBO);
             p_glBindFramebufferEXT(GL_DRAW_FRAMEBUFFER, m_FBO);
-            p_glBlitFramebufferEXT(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight,
-                OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+            p_glBlitFramebufferEXT(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX+OpenGL.ViewWidth, OpenGL.ViewOffsetY+OpenGL.ViewHeight,
+                OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX+OpenGL.ViewWidth, OpenGL.ViewOffsetY+OpenGL.ViewHeight, GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         }
     }
 

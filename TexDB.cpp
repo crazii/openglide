@@ -268,26 +268,26 @@ TexDB::Record::~Record( void )
 //assume r->texNum is already bound
 void TexDB_FilterClampChanger::setClampAndFilter(int tmu, const TexDB::Record* r)
 {
-    if(r->glide_sclamp != Glide.State.SClampMode[tmu])
+    if(r->gl_sclamp != OpenGL.SClampMode[tmu])
     {
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[tmu] );
-        r->glide_sclamp = Glide.State.SClampMode[tmu];
+        r->gl_sclamp = OpenGL.SClampMode[tmu];
     }
-    if(r->glide_tclamp != Glide.State.TClampMode[tmu])
+    if(r->gl_tclamp != OpenGL.TClampMode[tmu])
     {
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[tmu] );
-        r->glide_tclamp = Glide.State.TClampMode[tmu];
+        r->gl_tclamp = OpenGL.TClampMode[tmu];
     }
 
-    if(r->glide_minfilter != Glide.State.MinFilterMode[tmu])
+    if(r->gl_minfilter != OpenGL.MinFilterMode[tmu])
     {
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, OpenGL.MinFilterMode[tmu] );
-        r->glide_minfilter = Glide.State.MinFilterMode[tmu];
+        r->gl_minfilter = OpenGL.MinFilterMode[tmu];
     }
-    if(r->glide_magfilter != Glide.State.MagFilterMode[tmu])
+    if(r->gl_magfilter != OpenGL.MagFilterMode[tmu])
     {
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, OpenGL.MagFilterMode[tmu] );
-        r->glide_magfilter = Glide.State.MagFilterMode[tmu];
+        r->gl_magfilter = OpenGL.MagFilterMode[tmu];
     }
 }
 

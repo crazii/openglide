@@ -556,7 +556,6 @@ void GLEXT_LoadFunctions( void )
             LOGE(INIT, "cannot get proc addr for framebuffer multisample.\n");
             GLExt._GL_EXT_framebuffer_multisample = FXFALSE;
         }
-        GLExt._GL_EXT_framebuffer_multisample = FXFALSE; //WIP.
     }
 
     if(GLExt._GL_EXT_framebuffer_blit)

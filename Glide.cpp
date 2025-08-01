@@ -134,7 +134,7 @@ void InitLib( void )
         CFG_SetInt("glide.TMUs", OG_DEF_TMU);
 
     int aa = CFG_GetInt("render.AA");
-    if(aa != 0 || aa != 2 || aa != 4)
+    if(aa != 0 && aa != 2 && aa != 4)
     {
         aa = aa <= 0 ? 0 : 4;
         CFG_SetInt("render.AA", aa);
@@ -331,20 +331,6 @@ void InitOpenGL( void )
                     Glide.State.ColorCombineLocal, Glide.State.ColorCombineOther, Glide.State.ColorCombineInvert );
     grAlphaCombine( Glide.State.AlphaFunction, Glide.State.AlphaFactor, Glide.State.AlphaLocal, Glide.State.AlphaOther, Glide.State.AlphaInvert );
 
-    #ifdef GLIDE3
-    for(int i = 0; i < OG_NUM_TMU; ++i)
-    #else
-    for(int i = 0; i < GLIDE_NUM_TMU; ++i)
-    #endif
-    {
-        grTexClampMode( GR_TMU0+i, Glide.State.SClampMode[i], Glide.State.TClampMode[i] );
-        grTexFilterMode( GR_TMU0+i, Glide.State.MinFilterMode[i], Glide.State.MagFilterMode[i] );
-        grTexMipMapMode( GR_TMU0+i, Glide.State.MipMapMode[i], Glide.State.LodBlend[i] );
-        grTexCombine( GR_TMU0+i, Glide.State.TextureCombineCFunction[i], Glide.State.TextureCombineCFactor[i],
-                    Glide.State.TextureCombineAFunction[i], Glide.State.TextureCombineAFactor[i],
-                    Glide.State.TextureCombineRGBInvert[i], Glide.State.TextureCombineAInvert[i] );
-    }
-
     //re-bind textures, only needed on context switch
     for(int t = 0; t < OpenGL.MultiTextureTMUs; ++t)
     {
@@ -352,6 +338,26 @@ void InitOpenGL( void )
         Textures[t]->InitSampler(); //re-bind sampler object to tu
         if(t < OpenGL.ActiveTMUs)
             Textures[t]->MakeReady();
+    }
+
+    #ifdef GLIDE3
+    for(int i = 0; i < OG_NUM_TMU; ++i)
+    #else
+    for(int i = 0; i < GLIDE_NUM_TMU; ++i)
+    #endif
+    {
+        //grTexClampMode & grTexFilterMode updated at the same time, avoid un-inited states
+        OpenGL.MinFilterMode[i] = GL_NEAREST;
+        OpenGL.MagFilterMode[i] = GL_NEAREST;
+        OpenGL.SClampMode[i] = GL_CLAMP;
+        OpenGL.TClampMode[i] = GL_CLAMP;
+
+        grTexClampMode( GR_TMU0+i, Glide.State.SClampMode[i], Glide.State.TClampMode[i] );
+        grTexFilterMode( GR_TMU0+i, Glide.State.MinFilterMode[i], Glide.State.MagFilterMode[i] );
+        grTexMipMapMode( GR_TMU0+i, Glide.State.MipMapMode[i], Glide.State.LodBlend[i] );
+        grTexCombine( GR_TMU0+i, Glide.State.TextureCombineCFunction[i], Glide.State.TextureCombineCFactor[i],
+                    Glide.State.TextureCombineAFunction[i], Glide.State.TextureCombineAFactor[i],
+                    Glide.State.TextureCombineRGBInvert[i], Glide.State.TextureCombineAInvert[i] );
     }
 
     //force update grBufferClear's internal static

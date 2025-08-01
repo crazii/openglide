@@ -248,7 +248,17 @@ const char fs[] =
 "           float coeff1_1a = fa1*texcombine_coeff0_a.z + texcombine_coeff0_a.w; \n"
 "           texcolor.a = coeff0_1a*other2.a + coeff1_1a*local1.a; \n" 
 "   #else //TMU >= 2 \n"
-"           vec4 texcolor = texture2D(tex0, texcoord0.xy/texcoord0.w); \n"
+
+"           vec2 texcoord0xy = texcoord0.xy/texcoord0.w; \n"
+
+//some clients use GL_REPEAT filtering for tile maps, cause bleeding seams for MSAA. shrink texcoords a little bit.
+//TODO: should use actuall texelsize instead of wh.
+"   #if MSAA > 0 \n"
+"           texcoord0xy += wh0.xy * step(texcoord0xy, vec2(0.0)); \n"
+"           texcoord0xy -= wh0.xy * step(vec2(0.999), texcoord0xy); \n"
+"   #endif \n"
+"           vec4 texcolor = texture2D(tex0, texcoord0xy); \n"
+
 "   #endif //TMU >= 2 \n"
 
 "#else //TMU >= 1 \n"
@@ -541,6 +551,12 @@ public:
 
         GLProgram* prog = &program;
 
+
+        int MSAA = 0;
+        if(GLExt._GL_EXT_framebuffer_object && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
+            MSAA = CFG_GetInt("render.AA");
+        LOGD(DEFAULT, "Shader MSAA fix: %d\n", MSAA);
+
         char buff[8192];
         const char* pb[1] = {buff};
 
@@ -568,6 +584,7 @@ public:
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", kw.TMUs);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FOG %d \n", kw.Fog);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define MSAA %d \n", MSAA);
 
 #if OGLSHADER_FULL_VARIATION
         for(int i = 0; i < kw.TMUs; ++i)

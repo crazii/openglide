@@ -158,11 +158,11 @@ protected:
     //sampler data
     struct Sampler
     {
-        GrTextureClampMode_t glide_sclamp;
-        GrTextureClampMode_t glide_tclamp;
-        GrTextureFilterMode_t glide_minfilter;
-        GrTextureFilterMode_t glide_magfilter;
-        GLuint        glsampler;
+        GLenum gl_sclamp;
+        GLenum gl_tclamp;
+        GLenum gl_minfilter;
+        GLenum gl_magfilter;
+        GLuint glsampler;
     }m_sampler;
 
 #ifndef GLIDE3
