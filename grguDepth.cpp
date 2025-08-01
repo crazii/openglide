@@ -30,6 +30,8 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     {
     case GR_DEPTHBUFFER_DISABLE:
         OpenGL.DepthBufferType = 0;
+        OpenGL.ZNear = ZBUFFERNEAR;
+        OpenGL.ZFar = ZBUFFERFAR;
         break;
 
     case GR_DEPTHBUFFER_ZBUFFER:

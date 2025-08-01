@@ -233,6 +233,28 @@ public:
         m_DepthTransfer = NULL;
         m_DepthTransferTexture = 0;
 
+        m_MSAA = CFG_GetInt("render.AA");
+        if(m_MSAA > 1 && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
+        {
+            p_glGenFramebuffersEXT(1, &m_MSAAFBO);
+            p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_MSAAFBO);
+            p_glGenRenderbuffersEXT(1, &m_MSAAColor);
+            p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_MSAAColor);
+            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtColor, TextureWidth, TextureHeight);
+            p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_RENDERBUFFER, m_MSAAColor);
+
+            p_glGenRenderbuffersEXT(1, &m_MSAADepth);
+            p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_MSAADepth);
+            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtDepth, TextureWidth, TextureHeight); // Or GL_DEPTH24_STENCIL8 for depth/stencil
+            p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_MSAADepth);
+        }
+        else
+        {
+            m_MSAAFBO = 0;
+            m_MSAAColor = 0;
+            m_MSAADepth = 0;
+        }
+
         p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
 
         GLint mode = GL_BACK;
@@ -265,7 +287,7 @@ public:
             p_glDeleteFramebuffersEXT(1, &m_ReadDepthFBO);
             m_ReadDepthFBO = 0;
         }
-        
+       
         if(ColorTexture)
         {
             glDeleteTextures(1, &ColorTexture);
@@ -307,6 +329,25 @@ public:
             glDeleteTextures(1, &m_DepthTransferTexture);
             m_DepthTransferTexture = 0;
         }
+
+        if(m_MSAAFBO)
+        {
+            p_glDeleteFramebuffersEXT(1, &m_MSAAFBO);
+            m_MSAAFBO = 0;
+        }
+
+        if(m_MSAAColor)
+        {
+            p_glDeleteRenderbuffersEXT(1, &m_MSAAColor);
+            m_MSAAColor = 0;
+        }
+
+        if(m_MSAADepth)
+        {
+            p_glDeleteRenderbuffersEXT(1, &m_MSAADepth);
+            m_MSAADepth = 0;
+        }
+
         LOGD(LFB, "FBO close done\n");
     }
 
@@ -332,8 +373,9 @@ public:
 
         if(mode == GL_BACK && m_FBO)
         {
-            LOGD(LFB, "fbo bind: %d\n", m_FBO);
-            p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_FBO); 
+            GLuint fbo = m_MSAAFBO ? m_MSAAFBO : m_FBO;
+            LOGD(LFB, "fbo bind: %d\n", fbo);
+            p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo); 
             glDrawBuffer(GL_COLOR_ATTACHMENT0_EXT); //default
         }
     }
@@ -350,6 +392,8 @@ public:
             {
                 assert(m_DepthRenderBuffer);
                 EnsureDepthTransferData();
+
+                ResolveMSAA();
 
                 //download to system memory
                 p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_FBO);
@@ -370,6 +414,8 @@ public:
                     glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
                     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
                 }
+                else
+                    ResolveMSAA();
 
                 p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, depth ? m_ReadDepthFBO : m_ReadColorFBO);
                 glBindTexture(GL_TEXTURE_2D, depth ? DepthTexture : ColorTexture);
@@ -425,7 +471,8 @@ public:
             GLint prev = 0;
             glGetIntegerv(GL_FRAMEBUFFER_BINDING_EXT, &prev);
             LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer. fbo=%d %d, mode=%x\n", prev, m_FBO, m_DrawBufferMode);
-            assert(prev == m_FBO);
+            assert(prev == m_FBO || prev == m_MSAAFBO);
+            ResolveMSAA();
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
             //glDrawBuffer(OpenGL.RenderBuffer); //not needed
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
@@ -464,8 +511,8 @@ public:
     float InvReadTexHeight;
     static float GlideWindowWidthF;
     static float GlideWindowHeightF;
-    static float GlideWindowWidthD;
-    static float GlideWindowHeightD;
+    static double GlideWindowWidthD;
+    static double GlideWindowHeightD;
 
     //objects
     GLuint ReadTexture565;
@@ -480,6 +527,22 @@ private:
     GLuint m_DepthRenderBuffer;
 
     GLenum m_DrawBufferMode;
+
+    //MSAA
+    GLuint m_MSAAFBO;
+    GLuint m_MSAAColor;
+    GLuint m_MSAADepth;
+    int m_MSAA;
+    void ResolveMSAA()
+    {
+        if(m_MSAAFBO)
+        {
+            p_glBindFramebufferEXT(GL_READ_FRAMEBUFFER_EXT, m_MSAAFBO);
+            p_glBindFramebufferEXT(GL_DRAW_FRAMEBUFFER, m_FBO);
+            p_glBlitFramebufferEXT(OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight,
+                OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight, GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        }
+    }
 
     //depth workarounds, lazy init
     unsigned short* m_DepthTransfer;

@@ -112,6 +112,7 @@ void InitLib( void )
     CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks.\n"
         "needs log channel 'gldbg' enabled.", 0);
     CFG_AddInt("render.VSync", "Enable VSync.", 1);
+    CFG_AddInt("render.AA", "Enable Anti-Aliasing. 0: disable, 2: 2xMSAA 4: 4xMSAA.", 0);
 
     //verify existed config
     int texmem = CFG_GetInt("glide.tmumemMB", OG_DEF_TMU_BUFFER);
@@ -131,6 +132,13 @@ void InitLib( void )
 
     if(tmus <= 0 || tmus > OG_NUM_TMU)
         CFG_SetInt("glide.TMUs", OG_DEF_TMU);
+
+    int aa = CFG_GetInt("render.AA");
+    if(aa != 0 || aa != 2 || aa != 4)
+    {
+        aa = aa <= 0 ? 0 : 4;
+        CFG_SetInt("render.AA", aa);
+    }
 }
 
 bool InitWindow( FxU hWnd )
@@ -437,7 +445,7 @@ void EnableGLTexture(int tmu, bool enable)
                     else if(cf == GR_COMBINE_FUNCTION_SCALE_OTHER && Glide.State.TextureCombineCFactor[i-1] == GR_COMBINE_FACTOR_ONE)
                     {
                         LOGD(TEXTURE, "texenv %d replace\n", i);
-                        //GL_REPLACE will ignore input fragment color, needs combine function
+                        //GL_REPLACE will ignore input fragment(vertex) color, needs combine function
                         if(GLExt._GL_EXT_texture_env_combine)
                         {
                             //color*tex[i], ignore tex[0]...tex[i-1]
@@ -525,6 +533,10 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
     #else
     bool clipspace = false;
     #endif
+
+    // LOGD(DEFAULT, "ortho: %d %d %d %d %d %d", Glide.State.ClipMinX, Glide.State.ClipMaxX,
+    //     Glide.State.ClipMinY, Glide.State.ClipMaxY,
+    //     OpenGL.ZNear, OpenGL.ZFar);
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {

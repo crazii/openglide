@@ -141,6 +141,10 @@ PFNGLDELETESAMPLERSPROC p_glDeleteSamplers = NULL;
 PFNGLBINDSAMPLERPROC p_glBindSampler = NULL;
 PFNGLSAMPLERPARAMETERIPROC p_glSamplerParameteri = NULL;
 
+PFNGLRENDERBUFFERSTORAGEMULTISAMPLEEXTPROC p_glRenderbufferStorageMultisampleEXT = NULL;
+
+PFNGLBLITFRAMEBUFFEREXTPROC p_glBlitFramebufferEXT = NULL;
+
 // Declarations
 void GLEXT_LoadFunctions( void );
 
@@ -487,7 +491,7 @@ void GLEXT_LoadFunctions( void )
             || !p_glVertexAttrib4NubARB
         )
         {
-            LOGE(INIT, "canno get proc addr for shader functions.\n");
+            LOGE(INIT, "cannot get proc addr for shader functions.\n");
             GLExt._GL_ARB_shader_objects = FXFALSE;
             GLExt._GL_ARB_vertex_shader = FXFALSE;
             GLExt._GL_ARB_fragment_shader = FXFALSE;
@@ -526,7 +530,7 @@ void GLEXT_LoadFunctions( void )
             || !p_glFramebufferRenderbufferEXT
         )
         {
-            LOGE(INIT, "canno get proc addr for FBO functions.\n");
+            LOGE(INIT, "cannot get proc addr for FBO functions.\n");
             GLExt._GL_EXT_framebuffer_object = FXFALSE;
         }
     }
@@ -539,8 +543,29 @@ void GLEXT_LoadFunctions( void )
         p_glSamplerParameteri = (PFNGLSAMPLERPARAMETERIPROC)OGLGetProcAddress("glSamplerParameteri");
         if(!p_glGenSamplers || !p_glDeleteSamplers || !p_glBindSampler || !p_glSamplerParameteri)
         {
-            LOGE(INIT, "canno get proc addr for sampler functions.\n");
+            LOGE(INIT, "cannot get proc addr for sampler functions.\n");
             GLExt._GL_ARB_sampler_objects = FXFALSE;
+        }
+    }
+
+    if(GLExt._GL_EXT_framebuffer_multisample)
+    {
+        p_glRenderbufferStorageMultisampleEXT = (PFNGLRENDERBUFFERSTORAGEMULTISAMPLEEXTPROC)OGLGetProcAddress("glRenderbufferStorageMultisampleEXT");
+        if(!p_glRenderbufferStorageMultisampleEXT)
+        {
+            LOGE(INIT, "cannot get proc addr for framebuffer multisample.\n");
+            GLExt._GL_EXT_framebuffer_multisample = FXFALSE;
+        }
+        GLExt._GL_EXT_framebuffer_multisample = FXFALSE; //WIP.
+    }
+
+    if(GLExt._GL_EXT_framebuffer_blit)
+    {
+        p_glBlitFramebufferEXT = (PFNGLBLITFRAMEBUFFEREXTPROC)OGLGetProcAddress("glBlitFramebufferEXT");
+        if(!p_glBlitFramebufferEXT)
+        {
+            LOGE(INIT, "cannot get proc addr for framebuffer blit.\n");
+            GLExt._GL_EXT_framebuffer_blit = FXFALSE;
         }
     }
 

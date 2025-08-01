@@ -960,7 +960,6 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
 {
     FxU32   hash;
     int     i;
-    //TODO: needs shaders to emulate palette, or we better need a tex cache for each palette in TexDB.
     static FxBool IgnorePaletteChange = false;//CFG_GetInt("texture.IgnorePaletteChange");
     //LOGD(TEXTURE|DEFAULT, "texture chromakey=%d color=%x color565=%x\n", m_chromakey_mode, m_chromakey_value_8888_argb, m_chromakey_value_565);
 

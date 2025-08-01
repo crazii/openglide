@@ -993,6 +993,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         break;
         case SU_CHROMAKEYVALUE:
             ConvertColorF(Glide.State.ChromakeyValue, ChromaKey.x, ChromaKey.y, ChromaKey.z, ChromaKey.w);
+            ChromaKey.w = OpenGL.ChromaKey; //use for external shaders. external shader has no variation defines, use dynamic switch.
         break;
         case SU_GAMMA:
         break;
@@ -1276,7 +1277,7 @@ const char lfb_fs_tex1[] =
 "   vec4 oColor = texture2D(tex0, texcoord0.xy); \n";
 
 const char lfb_fs_chromakey[] =
-"   float diff2 = dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
+"   float diff2 = mix(1.0, dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)), chromakey.a); \n"
 "   if(diff2 <= 0.0001) discard; \n";
 
 const char lfb_fs_end_gamma[] =

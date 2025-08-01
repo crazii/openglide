@@ -448,7 +448,6 @@ static void Render_Internal_DrawPrimitivesFFP()
         for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
         {
             p_glClientActiveTexture(GL_TEXTURE0_ARB+i); //OpenGL 1.3 function or ext
-            //TODO: for Glie2/3 compatibility, don't need r/q, always do perspective divide
             glTexCoordPointer(4, GL_FLOAT, sizeof(TexStrq), OGLRender.TexCoords[i]);
         }
     }

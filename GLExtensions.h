@@ -212,6 +212,10 @@ extern PFNGLDELETESAMPLERSPROC p_glDeleteSamplers;
 extern PFNGLBINDSAMPLERPROC p_glBindSampler;
 extern PFNGLSAMPLERPARAMETERIPROC p_glSamplerParameteri;
 
+extern PFNGLRENDERBUFFERSTORAGEMULTISAMPLEEXTPROC p_glRenderbufferStorageMultisampleEXT;
+
+extern PFNGLBLITFRAMEBUFFEREXTPROC p_glBlitFramebufferEXT;
+
 void APIENTRY DummyV( const void *a );
 
 #endif

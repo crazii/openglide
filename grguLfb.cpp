@@ -22,8 +22,8 @@
 OGLFBO OGLFbo;
 float OGLFBO::GlideWindowWidthF;
 float OGLFBO::GlideWindowHeightF;
-float OGLFBO::GlideWindowWidthD;
-float OGLFBO::GlideWindowHeightD;
+double OGLFBO::GlideWindowWidthD;
+double OGLFBO::GlideWindowHeightD;
 
 
 //changed for fast memset. the highbye and lowbyte MUST be equal
@@ -74,6 +74,7 @@ struct LfbLockState
     GLboolean texenable[LFB_MAX_TEX];
     GLuint texbinding[LFB_MAX_TEX];
     GLint texenv;
+    GLint samplers[LFB_MAX_TEX];
 
     GLboolean depthtest;
 
@@ -104,6 +105,8 @@ struct LfbLockState
 
             glGetBooleanv(GL_TEXTURE_2D, &texenable[0]);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&texbinding[0]);
+            if(GLExt._GL_ARB_sampler_objects)
+                glGetIntegerv(GL_SAMPLER_BINDING, &samplers[0]);
             //LOGD(LFB, "LFB lockstate save bind texture %d %d\n", 0, texbinding[0]);
             if(GLExt.MultiTexCount > 1)
             {
@@ -113,6 +116,8 @@ struct LfbLockState
                     glGetBooleanv(GL_TEXTURE_2D, &texenable[i]);
                     glGetIntegerv(GL_TEXTURE_BINDING_2D, (GLint*)&texbinding[i]);
                     //LOGD(LFB, "LFB lockstate save bind texture %d %d\n", i, texbinding[i]);
+                    if(GLExt._GL_ARB_sampler_objects)
+                        glGetIntegerv(GL_SAMPLER_BINDING, &samplers[i]);
                 }
                 p_glActiveTextureARB(GL_TEXTURE0_ARB);
             }
@@ -170,7 +175,7 @@ struct LfbLockState
                 else
                     glDisable(GL_BLEND);
                 glAlphaFunc(OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue);
-                grColorMask(Glide.State.ColorMask, Glide.State.AlphaMask);
+                glColorMask(Glide.State.ColorMask, Glide.State.ColorMask, Glide.State.ColorMask, Glide.State.AlphaMask);
                 glDepthMask(OpenGL.DepthBufferWritting);
                 OGLFbo.DrawBuffer(OpenGL.RenderBuffer);
             }
@@ -185,6 +190,9 @@ struct LfbLockState
                 else
                     glDisable(GL_TEXTURE_2D);
 
+                if(GLExt._GL_ARB_sampler_objects)
+                    p_glBindSampler(0, samplers[0]);
+
                 if(GLExt.MultiTexCount > 1)
                 {
                     for(int i = 1; i <  LFB_MAX_TEX; ++i)
@@ -196,6 +204,9 @@ struct LfbLockState
                             glEnable(GL_TEXTURE_2D);
                         else
                             glDisable(GL_TEXTURE_2D);
+
+                        if(GLExt._GL_ARB_sampler_objects)
+                            p_glBindSampler(i, samplers[i]);
                     }
                     p_glActiveTextureARB(GL_TEXTURE0_ARB);
                 }
@@ -386,6 +397,7 @@ struct LFBWriteMode565 : public LFBWriteMode
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, LFB_ShaderTexture565);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, OGLFbo.ReadTexWidth);
+        //LOGD(DEFAULT, "uploading tex, middle=%x\n", ((FxU16*)Data)[LFB_Stride*Glide.WindowHeight/2+Glide.WindowWidth/2]);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Glide.WindowWidth, Glide.WindowHeight, Fmt, Type, Data);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 
@@ -688,6 +700,7 @@ void LFB_Open()
     FxU32 rgba = (OGLFbo.TextureType565 == GL_UNSIGNED_SHORT_5_6_5) ? LFB_565_TO_GLRGBA(BLUE_SCREEN, 0) : LFB_565REV_TO_GLRGBA(BLUE_SCREEN, 0);
     GrColor_t bluescreen = ConvertColor(rgba, GR_COLORFORMAT_ABGR);
     ConvertColorF(bluescreen, BlueScreenChromaKey[0], BlueScreenChromaKey[1], BlueScreenChromaKey[2], BlueScreenChromaKey[3]);
+    BlueScreenChromaKey[3] = 1.0f; //w=enable/disable
 
     LOGD(INIT, "LFB init done.\n");
 }
@@ -696,10 +709,8 @@ void LFB_Close()
 {
     LOGD(DEFAULT, "LFB close\n");
     if(LFB_ShaderTexture565)
-    {
         glDeleteTextures(1, &LFB_ShaderTexture565);
-        LFB_ShaderTexture565 = 0;
-    }
+    LFB_ShaderTexture565 = 0;
 
     if(LFB_Texture8888 != OGLFbo.ColorTexture)
         glDeleteTextures(1, &LFB_Texture8888);
@@ -744,6 +755,9 @@ void LFB_PostProcess(FxBool frameCleared)
     LFBLockstate.Save();
     //LOGD(LFB, "LFB_PostProcess save states %d\n", LFBLockstate.lockcount);
 
+    if(GLExt._GL_ARB_sampler_objects)
+        p_glBindSampler(0, 0);
+
     //disable gamma correction for non-fullscreen rendering, otherwise the gamma correction is performed multiple times and
     //accumulated, making colors brighter each frame.
     //or we can set shader program to NULL, but the postprocess shader may have new features in the future.
@@ -786,11 +800,6 @@ grLfbLock( GrLock_t dwType,
     LOGD(CRITICAL|LFB, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
 
     RenderDrawPrimitives( );
-
-    // #ifdef WIN32
-    // LOGD(LFB, "tid: %x\n", GetCurrentThreadId());
-    // #endif
-    //LFB_Open(); //multiple context workarounds. TODO: better ways, i.e. context resources. - now use shared contexts
 
     if(dwWriteMode && (dwWriteMode != GR_LFBWRITEMODE_ANY && dwWriteMode != GR_LFBWRITEMODE_565)) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
 
@@ -906,6 +915,12 @@ grLfbLock( GrLock_t dwType,
         lfbInfo->origin = dwOrigin;
         lfbInfo->writeMode = dwWriteMode;
         lfbInfo->strideInBytes = LFB_Stride*sizeof(FxU16);
+    }
+
+    if(GLExt._GL_ARB_sampler_objects)
+    {
+        p_glBindSampler(0, 0);
+        p_glBindSampler(1, 0);
     }
 
     return FXTRUE;
@@ -1059,10 +1074,12 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 #if PIXELPIPELINE_STENCIL
             LOGD(LFB, "lfb stencil disable shader.\n");
             OGLShaders_Disable();
+            grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
             UpdateProjectionViewport(false, true);
 
-            glEnable(GL_STENCIL_TEST);
             glStencilMask(0xFF);
+            glClear(GL_STENCIL_BUFFER_BIT);
+            glEnable(GL_STENCIL_TEST);
 
             //temporarily alter alpha test to write stencil
             glAlphaFunc( GL_NOTEQUAL, 0.0f );
@@ -1071,8 +1088,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
             glStencilFunc(GL_ALWAYS, 1, 0xFF);
             glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
-            glClear(GL_STENCIL_BUFFER_BIT);
+
             glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+            glDepthMask(GL_FALSE);
+
             glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
             glMatrixMode(GL_TEXTURE);
             glLoadIdentity();
@@ -1099,7 +1118,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             if(!OpenGL_IsAlphaTest_Enable())
                 glDisable( GL_ALPHA_TEST );
             //restore pipeline color mask
-            grColorMask(Glide.State.ColorMask, 0); //lfb color writes don't write alpha
+            glColorMask(Glide.State.ColorMask, Glide.State.ColorMask, Glide.State.ColorMask, 0); //lfb color writes don't write alpha
             //restore pipeline depth test
             if(Glide.State.DepthBufferMode != GR_DEPTHBUFFER_DISABLE)
                 glEnable(GL_DEPTH_TEST);
@@ -1185,22 +1204,31 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
         //debug
         #if 0
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, OGLFbo.ReadTexture565);
-        OGLFBO::DrawTexture(0, 0, Glide.WindowWidth, Glide.WindowHeight, OGLFbo.ReadTexWidth, OGLFbo.ReadTexHeight, false, true, NULL);
-        
+        glFinish();
+        OGLFbo.DrawBuffer(GL_FRONT);
+        //glBindTexture(GL_TEXTURE_2D, OGLFbo.ReadTexture565);
+        glBindTexture(GL_TEXTURE_2D, LFB_ShaderTexture565);
+        OGLFBO::DrawTexture(0, 0, Glide.WindowWidth, Glide.WindowHeight, 1.0f/OGLFbo.ReadTexWidth, 1.0f/OGLFbo.ReadTexHeight, false, true, NULL);
+
+        glFinish();
+
+        Sleep_millisec(300);
+        OGLFbo.DrawBuffer( DstBuffer.Buffer == GR_BUFFER_FRONTBUFFER
+            ? GL_FRONT : GL_BACK );
+
         // glBindTexture(GL_TEXTURE_2D, OGLFbo.ColorTexture);
         // OGLFBO::DrawTexture(OpenGL.ViewOffsetX*Glide.WindowWidth/(float)OGLFbo.TextureWidth,
         //     OpenGL.ViewOffsetY*Glide.WindowHeight/(float)OGLFbo.TextureHeight,
         //     (OpenGL.ViewOffsetX+OpenGL.ViewWidth)*Glide.WindowWidth/(float)OGLFbo.TextureWidth,
         //     (OpenGL.ViewOffsetY+OpenGL.ViewHeight)*Glide.WindowHeight/(float)OGLFbo.TextureHeight,
-        //     Glide.WindowWidth, Glide.WindowHeight, false, true, NULL);
+        //     1.0f/Glide.WindowWidth, 1.0f/Glide.WindowHeight, false, true, NULL);
         #endif
     }
     else
     {
         LOGD(LFB, "lfb ffp write unlock disable shader.\n");
         OGLShaders_Disable();
+        grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
         UpdateProjectionViewport(false, true); //update project matrix (for shader mode, it is not updated)
         glMatrixMode(GL_TEXTURE);
         glLoadIdentity();
