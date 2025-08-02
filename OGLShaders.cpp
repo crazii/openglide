@@ -154,8 +154,7 @@ const char vs2x[] =
 "    texcoord1 = vec4(mix(st0.xy, st1.xy, stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
 "    texcoord1.w = mix(oow, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 2\n"
-"#endif //TMU >= 1\n"
-"} \n";
+"#endif //TMU >= 1\n";
 
 //stwdiff0.w for clip coords. in clip coords, xyz ranges [-w, w], color ranges [0,1], texcoords (STn,Qn) ranges [0,1],
 //xy are handled by viewport on CPU side, texcoords are handled on CPU side (wh* set to 1).
@@ -186,8 +185,38 @@ const char vs3x[] =
 "#endif //TMU >= 3\n"
 "    texcoord1.xy *= wh1.xy; \n"
 "#endif //TMU >= 2\n"
-"#endif \n"
+"#endif \n";
+
+const char vs_end[] =
 "} \n";
+
+//some clients use GL_REPEAT filtering for screen tile maps, cause bleeding seams for MSAA. shrink texcoords a little bit. (half texel)
+const char vs_msaa_fix[] =
+"#line 10001 \n"
+"#if TMU >= 1 \n"
+"   float screen_space0 = step(0.999, texcoord0.w) * step(texcoord0.w, 1.001); \n" //w==1
+"   texcoord0.xy += 0.5*wh0.zw * screen_space0* step(texcoord0.xy, vec2(0.0)); \n" //shrink for 0
+"   texcoord0.xy -= 0.5*wh0.zw * screen_space0 * step(vec2(1.0), texcoord0.xy); \n" //shrink  for 1
+
+"#if TMU >= 2 \n"
+"   float screen_space1 = step(1.0, texcoord1.w) * step(texcoord1.w, 1.0); \n"
+"   texcoord1.xy += 0.5*wh1.zw * screen_space1 * step(texcoord1.xy, vec2(0.0)); \n"
+"   texcoord1.xy -= 0.5*wh1.zw * screen_space1 * step(vec2(1.0), texcoord1.xy); \n"
+
+"#if TMU >= 3 \n"
+"   float screen_space2 = step(1.0, texcoord2.w) * step(texcoord2.w, 1.0); \n"
+"   texcoord2.xy += 0.5*wh2.zw * screen_space2 * step(texcoord2.xy, vec2(0.0)); \n"
+"   texcoord2.xy -= 0.5*wh2.zw * screen_space2 * step(vec2(1.0), texcoord2.xy); \n"
+
+"#if TMU >= 4 \n"
+"   float screen_space3 = step(1.0, texcoord3.w) * step(texcoord3.w, 1.0); \n"
+"   texcoord3.xy += 0.5*wh3.zw * screen_space3 * step(texcoord3.xy, vec2(0.0)); \n"
+"   texcoord3.xy -= 0.5*wh3.zw * screen_space3 * step(vec2(1.0), texcoord3.xy); \n"
+"#endif \n"
+
+"#endif \n"
+"#endif \n"
+"#endif \n";
 
 //the fragment shader is shared by glide2x & glide3x
 const char fs[] =
@@ -249,15 +278,7 @@ const char fs[] =
 "           texcolor.a = coeff0_1a*other2.a + coeff1_1a*local1.a; \n" 
 "   #else //TMU >= 2 \n"
 
-"           vec2 texcoord0xy = texcoord0.xy/texcoord0.w; \n"
-
-//some clients use GL_REPEAT filtering for tile maps, cause bleeding seams for MSAA. shrink texcoords a little bit.
-//TODO: should use actuall texelsize instead of wh.
-"   #if MSAA > 0 \n"
-"           texcoord0xy += wh0.xy * step(texcoord0xy, vec2(0.0)); \n"
-"           texcoord0xy -= wh0.xy * step(vec2(0.999), texcoord0xy); \n"
-"   #endif \n"
-"           vec4 texcolor = texture2D(tex0, texcoord0xy); \n"
+"           vec4 texcolor = texture2D(tex0, texcoord0.xy/texcoord0.w); \n"
 
 "   #endif //TMU >= 2 \n"
 
@@ -347,23 +368,24 @@ union float4
     inline operator float*() {return f4;}
 };
 
-float4 STWDiff[OG_NUM_TMU];
-float4 Viewport;
-float4 TexCombFactor[14];
-float4 TexCombCoeff[17];
-float4 TexCombAFactor[14];
-float4 TexCombACoeff[17];
-float4 CCombSource;
-float4 CCombFactor[14];
-float4 CCombCoeff[17];
-float4 ACombSource;
-float4 ACombFactor[14];
-float4 ACombCoeff[17];
-float4 CInvert;
-float4 AInvert;
-float4 ChromaKey;
-float4 FogOption;
-float FogTable[GR_FOG_TABLE_SIZE];
+static float4 STWDiff[OG_NUM_TMU];
+static float4 Viewport;
+static float4 TexCombFactor[14];
+static float4 TexCombCoeff[17];
+static float4 TexCombAFactor[14];
+static float4 TexCombACoeff[17];
+static float4 CCombSource;
+static float4 CCombFactor[14];
+static float4 CCombCoeff[17];
+static float4 ACombSource;
+static float4 ACombFactor[14];
+static float4 ACombCoeff[17];
+static float4 CInvert;
+static float4 AInvert;
+static float4 ChromaKey;
+static float4 FogOption;
+static float FogTable[GR_FOG_TABLE_SIZE];
+static int MSAA_Fix;
 
 struct UniformState
 {
@@ -551,12 +573,6 @@ public:
 
         GLProgram* prog = &program;
 
-
-        int MSAA = 0;
-        if(GLExt._GL_EXT_framebuffer_object && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
-            MSAA = CFG_GetInt("render.AA");
-        LOGD(DEFAULT, "Shader MSAA fix: %d\n", MSAA);
-
         char buff[8192];
         const char* pb[1] = {buff};
 
@@ -572,6 +588,11 @@ public:
 #else
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs2x);
 #endif
+        if(MSAA_Fix)
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs_msaa_fix);
+
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs_end);
+
         //LOGD(INIT, "%s\n", buff);
         GLhandleARB vs = p_glCreateShaderObjectARB(GL_VERTEX_SHADER_ARB);
         int vslen = strlen(buff);
@@ -584,7 +605,6 @@ public:
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", kw.TMUs);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FOG %d \n", kw.Fog);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey);
-        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define MSAA %d \n", MSAA);
 
 #if OGLSHADER_FULL_VARIATION
         for(int i = 0; i < kw.TMUs; ++i)
@@ -877,6 +897,12 @@ void OGLShaders_Init()
 
     memset(&UniformStat, 0, sizeof(UniformStat));
 
+    MSAA_Fix = 0;
+    if(GLExt._GL_EXT_framebuffer_object && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
+        MSAA_Fix = CFG_GetInt("render.AA");
+    MSAA_Fix = MSAA_Fix > 1 ? MSAA_Fix : 0; 
+    LOGD(SHADER, "Shader MSAA fix: %d %f\n", MSAA_Fix);
+
     //pre-compile shaders
     for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
     {
@@ -1095,15 +1121,28 @@ void OGLShaders_Apply()
         OGLShaders_UpdateUniforms(CurrentProgram);
 
 #ifdef GLIDE3
-    if(Glide.State.v3.CS != GR_CLIP_COORDS)
+    bool updatetexcoords = Glide.State.v3.CS != GR_CLIP_COORDS;
+#else
+    bool updatetexcoords = true;
 #endif
+
+    if(updatetexcoords || MSAA_Fix)
     {
+        float4 aspect_texelsize;
+        if(!updatetexcoords)
+            aspect_texelsize[1] = aspect_texelsize[0] = 1.0f;
+
         for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
         {
-            float w, h;
-            Textures[i]->GetAspect(&h, &w); //H,W
-            p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
-            //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], w, h);
+            if(updatetexcoords)
+                Textures[i]->GetAspect(&aspect_texelsize[1], &aspect_texelsize[0]); //H,W
+            if(MSAA_Fix)
+                Textures[i]->GetTexelSize(&aspect_texelsize[2], &aspect_texelsize[3]);
+
+            p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
+
+            LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i, 
+                CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
         }
     }
 }

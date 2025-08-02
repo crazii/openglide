@@ -15,6 +15,8 @@ typedef struct
     int width;
     int height;
     int numPixels;
+    float inv_width;
+    float inv_height;
 } OGLTexInfo;
 
 

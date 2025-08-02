@@ -842,6 +842,13 @@ grLfbLock( GrLock_t dwType,
 
     LFBLockstate.Save();
 
+    if(GLExt._GL_ARB_sampler_objects)
+    {
+        //use texture sampler states
+        p_glBindSampler(0, 0);
+        p_glBindSampler(1, 0);
+    }
+
     if ( dwType & 1 )
     {
         DstBuffer.Lock            = true;
@@ -916,14 +923,6 @@ grLfbLock( GrLock_t dwType,
         lfbInfo->writeMode = dwWriteMode;
         lfbInfo->strideInBytes = LFB_Stride*sizeof(FxU16);
     }
-
-    if(GLExt._GL_ARB_sampler_objects)
-    {
-        //use texture sampler states
-        p_glBindSampler(0, 0);
-        p_glBindSampler(1, 0);
-    }
-
     return FXTRUE;
 }
 

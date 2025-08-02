@@ -82,6 +82,17 @@ public:
         *hAspect = m_hAspect;
         *wAspect = m_wAspect;
     }
+    inline void GetTexelSize(float* xsize, float* ysize) //get texel size (1/texturesize) for shader
+    {
+        #ifdef GLIDE3
+        //LOGD(DEFAULT, "texel size: %x %x\n", m_info.aspectRatioLog2, m_info.largeLodLog2);
+        *xsize = texInfo[ ASPECT2INDEX(m_info.aspectRatioLog2) ][ LOD2INDEX(m_info.largeLodLog2) ].inv_width;
+        *ysize = texInfo[ ASPECT2INDEX(m_info.aspectRatioLog2) ][ LOD2INDEX(m_info.largeLodLog2) ].inv_height;
+        #else
+        *xsize = texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.largeLod) ].inv_width;
+        *ysize = texInfo[ ASPECT2INDEX(m_info.aspectRatio) ][ LOD2INDEX(m_info.largeLod) ].inv_height;
+        #endif
+    }
     inline FxU32 GetTMUStartAddr() const {return m_tmu_startaddr;}
     inline FxU32 GetTMUEndAddr() const {return m_tmu_endaddr;}
     inline FxU32 GetTMUCap() const {return m_tmu_endaddr - m_tmu_startaddr;}

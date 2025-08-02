@@ -248,6 +248,7 @@ public:
             p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtDepth, TextureWidth, TextureHeight);
             p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_MSAADepth);
             LOGD(LFB, "MSAA samples: %d, fbo=%d\n", m_MSAA, m_MSAAFBO);
+            //glEnable(GL_MULTISAMPLE); //enabled by default.
         }
         else
         {

@@ -1081,6 +1081,31 @@ static void Render_Internal_DrawPrimitivesShader3x()
 
     FxU32 stride = OGLRender.glide3xstride;
 
+    #if 0
+    #define DRAW DEFAULT
+    LOGD(DRAW|GLIDE3X, "count=%d ptr=%x glmode=%x\n", OGLRender.VertexCount, OGLRender.glide3xDrawVertices, OGLRender.Mode);
+    const float* f = (const float*)OGLRender.glide3xDrawVertices;
+    for(int i = 0; i < OGLRender.VertexCount; ++i)
+    {
+        LOGD(DRAW|GLIDE3X, "v[%d/%d]=%f %f ", i+1, OGLRender.VertexCount, f[0], f[1]);
+        if(OGLRender.VLInfo.Z.enabled)
+            LOGD(DRAW|GLIDE3X, "z=%f ", f[OGLRender.VLInfo.Z.offset/4]);
+        if(OGLRender.VLInfo.W.enabled)
+            LOGD(DRAW|GLIDE3X, "w=%f ", f[OGLRender.VLInfo.W.offset/4]);
+        if(OGLRender.VLInfo.Q.enabled)
+            LOGD(DRAW|GLIDE3X, "q=%f ", f[OGLRender.VLInfo.Q.offset/4]);
+        if(OGLRender.VLInfo.PARGB.enabled)
+            LOGD(DRAW|GLIDE3X, "pargb=%x ", f[OGLRender.VLInfo.PARGB.offset/4]);
+        if(OGLRender.VLInfo.ST0.enabled)
+            LOGD(DRAW|GLIDE3X, "st0=%f %f ", f[OGLRender.VLInfo.ST0.offset/4], f[OGLRender.VLInfo.ST0.offset/4 + 1]);
+        if(OGLRender.VLInfo.Q0.enabled)
+            LOGD(DRAW|GLIDE3X, "q0=%f ", f[OGLRender.VLInfo.Q0.offset/4]);
+        f += stride/4;
+        LOGD(DRAW|GLIDE3X, "\n");
+    }
+    #undef DRAW
+    #endif
+
     p_glVertexAttribPointerARB(SHADER3_ATTRIB_XY, 2, GL_FLOAT, GL_FALSE, stride, OGLRender.glide3xDrawVertices);
 
     if(OGLRender.VLInfo.Z.enabled)
