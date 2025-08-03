@@ -106,6 +106,7 @@ struct OGLShader_ExtInfo
     int texCount;
     bool fog;
     bool chromakey;
+    bool fxaa;
 };
 
 bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int count, int maxTexCount);

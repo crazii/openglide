@@ -204,6 +204,15 @@ public:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         }
 
+        int AA = CFG_GetInt("render.AA");
+        if(AA == 1) //linear for FXAA
+        {
+            glBindTexture(GL_TEXTURE_2D, ColorTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glBindTexture(GL_TEXTURE_2D, 0);
+        }
+
         LOGD(LFB, "FBO init textures: %d %d %d %d\n", ColorTexture, DepthTexture, ReadTexture565, ReadTextureDepth);
         glBindTexture(GL_TEXTURE_2D, 0);
 
@@ -234,24 +243,25 @@ public:
         m_DepthTransfer = NULL;
         m_DepthTransferTexture = 0;
 
-        m_MSAA = CFG_GetInt("render.AA");
-        if(m_MSAA > 1 && GLExt.MSAA_Available)
+        if(AA > 1 && GLExt.MSAA_Available)
         {
             p_glGenFramebuffersEXT(1, &m_MSAAFBO);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_MSAAFBO);
             p_glGenRenderbuffersEXT(1, &m_MSAAColor);
             p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_MSAAColor);
-            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtColor, TextureWidth, TextureHeight);
+            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, AA, internalFmtColor, TextureWidth, TextureHeight);
             p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_RENDERBUFFER, m_MSAAColor);
 
             p_glGenRenderbuffersEXT(1, &m_MSAADepth);
             p_glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, m_MSAADepth);
-            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtDepth, TextureWidth, TextureHeight);
+            p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, AA, internalFmtDepth, TextureWidth, TextureHeight);
             p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_MSAADepth);
-            LOGD(LFB, "MSAA samples: %d, fbo=%d\n", m_MSAA, m_MSAAFBO);
+            LOGD(LFB, "MSAA samples: %d, fbo=%d\n", AA, m_MSAAFBO);
+            m_MSAA = AA;
         }
         else
         {
+            m_MSAA = 0;
             m_MSAAFBO = 0;
             m_MSAAColor = 0;
             m_MSAADepth = 0;

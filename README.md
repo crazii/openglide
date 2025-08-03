@@ -17,6 +17,7 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
         - LFB improvements (testing)
         - Napalm (WIP)
         - Shaders
+        - FXAA (code from: https://github.com/mattdesl/glsl-fxaa/blob/master/fxaa.glsl) or MSAA. MSAA alpha to coverage may not work for a pixel aligned 2D game (like Diablo II), default setting is FXAA.
 
 Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:

@@ -2,6 +2,7 @@
 #include "OpenGlide.h"
 #include "GLExtensions.h"
 #include "PGTexture.h"
+#include "FXAA.h"
 #undef min
 #undef max
 #include <vector>
@@ -1327,6 +1328,12 @@ const char lfb_vs[] =
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
 "    texcoord0 = vec4(gl_MultiTexCoord0.xy*wh0.xy, 0.0, 1.0);  \n"
+
+"#if FXAA \n"
+"   vec2 fragCoord = gl_MultiTexCoord0.xy; \n"
+"   texcoords(fragCoord, wh0.xy, v_rgbNW, v_rgbNE, v_rgbSW, v_rgbSE, v_rgbM); \n"
+"#endif \n"
+
 "#if TMU >= 2 \n"
 "    texcoord1 = vec4(gl_MultiTexCoord1.xy*wh1.xy, 0.0, 1.0);  \n"
 "#endif //TMU >= 2\n"
@@ -1345,7 +1352,11 @@ const char lfb_fs[] =
 const char lfb_fs_tex1[] = 
 "#line 8001 \n"
 "void main() { \n"
-"   vec4 oColor = texture2D(tex0, texcoord0.xy); \n";
+"#if FXAA \n"
+"   vec4 oColor = fxaa(tex0, texcoord0.xy, wh0.xy, v_rgbNW, v_rgbNE, v_rgbSW, v_rgbSE, v_rgbM); \n"
+"#else \n"
+"   vec4 oColor = texture2D(tex0, texcoord0.xy); \n"
+"#endif \n";
 
 const char lfb_fs_chromakey[] =
 "   float diff2 = mix(1.0, dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)), chromakey.a); \n"
@@ -1361,7 +1372,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
     if(maxTexCount > GLExt.MultiTexCount) //use GL texcount, ignore config
         return false;
     
-    char buff[4096];
+    char buff[8192];
     const char* pb[1] = {buff};
 
     int base = ExternPrograms.size();
@@ -1375,9 +1386,16 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         char* sp = buff;
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texture_count);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FXAA %d \n", info[i].fxaa);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", attributes);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+        if(info[i].fxaa)
+        {
+            assert(texture_count == 1);
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fxaa_varings);
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fxaa_texcoord_function_vs);
+        }
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_vs);
         //LOGD(INIT, "%s\n", buff);
         GLhandleARB vs = p_glCreateShaderObjectARB(GL_VERTEX_SHADER_ARB);
@@ -1389,8 +1407,15 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         sp = buff;
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texture_count);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FXAA %d \n", info[i].fxaa);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
+        if(info[i].fxaa)
+        {
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fxaa_varings);
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fxaa_fuction_fs);
+        }
+
         if(texture_count == 1)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_tex1);
         else
@@ -1494,11 +1519,13 @@ void OGLShader_Apply(GLProgram* prog)
     if(CurrentProgram->UniformDirtyMask)
         OGLShaders_UpdateUniforms(CurrentProgram);
 
+    float4 wh = float4(0,0,0,0);
     for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
     {
-        float w, h;
-        Textures[i]->GetAspect(&h, &w); //H,W
-        p_glUniform4fARB(CurrentProgram->WH[i], w, h, 0, 0);
-        LOGD(SHADER|LFB, "ext shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], w, h);
+        Textures[i]->GetAspect(&wh[1], &wh[0]); //H,W
+        //wh[2] = wh[0];
+        //wh[3] = wh[1];
+        p_glUniform4fvARB(CurrentProgram->WH[i], 1, wh);
+        LOGD(SHADER|LFB, "ext shader %x tex wh %d: %x - %f %f\n", CurrentProgram->id, i, CurrentProgram->WH[i], wh[0], wh[1]);
     }
 }

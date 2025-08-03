@@ -278,11 +278,11 @@ enum
 
 static OGLShader_ExtInfo LFBShaderInfo[LFB_SHADER_COUNT] = 
 {
-    {2, false, false,},
-    {2, true, true,},
-    {1, false, true,},
-    {1, true, true,},
-    {1, false, false,},
+    {2, false, false, false,},
+    {2, true, true, false,},
+    {1, false, true, false,},
+    {1, true, true, false,},
+    {1, false, false, false,},
 };
 
 static GLProgram* LFB_Shaders[LFB_SHADER_COUNT];
@@ -651,6 +651,8 @@ void LFB_Open()
 
     if(GLExt.ShaderEnabled)
     {
+        static int AA = CFG_GetInt("render.AA");
+        LFBShaderInfo[LFB_SHADER_PP].fxaa = (AA == 1);
         LFB_UseShader = OG_LFB_SHADER && OGLShader_GenPrograms(LFB_Shaders, LFBShaderInfo, LFB_SHADER_COUNT, LFB_MAX_TEX);
 
         if(LFB_UseShader)

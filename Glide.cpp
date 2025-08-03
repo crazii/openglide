@@ -112,7 +112,8 @@ void InitLib( void )
     CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks.\n"
         "needs log channel 'gldbg' enabled.", 0);
     CFG_AddInt("render.VSync", "Enable VSync.", 1);
-    CFG_AddInt("render.AA", "Enable Anti-Aliasing. 0: disable, 2: 2xMSAA 4: 4xMSAA.", 0);
+    CFG_AddInt("render.AA", "Enable Anti-Aliasing. 0: disable, 1: FXAA 2: 2xMSAA 4: 4xMSAA.\n"
+        "MSAA may not work well for alpha blending or 2D games.", 1);
 
     //verify existed config
     int texmem = CFG_GetInt("glide.tmumemMB", OG_DEF_TMU_BUFFER);
@@ -134,9 +135,9 @@ void InitLib( void )
         CFG_SetInt("glide.TMUs", OG_DEF_TMU);
 
     int aa = CFG_GetInt("render.AA");
-    if(aa != 0 && aa != 2 && aa != 4)
+    if(aa != 0 && aa != 1 && aa != 2 && aa != 4)
     {
-        aa = aa <= 0 ? 0 : 4;
+        aa = aa <= 0 ? 0 : 1;
         CFG_SetInt("render.AA", aa);
     }
 }
