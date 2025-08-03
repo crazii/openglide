@@ -296,13 +296,18 @@ const char fs[] =
 "#endif \n"
 
 //chroma key is compared with "other". 24bit (rgb) color
+"float chroma_alpha = 1.0; \n"
 "#if CHROMAKEY > 0 \n"
-"   float diff = dot(abs(cother.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
-"   if( diff <= 0.000001) \n"
+"   float chroma_diff = dot(abs(cother.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)); \n"
+"#if MSAA_FIX > 0 \n"
+"   chroma_alpha = step(0.0001, chroma_diff); \n"
+"#else \n"
+"   if( chroma_diff <= 0.0001) \n"
 "   { \n"
 "       discard; \n"
 //"      gl_FragColor = vec4(1.0,0.0,1.0,1.0); return; \n" //debug
 "   } \n"
+"#endif //MSAA_FIX \n"
 "#endif \n"
 
 "   vec4 clocal = mix(vcolor, const_color, ccombine_source.x); \n"
@@ -326,7 +331,10 @@ const char fs[] =
 "   float coeff0_a = afactor*acombine_coeff.x; \n"
 "   float coeff1_a = afactor*acombine_coeff.z + acombine_coeff.w; \n"
 "   oColor.a = coeff0_a*aother + coeff1_a*alocal; \n"
-"   oColor.a = mix(oColor.a, 1.0-oColor.a, ainvert[3]); \n";
+"   oColor.a = mix(oColor.a, 1.0-oColor.a, ainvert[3]); \n"
+"#if MSAA_FIX > 0 \n"
+"   oColor.a = mix(oColor.a, chroma_alpha, fog_option.w); \n"
+"#endif \n";
 
 //fog
 const char fs_fog[] = 
@@ -605,6 +613,7 @@ public:
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", kw.TMUs);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FOG %d \n", kw.Fog);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define CHROMAKEY %d \n", kw.ChromaKey);
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define MSAA_FIX %d \n", MSAA_Fix);
 
 #if OGLSHADER_FULL_VARIATION
         for(int i = 0; i < kw.TMUs; ++i)
@@ -898,7 +907,8 @@ void OGLShaders_Init()
     memset(&UniformStat, 0, sizeof(UniformStat));
 
     MSAA_Fix = 0;
-    if(GLExt._GL_EXT_framebuffer_object && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
+    //Note: at this point the FBO may not have inited, read config directly
+    if(GLExt.MSAA_Available)
         MSAA_Fix = CFG_GetInt("render.AA");
     MSAA_Fix = MSAA_Fix > 1 ? MSAA_Fix : 0; 
     LOGD(SHADER, "Shader MSAA fix: %d %f\n", MSAA_Fix);
@@ -984,7 +994,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             FogOption[0] = (Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA);
             FogOption[1] = (Glide.State.FogMode == GR_FOG_WITH_ITERATED_Z);
             FogOption[2] = (Glide.State.FogMode == GR_FOG_WITH_TABLE);
-            FogOption[3] = 0;
+            //FogOption[3] = 0;
             if(CurrentProgram && CurrentProgram->FogEnabled != (Glide.State.FogMode != GR_FOG_DISABLE))
                 CurrentProgram = NULL; //reselect variation
         break;
@@ -1141,8 +1151,13 @@ void OGLShaders_Apply()
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
-            LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i, 
+            //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
                 CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
+
+            //FogOption.w used as msaa alpha fix switch
+            FogOption[3] = !OpenGL.Blend && !OpenGL_IsAlphaTest_Enable() || OpenGL.ChromaKey;
+            p_glUniform4fvARB(CurrentProgram->FogOption, 1, FogOption);
+            //LOGD(SHADER, "shader msaa alpha fix: %f\n", FogOption[3]);
         }
     }
 }

@@ -109,6 +109,7 @@ public:
         }
     }
 
+    inline bool MSAA_Enabled() {return m_MSAAFBO;}
 
     void Init()
     {
@@ -234,7 +235,7 @@ public:
         m_DepthTransferTexture = 0;
 
         m_MSAA = CFG_GetInt("render.AA");
-        if(m_MSAA > 1 && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
+        if(m_MSAA > 1 && GLExt.MSAA_Available)
         {
             p_glGenFramebuffersEXT(1, &m_MSAAFBO);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, m_MSAAFBO);
@@ -248,7 +249,6 @@ public:
             p_glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER, m_MSAA, internalFmtDepth, TextureWidth, TextureHeight);
             p_glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, m_MSAADepth);
             LOGD(LFB, "MSAA samples: %d, fbo=%d\n", m_MSAA, m_MSAAFBO);
-            //glEnable(GL_MULTISAMPLE); //enabled by default.
         }
         else
         {
@@ -379,6 +379,19 @@ public:
             LOGD(LFB, "fbo bind: %d\n", fbo);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo); 
             glDrawBuffer(GL_COLOR_ATTACHMENT0_EXT); //default
+
+            //DrawBuffer is called to sync fbo states between contextswitching.
+            if(fbo == m_MSAAFBO)
+            {
+                //glEnable(GL_MULTISAMPLE); //enabled by default.
+
+                //Note: A2C cannot completely work becase 1.chromakey is discarded in shader without alpha, except for fixed function pipeline.
+                //2.some client may output alpha=0 (through alpha combine) while alpha test and blend is disabled, resulting a 0 coverage.
+                //To make A2C work, we need 1.alter the alpha output in shaders.2.use alapha test for chromakey for shader.
+                glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE_ARB);
+                glEnable(GL_SAMPLE_ALPHA_TO_ONE_ARB);
+                LOGD(LFB, "fbo msaa enable A2C\n");
+            }
         }
     }
 

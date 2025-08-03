@@ -15,6 +15,7 @@
 #include "PGTexture.h"
 #include "OGLTables.h"
 #include "OGLShaders.h"
+#include "OGLFBO.h"
 #include "platform/error.h"
 
 //**************************************************************
@@ -501,7 +502,7 @@ void RenderDrawPrimitives( )
         }
     }
    
-    if(GLExt.ShaderEnabled || (!Glide.State.ChromaKeyMode/* || OpenGL.Blend*/)) //the blend function may not utilize alpha.
+    if((GLExt.ShaderEnabled && !OGLFbo.MSAA_Enabled()) || (!Glide.State.ChromaKeyMode/* || OpenGL.Blend*/)) //the blend function may not utilize alpha.
         Render_Internal_DrawPrimitives();
     else
     {

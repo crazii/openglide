@@ -568,5 +568,8 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
+    if(GLExt._GL_ARB_multisample && GLExt._GL_EXT_framebuffer_multisample && GLExt._GL_EXT_framebuffer_blit)
+        GLExt.MSAA_Available = true;
+
     LOGM(INIT, "GLEXT_LoadFunctions done.\n" );
 }
