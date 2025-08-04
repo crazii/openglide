@@ -151,7 +151,7 @@ protected:
 
     GrChipID_t      m_tmu;
     TexDB *         m_db; //not owner
-    GrChromakeyMode_t m_chromakey_mode;
+    FxU32           m_chromakey_mask; //0xFFFFFFFF if enabled, otherwise 0
     FxU32           m_chromakey_value_8888_argb;
     FxU16           m_chromakey_value_565;
     float           m_wAspect;

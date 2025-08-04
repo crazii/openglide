@@ -97,7 +97,20 @@ static void genPaletteMipmaps( FxU32 width, FxU32 height, FxU8 *data )
     }
 }
 
-typedef std::map<FxU32, GLuint> PaletteMap; //hash to gl tex
+struct PaletteCache
+{
+    GLuint gl_tex;
+    FxU32  chromakey;
+    GLenum gl_sclamp;
+    GLenum gl_tclamp;
+    GLenum gl_minfilter;
+    GLenum gl_magfilter;
+
+    //def ctor
+    PaletteCache() {gl_tex = 0;}
+};
+
+typedef std::map<FxU32, PaletteCache> PaletteMap; //hash to gl tex
 
 static void cleanPaletteCache(const TexDB::Record* r)
 {
@@ -107,41 +120,82 @@ static void cleanPaletteCache(const TexDB::Record* r)
     PaletteMap* pm = (PaletteMap*)r->userdata;
     for(PaletteMap::iterator i = pm->begin(); i != pm->end(); ++i)
     {
-        if(i->second != r->texNum)
-            glDeleteTextures(1, &i->second);
+        if(i->second.gl_tex != r->texNum)
+            glDeleteTextures(1, &i->second.gl_tex);
     }
     pm->~PaletteMap();
 }
 
-static void initPaletteCache(const TexDB::Record* r, FxU32 hash)
+static void initPaletteCache(const TexDB::Record* r, FxU32 hash, FxU32 chromakey_argb)
 {
     LOGD(TEXTURE, "texture init palette: %d %d\n", sizeof(r->userdata), sizeof(PaletteMap));
     assert(sizeof(PaletteMap) <= sizeof(r->userdata));
     new (r->userdata) PaletteMap(); //placement new
     PaletteMap* pm = (PaletteMap*)r->userdata;
+
     //add initial entry
-    (*pm)[hash] = r->texNum;
+    PaletteCache& cache = (*pm)[hash];
+    cache.gl_tex = r->texNum;
+    cache.chromakey = chromakey_argb;
 
     r->userdata_cleanup_fn = cleanPaletteCache;
 }
 
-static void updatePaletteCache(const TexDB::Record* r, FxU32 hash)
+static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, FxU32 chromakey_argb)
 {
     assert(r->userdata_cleanup_fn == cleanPaletteCache);
     PaletteMap* pm = (PaletteMap*)r->userdata;
-    GLuint& tex = (*pm)[hash];
-    if(!tex)
+    PaletteCache& cache = (*pm)[hash];
+    if(!cache.gl_tex)
     {
-        glGenTextures(1, &tex);
-        r->gl_sclamp = -1;
-        r->gl_tclamp = -1;
-        r->gl_minfilter = -1;
-        r->gl_magfilter = -1;
+        glGenTextures(1, &cache.gl_tex);
+        cache.chromakey = chromakey_argb;
+
+        if(!GLExt._GL_ARB_sampler_objects)
+        {
+            //save current tex states
+            assert(r->hash != hash); //hash should not be updated yet
+            PaletteMap::iterator prev = pm->find(r->hash);
+            if(prev != pm->end())
+            {
+                prev->second.gl_sclamp = r->gl_sclamp;
+                prev->second.gl_tclamp = r->gl_tclamp;
+                prev->second.gl_minfilter = r->gl_minfilter;
+                prev->second.gl_magfilter = r->gl_magfilter;
+            }
+
+            r->gl_sclamp = -1;
+            r->gl_tclamp = -1;
+            r->gl_minfilter = -1;
+            r->gl_magfilter = -1;
+        }
     }
     else
-        LOGD(TEXTURE, "re-use palette cache tex %d\n", tex);
+    {
+        LOGD(TEXTURE, "texture: re-use palette cache tex %d\n", cache.gl_tex);
+        //restore tex states
+        if(!GLExt._GL_ARB_sampler_objects)
+        {
+            r->gl_sclamp = cache.gl_sclamp;
+            r->gl_tclamp = cache.gl_tclamp;
+            r->gl_minfilter = cache.gl_minfilter;
+            r->gl_magfilter = cache.gl_magfilter;
+        }
+
+        //still update if chromakey changes.
+        //the chromakey can be used as an additional key to hash,
+        //but the combination may cause the caches explosion.
+        //for shader mode (where chromkey is NOT intruding into textures):
+        //chromakey_argb should be always 0 and palette update always be skipped
+        if(cache.chromakey == chromakey_argb)
+        {
+            r->mip_dirty_mask = 0; //skip update
+            //LOGD(TEXTURE, "texture: skip update palette.\n");
+        }
+    }
+
     //dirty hack
-    const_cast<TexDB::Record*>(r)->texNum = tex;
+    const_cast<TexDB::Record*>(r)->texNum = cache.gl_tex;
 }
 
 PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
@@ -154,7 +208,7 @@ PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
     m_table_dirty[GR_TEXTABLE_PALETTE] = true;
 
     m_valid = false;
-    m_chromakey_mode = GR_CHROMAKEY_DISABLE;
+    m_chromakey_mask = 0;
     m_ncc_select = GR_NCCTABLE_NCC0;
     FxU32 size = db->GetMemSize()/OpenGL.MultiTextureTMUs;
     m_tmu_startaddr = tmu*size - (tmu ? 16 : 0); //this is a temp fix for RTCW (glide2x), dunno why it bias the address when using TMU1
@@ -626,14 +680,17 @@ bool PGTexture::MakeReady( void )
         // Add this new texture to the data base
         r = m_db->Add( m_tmu, m_startAddress, m_startAddress + size, &m_info);
         r->mip_dirty_mask = MAKE_DIRTY_MASK(m_info.smallLod, m_info.largeLod);
-        r->gl_sclamp = -1;
-        r->gl_tclamp = -1;
-        r->gl_minfilter = -1;
-        r->gl_magfilter = -1;
+        if(!GLExt._GL_ARB_sampler_objects)
+        {
+            r->gl_sclamp = -1;
+            r->gl_tclamp = -1;
+            r->gl_minfilter = -1;
+            r->gl_magfilter = -1;
+        }
 
 #if OG_TEX_PALETTE_CACHE
         if(table_index != -1 && (!GLExt._GL_EXT_paletted_texture || m_info.format != GR_TEXFMT_P_8))
-            initPaletteCache(r, hash);
+            initPaletteCache(r, hash, (table_index == GR_TEXTABLE_PALETTE) ? (m_chromakey_value_8888_argb & m_chromakey_mask) : 0);
 #endif
         
         glBindTexture( GL_TEXTURE_2D, r->texNum );
@@ -651,7 +708,7 @@ bool PGTexture::MakeReady( void )
     {
 #if OG_TEX_PALETTE_CACHE
         if(table_index != -1 && (!GLExt._GL_EXT_paletted_texture || m_info.format != GR_TEXFMT_P_8))
-            updatePaletteCache(r, hash);
+            updatePaletteCache(r, hash, (table_index == GR_TEXTABLE_PALETTE) ? (m_chromakey_value_8888_argb & m_chromakey_mask) : 0);
 #endif
         glBindTexture( GL_TEXTURE_2D, r->texNum );
     }
@@ -667,194 +724,197 @@ bool PGTexture::MakeReady( void )
         LOGD(TEXTURE, "update lod: addr=%x f=%x mask=%x, llod=%d slod=%d\n", m_startAddress, m_info.format, r->mip_dirty_mask, m_info.largeLod, m_info.smallLod);
 
         int lastpixels = 0;
-        #ifndef GLIDE3
-        for(int lod = m_info.largeLod; lod <= m_info.smallLod; ++lod)
-        #else
-        for(int lod = m_info.largeLod; lod >= m_info.smallLod; --lod)
-        #endif
+        if(r->mip_dirty_mask)
         {
-            if(!(r->mip_dirty_mask&(1<<lod)))
-                continue;
-            if((m_evenOdd == GR_MIPMAPLEVELMASK_EVEN) && (lod&0x01) )
-                continue;
-            if((m_evenOdd == GR_MIPMAPLEVELMASK_ODD) && !(lod&0x01) )
-                continue;
-
-            LOGD(TEXTURE, "update lod %d, gl_lod %d w=%d h=%d\n", lod, texVals.lod, texVals.width, texVals.height);
-
-            switch ( m_info.format )
+            #ifndef GLIDE3
+            for(int lod = m_info.largeLod; lod <= m_info.smallLod; ++lod)
+            #else
+            for(int lod = m_info.largeLod; lod >= m_info.smallLod; --lod)
+            #endif
             {
-            case GR_TEXFMT_RGB_565:
-                if ( m_chromakey_mode )
+                if(!(r->mip_dirty_mask&(1<<lod)))
+                    continue;
+                if((m_evenOdd == GR_MIPMAPLEVELMASK_EVEN) && (lod&0x01) )
+                    continue;
+                if((m_evenOdd == GR_MIPMAPLEVELMASK_ODD) && !(lod&0x01) )
+                    continue;
+
+                LOGD(TEXTURE, "update lod %d, gl_lod %d w=%d h=%d\n", lod, texVals.lod, texVals.width, texVals.height);
+
+                switch ( m_info.format )
                 {
-                    Convert565Kto8888( (FxU16*)data, m_chromakey_value_565, m_tex_temp, texVals.nPixels );
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-                }
-                else if ( GLExt.OGLVersion > OGL_VER_1_1 )
-                {
-                    OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, data );
-                }
-                else
-                {
-                    static int wrap565 = CFG_GetInt("texture.Wrap565to5551");
-                    if (wrap565)
+                case GR_TEXFMT_RGB_565:
+                    if ( m_chromakey_mask )
                     {
-                        LOGW(TEXTURE, "texture converte 565 to 5551\n");
-                        Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
-                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
+                        Convert565Kto8888( (FxU16*)data, m_chromakey_value_565, m_tex_temp, texVals.nPixels );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    }
+                    else if ( GLExt.OGLVersion > OGL_VER_1_1 )
+                    {
+                        OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, data );
                     }
                     else
                     {
-                        Convert565to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
-                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                        static int wrap565 = CFG_GetInt("texture.Wrap565to5551");
+                        if (wrap565)
+                        {
+                            LOGW(TEXTURE, "texture converte 565 to 5551\n");
+                            Convert565to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
+                            OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
+                        }
+                        else
+                        {
+                            Convert565to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
+                            OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                        }
                     }
-                }
-                break;
-                
-            case GR_TEXFMT_ARGB_4444:
-                if ( GLExt.OGLVersion > OGL_VER_1_1 )
-                {
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4_REV, data );
-                }
-                else
-                {
-                    Convert4444to4444special( (FxU32*)data, m_tex_temp, texVals.nPixels );
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4_EXT, m_tex_temp );
-                }
-                break;
-                
-            case GR_TEXFMT_ARGB_1555:
-                if ( GLExt.OGLVersion > OGL_VER_1_1 )
-                {
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_1_5_5_5_REV, data );
-                }
-                else
-                {
-                    Convert1555to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
-                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
-                }
-                break;
-                
-            case GR_TEXFMT_P_8:
-                if ( GLExt._GL_EXT_paletted_texture )
-                {
-                    glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
-                                texVals.width, texVals.height, 0, 
-                                GL_COLOR_INDEX, GL_UNSIGNED_BYTE, data );
-                    assert(!auto_mipmap);
-                    if (genmip)
+                    break;
+                    
+                case GR_TEXFMT_ARGB_4444:
+                    if ( GLExt.OGLVersion > OGL_VER_1_1 )
                     {
-                        r->mip_dirty_mask = 0; // only load first level, other levels use genPaletteMipmaps
-                        LOGD(TEXTURE, "texture gen mip for P_8\n");
-                        genPaletteMipmaps( texVals.width, texVals.height, data );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_4_4_4_4_REV, data );
                     }
-                }
-                else
-                {
-                    LOGD(TEXTURE, "texture emulating P_8 automip=%d\n", auto_mipmap);
-                    ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
+                    else
+                    {
+                        Convert4444to4444special( (FxU32*)data, m_tex_temp, texVals.nPixels );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4_EXT, m_tex_temp );
+                    }
+                    break;
+                    
+                case GR_TEXFMT_ARGB_1555:
+                    if ( GLExt.OGLVersion > OGL_VER_1_1 )
+                    {
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_SHORT_1_5_5_5_REV, data );
+                    }
+                    else
+                    {
+                        Convert1555to5551( (FxU32*)data, m_tex_temp, texVals.nPixels );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1_EXT, m_tex_temp );
+                    }
+                    break;
+                    
+                case GR_TEXFMT_P_8:
+                    if ( GLExt._GL_EXT_paletted_texture )
+                    {
+                        glTexImage2D( GL_TEXTURE_2D, texVals.lod, GL_COLOR_INDEX8_EXT, 
+                                    texVals.width, texVals.height, 0, 
+                                    GL_COLOR_INDEX, GL_UNSIGNED_BYTE, data );
+                        assert(!auto_mipmap);
+                        if (genmip)
+                        {
+                            r->mip_dirty_mask = 0; // only load first level, other levels use genPaletteMipmaps
+                            LOGD(TEXTURE, "texture gen mip for P_8\n");
+                            genPaletteMipmaps( texVals.width, texVals.height, data );
+                        }
+                    }
+                    else
+                    {
+                        LOGD(TEXTURE, "texture emulating P_8 automip=%d\n", auto_mipmap);
+                        ConvertP8to8888( data, m_tex_temp, texVals.nPixels, m_palette );
+                        OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
+                        //assert(auto_mipmap == genmip);
+                        //assert(auto_mipmap);
+                    }
+                    break;
+                    
+                case GR_TEXFMT_AP_88:
+                    LOGD(TEXTURE, "texture emulating AP_88\n");
+                    ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
                     OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
                     //assert(auto_mipmap == genmip);
                     //assert(auto_mipmap);
-                }
-                break;
-                
-            case GR_TEXFMT_AP_88:
-                LOGD(TEXTURE, "texture emulating AP_88\n");
-                ConvertAP88to8888( (FxU16*)data, m_tex_temp, texVals.nPixels, m_palette );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
-                //assert(auto_mipmap == genmip);
-                //assert(auto_mipmap);
-                break;
-                
-            case GR_TEXFMT_ALPHA_8:
-                ConvertA8toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
-                OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-                break;
-                
-            case GR_TEXFMT_ALPHA_INTENSITY_88:
-                OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
-                break;
-                
-            case GR_TEXFMT_INTENSITY_8:
-                OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, data );
-                break;
-                
-            case GR_TEXFMT_ALPHA_INTENSITY_44:
-    #if 0
-                OGL_LOAD_CREATE_TEXTURE( GL_LUMINANCE4_ALPHA4, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
-    #else
-                ConvertAI44toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
-                glTexImage2D( GL_TEXTURE_2D, texVals.lod, 2, texVals.width, texVals.height, 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-                if ( genmip && !GLExt._GL_SGIS_generate_mipmap )
-                {
-                    gluBuild2DMipmaps( GL_TEXTURE_2D, 2, texVals.width, texVals.height, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-                }
-    #endif
-                break;
-                
-            case GR_TEXFMT_RGB_332: //GR_TEXFMT_RGB_332
-                OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_BYTE_3_3_2_EXT, data );
-                break;
-                
-            case GR_TEXFMT_ARGB_8332: //GR_TEXFMT_ARGB_8332:
-                Convert8332to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-                break;
-                
-            case GR_TEXFMT_YIQ_422:
-                ConvertYIQto8888( (FxU8*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-                break;
-                
-            case GR_TEXFMT_AYIQ_8422:
-                ConvertAYIQto8888( (FxU16*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
-                break;
-                
-            #ifdef GLIDE3
-            case GR_TEXFMT_ARGB_CMP_FXT1:
-                LOGW(TEXTURE, "emulating FXT1 texture.\n");
-                decode4x8(texVals.width, texVals.height, data, m_tex_temp); //HxW
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
-                break;
-            case GR_TEXFMT_ARGB_8888:
-                OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data );
-                break;
-            case GR_TEXFMT_ARGB_CMP_DXT1:
-            case GR_TEXFMT_ARGB_CMP_DXT2: //pre-multiplied alpha state should set by alphacomine? 
-            case GR_TEXFMT_ARGB_CMP_DXT3:
-            case GR_TEXFMT_ARGB_CMP_DXT4: //pre-multiplied alpha state should set by alphacomine?
-            case GR_TEXFMT_ARGB_CMP_DXT5:
-                if(GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_ARB_texture_compression)
-                {
-                    static GLenum fmt_map[] = {GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT};
-                    static GLsizei blocksize[] = {8, 16, 16, 16, 16};
-                    p_glCompressedTexImage2DARB(GL_TEXTURE_2D, 0, fmt_map[m_info.format-GR_TEXFMT_ARGB_CMP_DXT1], texVals.width, texVals.height, 
-                        0, ((texVals.width+3)>>2)*((texVals.height+3)>>2)*blocksize[m_info.format-GR_TEXFMT_ARGB_CMP_DXT1], data);   
-                }
-                break;
-            #endif
+                    break;
+                    
+                case GR_TEXFMT_ALPHA_8:
+                    ConvertA8toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
+                    OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    break;
+                    
+                case GR_TEXFMT_ALPHA_INTENSITY_88:
+                    OGL_LOAD_CREATE_TEXTURE( 2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
+                    break;
+                    
+                case GR_TEXFMT_INTENSITY_8:
+                    OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, data );
+                    break;
+                    
+                case GR_TEXFMT_ALPHA_INTENSITY_44:
+        #if 0
+                    OGL_LOAD_CREATE_TEXTURE( GL_LUMINANCE4_ALPHA4, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
+        #else
+                    ConvertAI44toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
+                    glTexImage2D( GL_TEXTURE_2D, texVals.lod, 2, texVals.width, texVals.height, 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    if ( genmip && !GLExt._GL_SGIS_generate_mipmap )
+                    {
+                        gluBuild2DMipmaps( GL_TEXTURE_2D, 2, texVals.width, texVals.height, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    }
+        #endif
+                    break;
+                    
+                case GR_TEXFMT_RGB_332: //GR_TEXFMT_RGB_332
+                    OGL_LOAD_CREATE_TEXTURE( 3, GL_RGB, GL_UNSIGNED_BYTE_3_3_2_EXT, data );
+                    break;
+                    
+                case GR_TEXFMT_ARGB_8332: //GR_TEXFMT_ARGB_8332:
+                    Convert8332to8888( (FxU16*)data, m_tex_temp, texVals.nPixels );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    break;
+                    
+                case GR_TEXFMT_YIQ_422:
+                    ConvertYIQto8888( (FxU8*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    break;
+                    
+                case GR_TEXFMT_AYIQ_8422:
+                    ConvertAYIQto8888( (FxU16*)data, m_tex_temp, texVals.nPixels, &(m_ncc[m_ncc_select]) );
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_RGBA, GL_UNSIGNED_BYTE, m_tex_temp );
+                    break;
+                    
+                #ifdef GLIDE3
+                case GR_TEXFMT_ARGB_CMP_FXT1:
+                    LOGW(TEXTURE, "emulating FXT1 texture.\n");
+                    decode4x8(texVals.width, texVals.height, data, m_tex_temp); //HxW
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, m_tex_temp );
+                    break;
+                case GR_TEXFMT_ARGB_8888:
+                    OGL_LOAD_CREATE_TEXTURE( 4, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data );
+                    break;
+                case GR_TEXFMT_ARGB_CMP_DXT1:
+                case GR_TEXFMT_ARGB_CMP_DXT2: //pre-multiplied alpha state should set by alphacomine? 
+                case GR_TEXFMT_ARGB_CMP_DXT3:
+                case GR_TEXFMT_ARGB_CMP_DXT4: //pre-multiplied alpha state should set by alphacomine?
+                case GR_TEXFMT_ARGB_CMP_DXT5:
+                    if(GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_ARB_texture_compression)
+                    {
+                        static GLenum fmt_map[] = {GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, GL_COMPRESSED_RGBA_S3TC_DXT5_EXT};
+                        static GLsizei blocksize[] = {8, 16, 16, 16, 16};
+                        p_glCompressedTexImage2DARB(GL_TEXTURE_2D, 0, fmt_map[m_info.format-GR_TEXFMT_ARGB_CMP_DXT1], texVals.width, texVals.height, 
+                            0, ((texVals.width+3)>>2)*((texVals.height+3)>>2)*blocksize[m_info.format-GR_TEXFMT_ARGB_CMP_DXT1], data);   
+                    }
+                    break;
+                #endif
 
-            case GR_TEXFMT_RSVD0:
-            case GR_TEXFMT_RSVD1:
-            case GR_TEXFMT_RSVD2:
-            default:
-                LOGE(TEXTURE, "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
-                memset( m_tex_temp, 255, texVals.nPixels * 2 );
-                OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, m_tex_temp );
-                break;
-            }
+                case GR_TEXFMT_RSVD0:
+                case GR_TEXFMT_RSVD1:
+                case GR_TEXFMT_RSVD2:
+                default:
+                    LOGE(TEXTURE, "grTexDownloadMipMapLevel - Unsupported format(%d)\n", m_info.format );
+                    memset( m_tex_temp, 255, texVals.nPixels * 2 );
+                    OGL_LOAD_CREATE_TEXTURE( 1, GL_LUMINANCE, GL_UNSIGNED_BYTE, m_tex_temp );
+                    break;
+                }
 
-            data += MipMapMemRequired(lod, m_info.aspectRatio, m_info.format);
-            ++texVals.lod;
-            texVals.width = max(1U, texVals.width/2);
-            texVals.height = max(1U, texVals.height/2);
-            lastpixels = texVals.nPixels;
-            texVals.nPixels = texVals.width * texVals.height;
-            r->mip_dirty_mask &= ~(1<<lod);
-            
-        }//for each lod
+                data += MipMapMemRequired(lod, m_info.aspectRatio, m_info.format);
+                ++texVals.lod;
+                texVals.width = max(1U, texVals.width/2);
+                texVals.height = max(1U, texVals.height/2);
+                lastpixels = texVals.nPixels;
+                texVals.nPixels = texVals.width * texVals.height;
+                r->mip_dirty_mask &= ~(1<<lod);
+                
+            }//for each lod
+        }//r->mip_dirty_mask
         
         //r->mip_dirty_mask = 0; //for even/odd mode, needs MakeReady of two TMUs to fully clear the mip_dirty_mask
         if(lastpixels != 1 && !genmip && GLExt._GL_SGIS_texture_lod)
@@ -954,7 +1014,7 @@ void PGTexture::ChromakeyMode( GrChromakeyMode_t mode )
 {
     if(!GLExt.ShaderEnabled)
     {
-        m_chromakey_mode = mode;
+        m_chromakey_mask = mode ? 0xFFFFFFFF : 0;
         m_table_dirty[GR_TEXTABLE_PALETTE] = true;
     }
 }
@@ -975,7 +1035,7 @@ void PGTexture::UpdateTableHash( GrTexTable_t type )
         {
             for ( i = 0; i < 256; i++ )
             {
-                if ( ( m_chromakey_mode ) && 
+                if ( ( m_chromakey_mask ) && 
                     ( ( m_palette[i] & 0x00ffffff ) == m_chromakey_value_8888_argb ) )
                     //( ( m_palette[i] ) == m_chromakey_value_8888_argb ) )
                 {
