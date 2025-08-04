@@ -420,7 +420,7 @@ void GLEXT_LoadFunctions( void )
         LOGD(INIT, "Compressed image formats: ");
         for(int i = 0; i < fmtnum; ++i)
         {
-            LOGD(INIT, "%x ", fmts[i]); //TODO: use a name table to make it readable.
+            LOGD(INIT, "%x ", fmts[i]);
         }
         LOGD(INIT, "\n");
         delete[] fmts;

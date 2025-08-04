@@ -8,6 +8,7 @@
 //*              Originally made by Fabio Barros
 //*      Modified by Paul for Glidos (http://www.glidos.net)
 //*               Linux version by Simon White
+//*               Multiple & debug contexts by crazii
 //**************************************************************
 #ifdef HAVE_CONFIG_H
 #include "config.h"

@@ -245,15 +245,17 @@ struct OpenGLStruct
     OGLStateT<FxU32>        DepthBiasLevel;
     OGLStateT<GLenum>       DepthFunction;
     OGLStateT<GLenum>       RenderBuffer;
+    OGLStateT<GLenum>       SrcBlend;
+    OGLStateT<GLenum>       DstBlend;
+    OGLStateT<GLenum>       SrcAlphaBlend;
+    OGLStateT<GLenum>       DstAlphaBlend;
+    OGLStateT<GrFogMode_t>  Fog;
+    OGLStateT<int>          DepthBufferType;
     GLenum                  SClampMode[OG_NUM_TMU];
     GLenum                  TClampMode[OG_NUM_TMU];
     GLenum                  MinFilterMode[OG_NUM_TMU];
     GLenum                  MagFilterMode[OG_NUM_TMU];
     GLenum                  TextureMode[OG_NUM_TMU];
-    OGLStateT<GLenum>       SrcBlend;
-    OGLStateT<GLenum>       DstBlend;
-    OGLStateT<GLenum>       SrcAlphaBlend;
-    OGLStateT<GLenum>       DstAlphaBlend;
     FxU32                   ClipMinX;
     FxU32                   ClipMaxX;
     FxU32                   ClipMinY;
@@ -272,7 +274,6 @@ struct OpenGLStruct
     GLfloat                 ZFar;
     GLfloat                 FogColor[ 4 ];
     float                   FogTable[ OPENGLFOGTABLESIZE ];
-    OGLStateT<GrFogMode_t>  Fog;
     OGLStateT<bool>         Blend;
     bool                    ColorTexture;
     bool                    AlphaTexture;
@@ -282,7 +283,6 @@ struct OpenGLStruct
     bool                    ActiveTMUBits[OG_NUM_TMU]; //TMU with valid source and combine function, optimize for TMU iteration
     int                     ActiveTMUs; //TMU with valid source and combine function, optimize for TMU iteration
     int                     WaitSignal;
-    OGLStateT<int>          DepthBufferType;
 };
 
 struct OpenGLStructEx : public OpenGLStruct

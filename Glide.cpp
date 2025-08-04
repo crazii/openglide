@@ -163,7 +163,7 @@ bool InitWindow( FxU hWnd )
         LOGW(INIT, "Diablo II detected, force TMU=1\n");
     }
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus);
-    Glide.VoodooType = (OpenGL.MultiTextureTMUs>=3 ? 4 : 3);
+    Glide.VoodooType = ((OpenGL.MultiTextureTMUs>=3 && GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine) ? 4 : 3);
     #else
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, tmus));
     Glide.VoodooType = (GetGlideEnv() == ENV_3DFXGL ? 1 : 2); //quake2 (vanilla)'s 3dfxgl doesn't recognize voodoo2

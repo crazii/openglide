@@ -73,6 +73,7 @@ private:
     FxU8*        memory;
     TexDBData*   m_first;
     FxU8*        data; //actual data allocated
+    FxU32        maxTexMem;
 };
 
 extern TexDB* TexDB_Instance;

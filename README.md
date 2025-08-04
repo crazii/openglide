@@ -19,7 +19,7 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
         - Shaders
         - FXAA (code from: https://github.com/mattdesl/glsl-fxaa/blob/master/fxaa.glsl) or MSAA. MSAA alpha to coverage may not work for a pixel aligned 2D game (like Diablo II), default setting is FXAA.
 
-Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
+Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects multisamples etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:
 
 ``
@@ -46,7 +46,7 @@ An installation program and a GUI config tool is planned so that you do not need
 ## Napalm
 Napalm emulation (Voodoo 4/5) have advanced features, i.e. up to 2048x2048 texture size, 32bpp RGBA textures, DXT textures, FXT1 textures etc.  
 To enable Napam, the ``glide.TMUs`` in openglide.ini needs to be set to 3 or 4. (3 is recommended, as 4 is not recognized for some games and cause them to use 1 TMU).  
-The current state of Napalm emulation is incomplete and needs more testing.
+The Napalm emulation may have problems and needs more testing.
 
 ## Diablo II Hi-resolution
 Although Openglide is not a D2 dedicated wrapper, it supports high-res for Diablo II. Unlike D2DX, the hi-res feature is not builtin, so to enable hi-res, you need:  

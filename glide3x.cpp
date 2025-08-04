@@ -1,3 +1,16 @@
+//**************************************************************
+//*            OpenGLide - Glide to OpenGL Wrapper
+//*             http://openglide.sourceforge.net
+//*
+//*               Linear Frame Buffer Functions
+//*
+//*         OpenGLide is OpenSource under LGPL license
+//*              Originally made by Fabio Barros
+//*      Modified by Paul for Glidos (http://www.glidos.net)
+//*               Linux version by Simon White
+//*              this file was added by crazii
+//**************************************************************
+
 #ifdef GLIDE3
 #include "OpenGlide.h"
 #include "GLExtensions.h"
@@ -11,7 +24,7 @@ typedef FxI32 (*PFNGET)(int);
 
 static FxI32 GetColorBits(int channel_rgba)
 {
-    if(Glide.ColorBits == 32) //not sure but better stick to 565 for LFB compatibility
+    if(Glide.ColorBits == 32)
         return 8;
     else
     {
@@ -60,6 +73,11 @@ static FxI32 GetViewport(int i)
    return 0;
 }
 
+static FxI32 GetMaxTextureSize(int)
+{
+    return Glide.VoodooType == 4 ? 2048 : 256;
+}
+
 struct GlideGetTable
 {
     union
@@ -83,7 +101,7 @@ struct GlideGetTable
     { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //0x7 GR_GLIDE_VERTEXLAYOUT_SIZE
     { {(FxI)&grSstIsBusy, 0, 0, 0,},        1, FUNC,}, //0x8 GR_IS_BUSY. safe to cast: stdcall no parameters, caller treat it as cdecl (int)
     { {OG_LFB_PIXELPIPELINE, 0, 0, 0,},     1, VAL, }, //0x9 GR_LFB_PIXEL_PIPE
-    { {256, 0, 0, 0,},                      1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE. TODO: 2048 for Napalm
+    { {(FxI)&GetMaxTextureSize, 0, 0, 0,},  1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE.
     { {3, 0, 0, 0,},                        1, VAL, }, //0xb GR_MAX_TEXTURE_ASPECT_RATIO
     { {(FxI)&GetMemoryFB, 0, 0, 0,},        1, FUNC, }, //0xc GR_MEMORY_FB
     { {(FxI)&GetMemoryTMU, 0, 0, 0,},       1, FUNC, }, //0xd GR_MEMORY_TMU
@@ -199,7 +217,7 @@ grGetString( FxU32 pname )
         // - better with a recompressing to DXT config option - I think it's too much for openglide, maybe
         //another new wrapper using blade, which have cpu DXT encoding and decoding and shaders already.
         #if 1
-        bool Napalm = GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine;
+        bool Napalm = Glide.VoodooType == 4;
         #else
         bool Napalm = false;
         #endif
@@ -209,7 +227,7 @@ grGetString( FxU32 pname )
         return Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]; //Voodoo2/3 works for RTCW, Voodoo5 won't work because RTCW uses FXT1
     }
     else if(pname == GR_EXTENSION)
-        return "TEXMIRROR"
+        return " TEXMIRROR"
     #if OG_FOG_EXT
                 " FOGCOORD"
     #endif

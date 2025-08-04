@@ -478,7 +478,7 @@ struct LFBWriteMode8888 : public LFBWriteMode
             ConvertColorB(buff[loc], r, g, b, a);
             //may work for alpha blend using src alpha, or alpha test EQ or GE, but it depends on the client,
             //if the client write a=0 but use pipeline alpha blend/test that a=0 is valid, 
-            if(!(OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline) || !HasAlpha) a = 0xFF; //TODO: this hack should be removed
+            if(!(OG_LFB_PIXELPIPELINE && DstBuffer.PixelPipeline) || !HasAlpha) a = 0xFF;
 
             changed_GLRGBA = ((FxU32)r) | (((FxU32)g)<<8) | (((FxU32)b)<<16) | (((FxU32)a)<<24);
         }
@@ -746,11 +746,9 @@ void LFB_PostProcess(FxBool frameCleared)
     {
         if(!frameCleared)
             return;
-        if(!LFB_UseShader) //FBO can use empty shader
+        if(!LFB_UseShader)
             return;
-        if(!OpenGL.GammaCorretion)
-            return;
-        if(!OG_SHADER_GAMMA_CORRECTION)
+        if(!(OG_SHADER_GAMMA_CORRECTION && OpenGL.GammaCorretion || LFBShaderInfo[LFB_SHADER_PP].fxaa))
             return;
     }
 
@@ -1237,6 +1235,12 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         glScalef(texscale_ffp_x, texscale_ffp_y, 1.0f);
         GrAlpha_t alpha = (pipeline && !lfb_alpha) ? constAlpha : 255;
         glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE ); //texture alpha=1, alpha=constAlpha*1
+        //backup & set filter. LFB_Texture8888 may be linear if FXAA enabled without FBO
+        GLint min_filter = GL_NEAREST,mag_filter = GL_NEAREST;
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &min_filter);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &mag_filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
         glBegin( GL_QUADS );
         glColor4ub( 255, 255, 255, alpha );
@@ -1252,6 +1256,9 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         glTexCoord2f( vtx[3].tmuvtx[0].sow, vtx[3].tmuvtx[0].tow);
         glVertex3f( vtx[3].x, vtx[3].y, vtx[3].ooz );
         glEnd( );
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter);
     }
 
     if ( DstBuffer.Buffer == GR_BUFFER_FRONTBUFFER )

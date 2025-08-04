@@ -1,4 +1,15 @@
-//from https://github.com/mattdesl/glsl-fxaa/blob/master/fxaa.glsl
+//**************************************************************
+//*            OpenGLide - Glide to OpenGL Wrapper
+//*             http://openglide.sourceforge.net
+//*
+//*               Linear Frame Buffer Functions
+//*
+//*         OpenGLide is OpenSource under LGPL license
+//*              Originally made by Fabio Barros
+//*      Modified by Paul for Glidos (http://www.glidos.net)
+//*               Linux version by Simon White
+//*              this file was added by crazii, modifed from https://github.com/mattdesl/glsl-fxaa/blob/master/fxaa.glsl
+//**************************************************************
 
 /**
 Basic FXAA implementation based on the code on geeks3d.com with the
@@ -44,6 +55,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 //08/2025 changed to string literals and adapted to GLSL110 to work with OpenGlide shaders - by crazii
+//the original FXAA 3.11 shader can be found here: https://gist.github.com/kosua20/0c506b81b3812ac900048059d2383126
 
 #ifndef __FXAA_H__
 #define __FXAA_H__

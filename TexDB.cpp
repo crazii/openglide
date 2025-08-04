@@ -51,6 +51,10 @@ TexDB::TexDB( unsigned int MemorySize )
     memory = (FxU8*)ALIGN((FxU)data, 64);
 
     m_first = new TexDBData[ numberOfTexSections ];
+
+    maxTexMem = (Glide.VoodooType == 4) ? 2048*2048*4 /*16M, Napalm 2048 RGBA8888-32bpp*/ : 256*256*2 /*128K, 256x256 16bpp*/;
+    //add possible full mip size. s/4 + s/16 + s/64 ... approximately s/3
+    maxTexMem += maxTexMem/3;
 }
 
 TexDB::~TexDB( void )
@@ -115,25 +119,26 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
     * one that starts sections back can
     * extend into this one.
     */
-    const int span = ((128*1024) >> ADDR_SHIFT) + ((startAddress&((1<<ADDR_SHIFT)-1)) < 128*1024); //TODO: Napalm rgba8888 and 2048x2048
-    if ( stt_sect < span )
+    FxU32 span = ((maxTexMem) >> ADDR_SHIFT) + ((startAddress&((1<<ADDR_SHIFT)-1)) < maxTexMem);
+    span = min(stt_sect, span);
     {
-        stt_sect = 0;
-    }
-    else
-    {
-        stt_sect -= span;
+        FxU32 start = stt_sect - span;
+        while( start < stt_sect)
+        {
+            TexDBData& d = m_first[ start ];
+            if( d.empty() || (*d.rbegin())->endAddress < startAddress ) ++start;
+            else break;
+        }
+        stt_sect = start;
     }
  
     end_sect = endAddress >> ADDR_SHIFT;
-
     if ( end_sect >= numberOfTexSections )
-    {
         end_sect = numberOfTexSections - 1;
-    }
 
-    //LOGD(UTEX, "wipe sect range: %d-%d\n", stt_sect, end_sect);
-    //int count = 0;
+    // #define UTEX DEFAULT
+    // LOGD(UTEX, "wipe sect range: %d-%d\n", stt_sect, end_sect);
+    // int count = 0;
 
     for ( FxU32 i = stt_sect; i <= end_sect; i++ )
     {
@@ -170,7 +175,8 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
                 break;
         }
     }
-    //LOGD(UTEX, "wpie iterated count=%d\n", count);
+    // LOGD(UTEX, "wpie iterated count=%d\n", count);
+    // #undef UTEX
 }
 
 const TexDB::Record *  TexDB::Add( GrChipID_t tmu, FxU32 startAddress, FxU32 endAddress, GrTexInfo *info)
