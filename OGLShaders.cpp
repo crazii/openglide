@@ -1161,17 +1161,19 @@ void OGLShaders_Apply()
             if(updatetexcoords)
                 Textures[i]->GetAspect(&aspect_texelsize[1], &aspect_texelsize[0]); //H,W
             if(MSAA_Fix)
+            {
                 Textures[i]->GetTexelSize(&aspect_texelsize[2], &aspect_texelsize[3]);
+                
+                //FogOption.w used as msaa alpha fix switch
+                FogOption[3] = !OpenGL.Blend && !OpenGL_IsAlphaTest_Enable() || OpenGL.ChromaKey;
+                p_glUniform4fvARB(CurrentProgram->FogOption, 1, FogOption);
+                //LOGD(SHADER, "shader msaa alpha fix: %f\n", FogOption[3]);
+            }
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
             //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
                 CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
-
-            //FogOption.w used as msaa alpha fix switch
-            FogOption[3] = !OpenGL.Blend && !OpenGL_IsAlphaTest_Enable() || OpenGL.ChromaKey;
-            p_glUniform4fvARB(CurrentProgram->FogOption, 1, FogOption);
-            //LOGD(SHADER, "shader msaa alpha fix: %f\n", FogOption[3]);
         }
     }
 }

@@ -26,6 +26,8 @@
     if ( var > maxvar ) maxvar = var;           \
     if ( var < minvar ) minvar = var;
 
+#define SINGLESTEP_DRAW_DEBUG_WIN32 0
+static bool GLRENDER_DEBUG_singlestep;
 
 #ifdef GLIDE3
 
@@ -257,6 +259,7 @@ void RenderReset()
 void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsnap)
 {
     if(count == 0) return;
+
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
     const int PRIMITIVES_LEFT = 5;
     //triangle fan cannnot be buffered. theoretically it can be, but need extra hanlding.
@@ -266,7 +269,7 @@ void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsn
     OGLRender.Mode = mode;
     //LOGD(OPENGL_DEBUG|DEFAULT, "RenderAddPrimitives %d\n", mode);
 
-    bool do_unsnap =  (v[0].x > vertex_snap_compare);
+    bool do_unsnap = unsnap && (v[0].x > vertex_snap_compare);
 
     for(int i = 0; i < count; ++i)
     {
@@ -394,19 +397,26 @@ void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsn
         }
     }
 
-    if(mode != GL_TRIANGLES)
+    if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
-        static int n = 0;
-        if((n+=count) >= 3)
+        if(mode == GL_TRIANGLES)
         {
-            ++OGLRender.FrameTriangles;
-            n = n%3; //n = 0;
+            static int n = 0;
+            if((n+=count) >= 3)
+            {
+                ++OGLRender.FrameTriangles;
+                n = n%3; //n = 0;
+            }
         }
+        else if(mode == GL_TRIANGLE_FAN)
+            OGLRender.FrameTriangles += count - 2;
     }
-    else if(mode == GL_TRIANGLE_FAN)
-        OGLRender.FrameTriangles += count - 2;
 
     OGLRender.PrimitiveCount++;
+
+    if(mode == GL_TRIANGLE_FAN)
+        RenderDrawPrimitives();
+
     //LOGD(OPENGL_DEBUG, "RenderAddPrimitives End\n" );
 }
 
@@ -487,6 +497,16 @@ void RenderDrawPrimitives( )
         return;
     }
 
+    #if SINGLESTEP_DRAW_DEBUG_WIN32
+    if(::GetAsyncKeyState(VK_SPACE)&0x8000)
+    {
+        GLRENDER_DEBUG_singlestep = true;
+        LOG_EnableChannel(CRITICAL, true); //grgudraws, or enable all (0xFFFFFFFF).
+    }
+    if(GLRENDER_DEBUG_singlestep)
+        OGLFbo.DrawBuffer(GL_FRONT);
+    #endif
+
     {for(int i = 0; i < OpenGL.ActiveTMUs; ++i)
         Textures[i]->MakeReady();}
 
@@ -502,7 +522,7 @@ void RenderDrawPrimitives( )
         }
     }
    
-    if((GLExt.ShaderEnabled && !OGLFbo.MSAA_Enabled()) || (!Glide.State.ChromaKeyMode/* || OpenGL.Blend*/)) //the blend function may not utilize alpha.
+    if((GLExt.ShaderEnabled && !OGLFbo.MSAA_Enabled()) || (!OpenGL.ChromaKey/* || OpenGL.Blend*/)) //the blend function may not utilize alpha.
         Render_Internal_DrawPrimitives();
     else
     {
@@ -525,7 +545,8 @@ void RenderDrawPrimitives( )
         }
     }   
   
-    //Note: 2nd color is needed bascically if texturing only apply to 1st color (result of color/alpha combine functions). 
+    //Note: 2nd color is needed if the result of color/alpha combine functions are: texcolor*vertex_color(iterated rgb) + secondary_color 
+    //as the secondary_color is not applied to texture color.
     if ( !GLExt.ShaderEnabled && !GLExt._GL_EXT_secondary_color )
     {
         glBlendFunc( GL_ONE, GL_ONE );
@@ -546,15 +567,15 @@ void RenderDrawPrimitives( )
 
 #ifdef GLIDE3
         if(OGLRender.VLInfo.PARGB.enabled )
-            p_glColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.VertexCount, OGLRender.PColor2);
+            glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor2);
         else
 #endif
         {
-            p_glColorPointerEXT(4, GL_FLOAT, sizeof(Color), OGLRender.VertexCount, OGLRender.Color2);
+            glColorPointer(4, GL_FLOAT, sizeof(Color), OGLRender.Color2);
         }
         glDisableClientState(GL_TEXTURE_COORD_ARRAY_EXT);
         glDisableClientState(GL_FOG_COORDINATE_ARRAY_EXT);
-        p_glDrawArraysEXT( OGLRender.Mode, 0, OGLRender.VertexCount );
+        glDrawArrays( OGLRender.Mode, 0, OGLRender.VertexCount );
 
         //restore client states
         if ( !p_glBlendFuncSeparateEXT )
@@ -589,6 +610,16 @@ void RenderDrawPrimitives( )
     OGLState::apply_all();
     OGLRender.VertexCount = 0;
     OGLRender.PrimitiveCount = 0;
+
+    #if SINGLESTEP_DRAW_DEBUG_WIN32
+    if(GLRENDER_DEBUG_singlestep)
+    {
+        glFlush();
+        LOGD(CRITICAL, "RenderDrawPrimitives\n");
+        while((::GetAsyncKeyState(VK_SPACE)&0x8000)) Sleep_millisec(50); //wait key up
+        while(!(::GetAsyncKeyState(VK_SPACE)&0x8000)) Sleep_millisec(50); //check new key down
+    }
+    #endif
 }
 
 void RenderDrawIndexedPrimitivesFFP(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
@@ -1033,8 +1064,20 @@ static void Render_Internal_DrawPrimitivesShader()
         glDrawElements(OGLRender.Mode, OGLRender.VertexCount, GL_UNSIGNED_INT, OGLRender.indices);
 }
 
-void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool /*unsnap*/ /*unsnap is (always performed) done in shader*/)
+void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool /*unsnap*/ /*unsnap is (always performed for each vertex) done in shader*/)
 {
+    #if SINGLESTEP_DRAW_DEBUG_WIN32
+    #define DRAW DEFAULT
+    if(GLRENDER_DEBUG_singlestep)
+    {
+        for(int i = 0; i < count; ++i)
+        {
+            LOGD(DRAW, "[%d/%d]: xyq=%f %f %f\n", i, count, v[i].x, v[i].y, v[i].oow);
+        }
+    }
+    #undef DRAW
+    #endif
+
 #if RENDER_SHADER_BUFFER
     //extra 2 for triangle added by 1 vertex. don't break 3 verteices
     const int PRIMITIVES_LEFT = 5; //2(line)*3(triangle)-1
