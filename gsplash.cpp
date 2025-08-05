@@ -648,8 +648,8 @@ static void drawShadow( int frame, int shadow_object_index,
    * plane which the texture is to be projected onto.
    */
   for( i = 0; i < 4; i++ ) {
-    Vector tmpvect;
-    float q;
+    //Vector tmpvect;
+    //float q;
         
     intersectLineWithZPlane( projected_view_verts[i], 
                             shadow_light, 
@@ -662,20 +662,34 @@ static void drawShadow( int frame, int shadow_object_index,
     projected_gvert[i].y = 
       projected_view_verts[i][1] * projected_gvert[i].oow * viewPort[2] +
         viewPort[3] + SNAP_BIAS;
-        
+    
+    //The vertices are already projected and texture coordinates are scaled (projected) along with them,
+    //no need to do projection on texcoords again.
+    #if 0
     tmpvect[0] = projected_view_verts[i][0] - shadow_light[0];
     tmpvect[1] = projected_view_verts[i][1] - shadow_light[1];
     tmpvect[2] = projected_view_verts[i][2] - shadow_light[2];
     q = vectorMag( tmpvect );
+
+    tmpvect[0] = view_verts[i][0] - shadow_light[0];
+    tmpvect[1] = view_verts[i][1] - shadow_light[1];
+    tmpvect[2] = view_verts[i][2] - shadow_light[2];
+    q = q / vectorMag( tmpvect );
+    #endif
         
     /*
      * Set up texture coordinates.
      */
-    projected_gvert[i].tmuvtx[0].oow = projected_gvert[i].oow * q;
+    projected_gvert[i].tmuvtx[0].oow = projected_gvert[i].oow;
     projected_gvert[i].tmuvtx[0].sow = 
       texcoords[i][0] * projected_gvert[i].oow;
     projected_gvert[i].tmuvtx[0].tow = 
       texcoords[i][1] * projected_gvert[i].oow;
+
+    //this can be fixed by 'clamp' in vs3x shader, but to save shader instructions, fix it here
+    #ifdef GLIDE3
+    projected_gvert[i].a = projected_gvert[i].b = projected_gvert[i].g = projected_gvert[i].r = 255.0f;
+    #endif
   }
   
   light_gvert.oow = 1.0f / shadow_light[2];
@@ -693,6 +707,7 @@ static void drawShadow( int frame, int shadow_object_index,
                  GR_COMBINE_LOCAL_NONE,
                  GR_COMBINE_OTHER_TEXTURE,
                  FXFALSE );
+
   sourceTexture( &shadowImage );
   
   grAlphaBlendFunction( GR_BLEND_DST_COLOR, GR_BLEND_ZERO,
@@ -767,7 +782,7 @@ grSplash (float x, float y, float w, float h, FxU32 _frame)
   //setup glide2x grVertex layout
   grVertexLayout(GR_PARAM_XY, 0, GR_PARAM_ENABLE);
   grVertexLayout(GR_PARAM_RGB, offsetof(GrVertex, r), GR_PARAM_ENABLE);
-  grVertexLayout(GR_PARAM_Z, offsetof(GrVertex,z), GR_PARAM_ENABLE);
+  grVertexLayout(GR_PARAM_Z, offsetof(GrVertex,z), GR_PARAM_DISABLE);
   grVertexLayout(GR_PARAM_A, offsetof(GrVertex,a), GR_PARAM_ENABLE);
   grVertexLayout(GR_PARAM_Q, offsetof(GrVertex,oow), GR_PARAM_ENABLE);
   grVertexLayout(GR_PARAM_ST0, offsetof(GrVertex,tmuvtx[0].sow), GR_PARAM_ENABLE);
