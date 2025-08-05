@@ -174,12 +174,12 @@ grGet( FxU32 pname, FxU32 plength, FxI32 *params )
 
     if(LOG_ENABLED(GLIDE3X, 'D'))
     {
-        LOGD(GLIDE3X, "grGet 0x%x %d ", pname, plength);
+        LOGD(GLIDE3X, "grGet 0x%x %d:%d ", pname, plength, count*4);
         for(FxU32 i = 0; i < count; ++i)
             LOGD(GLIDE3X, "[%d]=0x%x", i, params[i]);
         LOGD(GLIDE3X, "\n");
     }
-    return count;
+    return count*4;
 }
 
 FX_ENTRY const char * FX_CALL 
@@ -187,7 +187,7 @@ grGetString( FxU32 pname )
 {
     LOGD(GLIDE3X, "grGetString %x\n", pname);
     if(pname == GR_VERSION)
-        return "3.10.00.";
+        return "3.10.00.0000";
     else if(pname == GR_VENDOR)
         return "3Dfx Interactive";
     else if(pname == GR_RENDERER)
@@ -217,7 +217,7 @@ grGetString( FxU32 pname )
         // - better with a recompressing to DXT config option - I think it's too much for openglide, maybe
         //another new wrapper using blade, which have cpu DXT encoding and decoding and shaders already.
         #if 1
-        bool Napalm = Glide.VoodooType == 4;
+        bool Napalm = (Glide.VoodooType == 4);
         #else
         bool Napalm = false;
         #endif
@@ -227,9 +227,9 @@ grGetString( FxU32 pname )
         return Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]; //Voodoo2/3 works for RTCW, Voodoo5 won't work because RTCW uses FXT1
     }
     else if(pname == GR_EXTENSION)
-        return " TEXMIRROR"
+        return " "
     #if OG_FOG_EXT
-                " FOGCOORD"
+                "FOGCOORD"
     #endif
                 ;
     else
