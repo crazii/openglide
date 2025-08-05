@@ -24,7 +24,6 @@ using namespace std;
 
 #define OGL_LOAD_CREATE_TEXTURE( compnum, compformat, comptype, texdata )   \
     {                                                                       \
-        ENSURE_GLCONTEXT();                                                 \
         glTexImage2D( GL_TEXTURE_2D, texVals.lod, compnum,                  \
                     texVals.width, texVals.height,                          \
                     0, compformat, comptype, texdata );                     \
@@ -141,7 +140,7 @@ static void initPaletteCache(const TexDB::Record* r, FxU32 hash, FxU32 chromakey
     r->userdata_cleanup_fn = cleanPaletteCache;
 }
 
-static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, FxU32 chromakey_argb)
+static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, bool dirty_hash_only, FxU32 chromakey_argb)
 {
     assert(r->userdata_cleanup_fn == cleanPaletteCache);
     PaletteMap* pm = (PaletteMap*)r->userdata;
@@ -150,6 +149,7 @@ static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, FxU32 chromak
     {
         glGenTextures(1, &cache.gl_tex);
         cache.chromakey = chromakey_argb;
+        LOGD(TEXTURE, "texture: create palette cache tex %d\n", cache.gl_tex);
 
         if(!GLExt._GL_ARB_sampler_objects)
         {
@@ -187,10 +187,10 @@ static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, FxU32 chromak
         //but the combination may cause the caches explosion.
         //for shader mode (where chromkey is NOT intruding into textures):
         //chromakey_argb should be always 0 and palette update always be skipped
-        if(cache.chromakey == chromakey_argb)
+        if(dirty_hash_only && (cache.chromakey == chromakey_argb))
         {
             r->mip_dirty_mask = 0; //skip update
-            //LOGD(TEXTURE, "texture: skip update palette.\n");
+            LOGD(TEXTURE, "texture: skip update palette.\n");
         }
     }
 
@@ -477,8 +477,14 @@ void PGTexture::UpdateSamplerImpl()
 
 void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
+    //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
+    FxU32 addr = (Glide.VoodooType == 1 ? 0 : m_tmu_startaddr) + startAddress;
+
+    if(m_valid && m_startAddress == addr && m_evenOdd == evenOdd && memcmp(&m_info, info, sizeof(m_info)) == 0)
+        return;
+
     TexDB_TMU[m_tmu] = NULL;
-    m_startAddress = (Glide.VoodooType == 1 ? 0 : m_tmu_startaddr) + startAddress; //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
+    m_startAddress = addr;
     m_size = TextureMemRequired( evenOdd, info );
     m_valid = ( ( m_startAddress + m_size ) <= m_db->GetMemSize() );
     
@@ -567,7 +573,7 @@ void PGTexture::DownloadTable( GrTexTable_t type, FxU32 *data, int first, int co
                 (Textures[j]->m_info.format == GR_TEXFMT_AYIQ_8422))
             )
             {
-                //LOGD(TEXTURE, "ncc update t=%x, sel=%x f=%x\n", type, m_ncc_select, m_info.format);
+                //LOGD(TEXTURE, "ncc update t=%x, sel=%x f=%x\n", type, m_ncc_select, Textures[j]->m_info.format);
                 Textures[j]->Reapply(); //re-apply
             }
         }
@@ -586,6 +592,10 @@ bool PGTexture::MakeReady( void )
     int         table_index;
     bool        auto_mipmap;
     bool        dirty;
+    bool        dirty_hash = false;
+#if OG_TEX_PALETTE_CACHE
+    bool        dirty_hash_only = false;
+#endif
 
     if( ! m_valid )
     {
@@ -664,9 +674,15 @@ bool PGTexture::MakeReady( void )
         //LOGD(TEXTURE, "table hash: t=%x h=%x:%x dirtymask=%x\n", table_index, hash, r?r->hash:0, r?r->mip_dirty_mask:0);
         if(GLExt._GL_EXT_paletted_texture && m_info.format == GR_TEXFMT_P_8 && r) //no need update content, just palette upated
             r->hash = hash;
-        dirty = dirty || (r->hash != hash);
-        if(dirty && r && !r->mip_dirty_mask)
+
+        dirty_hash = r && (r->hash != hash);
+        if(dirty_hash)
         {
+            #if OG_TEX_PALETTE_CACHE
+            dirty_hash_only = !dirty;
+            #endif
+            
+            dirty = dirty || dirty_hash;
             r->mip_dirty_mask = MAKE_DIRTY_MASK(m_info.smallLod, m_info.largeLod);
             LOGD(TEXTURE, "texture table hash changed: f=%x hash=%x newhash=%x\n", m_info.format, r->hash, hash);
         }
@@ -707,13 +723,14 @@ bool PGTexture::MakeReady( void )
     else
     {
 #if OG_TEX_PALETTE_CACHE
-        if(table_index != -1 && (!GLExt._GL_EXT_paletted_texture || m_info.format != GR_TEXFMT_P_8))
-            updatePaletteCache(r, hash, (table_index == GR_TEXTABLE_PALETTE) ? (m_chromakey_value_8888_argb & m_chromakey_mask) : 0);
+        if(dirty_hash && table_index != -1)
+            updatePaletteCache(r, hash, dirty_hash_only, (table_index == GR_TEXTABLE_PALETTE) ? (m_chromakey_value_8888_argb & m_chromakey_mask) : 0);
 #endif
         glBindTexture( GL_TEXTURE_2D, r->texNum );
     }
 
-    //LOGD(TEXTURE, "bind texture: %d\n", r->texNum);
+    //LOGD(TEXTURE, "bind texture: %d f=%x mip_mask=%x\n", r->texNum, r->info.format, r->mip_dirty_mask);
+
     if(!GLExt._GL_ARB_sampler_objects)
         TexDB_FilterClampChanger::setClampAndFilter(m_tmu, r);
 
@@ -723,7 +740,7 @@ bool PGTexture::MakeReady( void )
 
         LOGD(TEXTURE, "update lod: addr=%x f=%x mask=%x, llod=%d slod=%d\n", m_startAddress, m_info.format, r->mip_dirty_mask, m_info.largeLod, m_info.smallLod);
 
-        int lastpixels = 0;
+        int lastpixels = texVals.nPixels;
         if(r->mip_dirty_mask)
         {
             #ifndef GLIDE3
@@ -844,11 +861,7 @@ bool PGTexture::MakeReady( void )
                     OGL_LOAD_CREATE_TEXTURE( GL_LUMINANCE4_ALPHA4, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, data );
         #else
                     ConvertAI44toAP88( (FxU8*)data, (FxU16*)m_tex_temp, texVals.nPixels );
-                    glTexImage2D( GL_TEXTURE_2D, texVals.lod, 2, texVals.width, texVals.height, 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-                    if ( genmip && !GLExt._GL_SGIS_generate_mipmap )
-                    {
-                        gluBuild2DMipmaps( GL_TEXTURE_2D, 2, texVals.width, texVals.height, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp );
-                    }
+                    OGL_LOAD_CREATE_TEXTURE(2, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, m_tex_temp);
         #endif
                     break;
                     
@@ -918,7 +931,7 @@ bool PGTexture::MakeReady( void )
         
         //r->mip_dirty_mask = 0; //for even/odd mode, needs MakeReady of two TMUs to fully clear the mip_dirty_mask
         if(lastpixels != 1 && !genmip && GLExt._GL_SGIS_texture_lod)
-            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL_SGIS, texVals.lod-1);
+            glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL_SGIS, max(texVals.lod-1, 0));
 
     }//dirty
 
