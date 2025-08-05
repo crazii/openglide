@@ -239,10 +239,9 @@ struct OpenGLStruct
     GLsizei                 WindowWidth;
     GLsizei                 WindowHeight;
     GLfloat                 Gamma[4];
-    OGLStateT<GLfloat>      AlphaReferenceValue;
     OGLStateT<GLenum>       AlphaTestFunction;
     OGLStateT<GLboolean>    DepthBufferWritting;
-    OGLStateT<FxU32>        DepthBiasLevel;
+    OGLStateT<float>        DepthBiasLevel;
     OGLStateT<GLenum>       DepthFunction;
     OGLStateT<GLenum>       RenderBuffer;
     OGLStateT<GLenum>       SrcBlend;
@@ -270,6 +269,7 @@ struct OpenGLStruct
     GLboolean               ColorMask;
     GLfloat                 ConstantColor[ 4 ];
     GLfloat                 AlphaColor[ 4 ];
+    GLfloat                 AlphaReferenceValue;
     GLfloat                 ZNear;
     GLfloat                 ZFar;
     GLfloat                 FogColor[ 4 ];
@@ -319,7 +319,9 @@ void LFB_PostProcess(FxBool frameCleared);
 //enable texture for sampling by calling glEnable(GL_TEXTURE2D). ActiveTMUBits & ActiveTMUs changed here.
 //OpenGL_EnableTMU should be always used.
 void EnableGLTexture(int tmu, bool enable);
-void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer = false);
+
+//GL's projection matrix (fixed function pipeline) will not be updated if shaders are enabled, unless force_projection is true.
+void UpdateProjectionViewport(bool viewport, bool force_projection = false);
 
 int DetectMMX();
 

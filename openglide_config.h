@@ -23,8 +23,8 @@
 #define OG_DEF_TMU              2 //default config
 #define OG_INIT_LOGONCE         0 //if client call grSstWinOpen multiple times, log INIT message only once
 
-#define OG_SLOPE_BIAS           2.0
-#define OG_BIAS_SCALE           5
+#define OG_SLOPE_BIAS           1.0f
+#define OG_BIAS_SCALE           1.0f
 
 //frame buffer in megas
 #define OG_MIN_FRAME_BUFFER     2
@@ -52,6 +52,6 @@
 //only download mip0 and use HW generate mipmaps. helps with debug tex memories (overlaps)
 #define OG_TEX_MIP0ONLY         0
 
-#define OG_TEX_PALETTE_CACHE   1
+#define OG_TEX_PALETTE_CACHE    1
 
 #endif

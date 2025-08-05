@@ -69,6 +69,15 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     glEnable( GL_DEPTH_TEST );
     
     UpdateProjectionViewport(false);
+
+    if(Glide.State.DepthBiasLevel)
+    {
+        FxI16 dbl = Glide.State.DepthBiasLevel;
+        Glide.State.DepthBiasLevel = 0;
+        OpenGL.DepthBiasLevel = 0;
+        OpenGL.DepthBiasLevel.apply_change();
+        grDepthBiasLevel(dbl);
+    }
     
     LOGD(GLIDE_DEBUG, "grDepthBufferMode" );
 }
@@ -125,7 +134,7 @@ grDepthBufferFunction( GrCmpFnc_t func )
 FX_ENTRY void FX_CALL
 grDepthBiasLevel( FxI16 level )
 {   
-    OpenGL.DepthBiasLevel = level;
+    OpenGL.DepthBiasLevel = (float)level;
 
     if(!OpenGL.DepthBiasLevel.changed())
         return;
@@ -136,7 +145,7 @@ grDepthBiasLevel( FxI16 level )
     
     Glide.State.DepthBiasLevel = level;
 
-    glPolygonOffset(OG_SLOPE_BIAS, OpenGL.DepthBiasLevel*OG_BIAS_SCALE );
+    glPolygonOffset( OpenGL.DepthBiasLevel*OG_SLOPE_BIAS, OpenGL.DepthBiasLevel*OG_BIAS_SCALE );
 
     if ( level != 0 )
     {
@@ -155,9 +164,12 @@ grDepthBiasLevel( FxI16 level )
 FX_ENTRY void FX_CALL 
 grDepthRange( FxFloat n, FxFloat f )
 {
-    LOGD(DONE|DEPTH, "grDepthRange( %f %f )\n", n, f );
+    if(Glide.State.v3.depth_range[0] == n && Glide.State.v3.depth_range[1] == f)
+        return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE|DEPTH, "grDepthRange( %f %f )\n", n, f );
 
     Glide.State.v3.depth_range[0] = n;
     Glide.State.v3.depth_range[1] = f;

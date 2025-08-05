@@ -559,9 +559,9 @@ void RenderDrawPrimitives( )
         }
         
         if ( OpenGL.DepthBufferType == 1)
-            glPolygonOffset( OG_SLOPE_BIAS+1.0f, (OpenGL.DepthBiasLevel+1)*OG_BIAS_SCALE );
+            glPolygonOffset( (OpenGL.DepthBiasLevel+1)*OG_SLOPE_BIAS, (OpenGL.DepthBiasLevel+1)*OG_BIAS_SCALE );
         else
-            glPolygonOffset( -(OG_SLOPE_BIAS+1.0f), -(OpenGL.DepthBiasLevel+1)*OG_BIAS_SCALE );
+            glPolygonOffset( -(OpenGL.DepthBiasLevel+1)*OG_SLOPE_BIAS, -(OpenGL.DepthBiasLevel+1)*OG_BIAS_SCALE );
 
         glEnable( GL_POLYGON_OFFSET_FILL );
 
@@ -941,7 +941,7 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
         if(OpenGL.DepthBufferType == 1)
         {
             if(Glide.State.v3.CS == GR_WINDOW_COORDS)
-                pV->z *= D1OVER65536; //glide3 Z ranges [0,65536] while glide2x Z ranges [0,65535]
+                pV->z *= D1OVER65536; //glide3 Z ranges [0,65536] while glide2x Z is 65535/z
         }
         else if(OpenGL.DepthBufferType == 2)
             pV->z = q * pV->w;
