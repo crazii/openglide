@@ -941,7 +941,7 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
         if(OpenGL.DepthBufferType == 1)
         {
             if(Glide.State.v3.CS == GR_WINDOW_COORDS)
-                pV->z *= D1OVER65535;
+                pV->z *= D1OVER65536; //glide3 Z ranges [0,65536] while glide2x Z ranges [0,65535]
         }
         else if(OpenGL.DepthBufferType == 2)
             pV->z = q * pV->w;

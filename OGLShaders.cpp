@@ -175,7 +175,7 @@ const char vs2x[] =
 const char vs3x[] =
 "#line 2001 \n"
 "void main() { \n"
-"    misc.x = mix(pos_z * 0.000015259 * 2.0 - 1.0, pos_z, stwdiff0.w); \n" //iterated z
+"    misc.x = mix(pos_z * 0.000015258789 * 2.0 - 1.0, pos_z, stwdiff0.w); \n" //iterated z
 "    misc.y = clamp(1.0 / pos_q, 2.0, 65535.0); \n" //W
 "    vcolor = mix(vec4(color.rgb, color_a) * mix(0.00392157, 1.0, stwdiff0.w), pcolor.bgra, stwdiff0.z); \n"
 "    gl_Position.xy = position.xy * viewport.xy + viewport.zw; \n"
@@ -363,12 +363,13 @@ const char fs_fog[] =
 
 const char fs_end[] = 
 "   gl_FragColor = oColor; \n"
+//"   gl_FragColor.a = 0.5; \n"
 //alpha blneding should be in linear space, this is incorrect
 //an extra pass for gamma correction after rendering is needed
 //"   gl_FragColor.rgb = pow(oColor.rgb, 1.0/gamma.rgb); \n"
 //"   gl_FragColor.a = oColor.a; \n"
 //"#if TMU >= 2 \n gl_FragColor = vec4(texcoord1.xy/texcoord1.w, 0.0, 1.0); \n #else \n gl_FragColor = oColor; \n #endif \n"
-//"#if TMU >= 1 \n gl_FragColor = vec4(texcoord0.xy, 0.0, 1.0); \n #else \n gl_FragColor = oColor; \n #endif \n"
+//"#if TMU >= 1 \n gl_FragColor = vec4(texcoord0.xy/texcoord0.w, 0.0, 1.0); \n #else \n gl_FragColor = oColor; \n #endif \n"
 //"#if TMU == 0 \n gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); \n #else \n gl_FragColor = oColor; \n #endif \n"
 "} \n";
 
@@ -720,6 +721,7 @@ public:
         prog->ActiveTMU = kw.TMUs;
         prog->FogEnabled = kw.Fog;
         prog->ChromaKeyEnabled = kw.ChromaKey;
+        prog->External = FXFALSE;
 
 #if !OGLSHADER_FULL_VARIATION
         prog->UniformMask = 0xFFFFFFFF&(~(1L<<SU_GAMMA));
@@ -925,7 +927,7 @@ void OGLShaders_Init()
     if(GLExt.MSAA_Available)
         MSAA_Fix = CFG_GetInt("render.AA");
     MSAA_Fix = MSAA_Fix > 1 ? MSAA_Fix : 0; 
-    LOGD(SHADER, "Shader MSAA fix: %d %f\n", MSAA_Fix);
+    LOGD(SHADER, "Shader MSAA fix: %d\n", MSAA_Fix);
 
     //pre-compile shaders
     for(int i = 0; i <= OpenGL.MultiTextureTMUs; ++i)
@@ -1008,7 +1010,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             FogOption[0] = (Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA);
             FogOption[1] = (Glide.State.FogMode == GR_FOG_WITH_ITERATED_Z);
             FogOption[2] = (Glide.State.FogMode == GR_FOG_WITH_TABLE);
-            //FogOption[3] = 0;
+            FogOption[3] = 0;
             if(CurrentProgram && CurrentProgram->FogEnabled != (Glide.State.FogMode != GR_FOG_DISABLE))
                 CurrentProgram = NULL; //reselect variation
         break;
@@ -1152,7 +1154,7 @@ void OGLShaders_Apply()
 
     if(updatetexcoords || MSAA_Fix)
     {
-        float4 aspect_texelsize;
+        float4 aspect_texelsize = float4(0,0,0,0);
         if(!updatetexcoords)
             aspect_texelsize[1] = aspect_texelsize[0] = 1.0f;
 
@@ -1172,7 +1174,7 @@ void OGLShaders_Apply()
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
-            //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
+            LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
                 CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
         }
     }
