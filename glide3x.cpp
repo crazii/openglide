@@ -21,7 +21,6 @@ typedef FxI32 (*PFNGET)(int);
 #define VAL 2
 #define FAIL 3
 
-
 static FxI32 GetColorBits(int channel_rgba)
 {
     if(Glide.ColorBits == 32)
@@ -65,10 +64,10 @@ static FxI32 GetViewport(int i)
 {
    switch(i)
    {
-    case 0: return (FxI32)Glide.State.ClipMinX;
-    case 1: return (FxI32)Glide.State.ClipMinY;
-    case 2: return (FxI32)(Glide.State.ClipMaxX - Glide.State.ClipMinX);
-    case 3: return (FxI32)(Glide.State.ClipMaxY - Glide.State.ClipMinY);
+    case 0: return (FxI32)0;
+    case 1: return (FxI32)0;
+    case 2: return (FxI32)Glide.WindowWidth;
+    case 3: return (FxI32)Glide.WindowHeight;
    }
    return 0;
 }

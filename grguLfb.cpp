@@ -25,7 +25,6 @@ float OGLFBO::GlideWindowHeightF;
 double OGLFBO::GlideWindowWidthD;
 double OGLFBO::GlideWindowHeightD;
 
-
 //changed for fast memset. the highbye and lowbyte MUST be equal
 //which works for memset and FxU16 compare.
 #define BLUE_SCREEN             (0x9F9FUL)
@@ -797,9 +796,9 @@ grLfbLock( GrLock_t dwType,
         return FXFALSE;
     #endif
 
-    LOGD(CRITICAL|LFB, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
-
     RenderDrawPrimitives( );
+
+    LOGD(CRITICAL|LFB, "grLfbLock( %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline ); 
 
     if(dwWriteMode && (dwWriteMode != GR_LFBWRITEMODE_ANY && dwWriteMode != GR_LFBWRITEMODE_565)) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
 

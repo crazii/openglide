@@ -45,7 +45,6 @@ const char* dlls[] =
 };
 
 static PFN_GETCLIENTRECT pfnGetClientRect;
-static PFN_GETCLIENTRECT oldGetClientRect[ARRAYSIZE(dlls)];
 
 extern "C"
 {
@@ -274,7 +273,8 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
             for(int i = 0; i < ARRAYSIZE(dlls); ++i)
             {
                 HMODULE curmodule = GetModuleHandle(dlls[i]);
-                oldGetClientRect[i] = (PFN_GETCLIENTRECT)Hook_DisplaySettings(curmodule, "GetClientRect", NULL, (FARPROC)_GetClientRect);
+                if(Hook_DisplaySettings(curmodule, "GetClientRect", NULL, (FARPROC)_GetClientRect))
+                    LOGD(INIT, "GetClientRect hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
             }
         }
         break;
@@ -301,11 +301,8 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
 
         for(int i = 0; i < ARRAYSIZE(dlls); ++i)
         {
-            if(oldGetClientRect[i])
-            {
-                HMODULE curmodule = GetModuleHandle(dlls[i]);
-                Hook_DisplaySettings(curmodule, "GetClientRect", (FARPROC)_GetClientRect, (FARPROC)oldGetClientRect[i]);
-            }
+            HMODULE curmodule = GetModuleHandle(dlls[i]);
+            Hook_DisplaySettings(curmodule, "GetClientRect", (FARPROC)_GetClientRect, (FARPROC)pfnGetClientRect);
         }
 
         grGlideShutdown();
@@ -343,11 +340,20 @@ GlideEnv  GetGlideEnv()
     {
         struct stat st;
         if(GetModuleHandle("3dfxgl.dll") != NULL)
+        {
+            LOGM(INIT, "3dfxgl.dll detected.\n");
             env = ENV_3DFXGL;
+        }
         else if(GetModuleHandle("3dfxogl.dll") != NULL)
+        {
+            LOGM(INIT, "3dfxogl.dll detected.\n");
             env = ENV_3DFXOGL;
+        }
         else if(GetModuleHandle("3dfxvgl.dll") != NULL)
+        {
+            LOGM(INIT, "3dfxvgl.dll detected.\n");
             env = ENV_3DFXVGL;
+        }
         else if(stat("Diablo II.exe", &st) == 0)
             env = ENV_DIABLO_II;
         else

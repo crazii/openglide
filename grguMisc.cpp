@@ -84,8 +84,6 @@ FX_ENTRY void FX_CALL
 grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
 
-    LOGD(PARTDONE|MISC, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
-
     //not necessary
     // minx = CLAMP(minx, 0, Glide.WindowWidth);
     // maxx = CLAMP(maxx, 0, Glide.WindowWidth);
@@ -101,6 +99,8 @@ grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
     }
 
     RenderDrawPrimitives( );
+
+    LOGD(PARTDONE|MISC, "grClipWindow( %d, %d, %d, %d )\n", minx, miny, maxx, maxy );
 
     Glide.State.ClipMinX = minx;
     Glide.State.ClipMaxX = maxx;
@@ -304,8 +304,12 @@ grViewport( FxI32 x, FxI32 y, FxI32 width, FxI32 height )
 FX_ENTRY void FX_CALL 
 grCoordinateSpace( GrCoordinateSpaceMode_t mode )
 {
-    LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace: %s.\n", mode == 0 ? "window" : "clip");
+    if(Glide.State.v3.CS == mode)
+        return;
+
     RenderDrawPrimitives( );
+
+    LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace: %s.\n", mode == 0 ? "window" : "clip");
     Glide.State.v3.CS = mode;
     UpdateProjectionViewport(false);
     OGLShaders_UpdateUniform(SU_COORD_SPACE);

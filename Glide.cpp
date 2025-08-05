@@ -109,8 +109,7 @@ void InitLib( void )
     snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d. (4 may not be recognized by games).", OG_NUM_TMU, OG_DEF_TMU);
     CFG_AddInt("glide.TMUs", buff, OG_DEF_TMU);
     CFG_AddInt("glide.UMA", "Enable UMA configuration, framebuffer/TMUs memory are in a unified space (glide3x only) .", 1);
-    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks.\n"
-        "needs log channel 'gldbg' enabled.", 0);
+    CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks.", 0);
     CFG_AddInt("render.VSync", "Enable VSync.", 1);
     CFG_AddInt("render.AA", "Enable Anti-Aliasing. 0: disable, 1: FXAA 2: 2xMSAA 4: 4xMSAA.\n"
         "MSAA may not work well for alpha blending or 2D games.", 1);
@@ -214,6 +213,7 @@ void InitOpenGL( void )
         p_glDebugMessageCallbackARB(OpenGlide_GLDebug, NULL/*userparam*/);
         //by default SEVERITY LOW is not enabled, enable them
         p_glDebugMessageControlARB(GL_DONT_CARE/*DEBUG_SOURCE_API_ARB*/, GL_DONT_CARE/*DEBUG_TYPE_ERROR_ARB*/, DEBUG_SEVERITY_LOW_ARB, 0, NULL, GL_TRUE);
+        LOG_EnableChannel(OPENGL_DEBUG, true);
     }
     glShadeModel( GL_SMOOTH );
 
@@ -485,7 +485,8 @@ void EnableGLTexture(int tmu, bool enable)
 
         if(OpenGL.ActiveTMUBits[tmu] && Glide.ValidTMUBits[tmu])
         {
-            p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
+            if(OpenGL.MultiTextureTMUs)
+                p_glActiveTextureARB(GL_TEXTURE0_ARB + tmu);
 
             glEnable(GL_TEXTURE_2D);
             LOGD(TEXTURE, "enable texture at tmu: %d\n", tmu);
@@ -533,7 +534,7 @@ void EnableGLTexture(int tmu, bool enable)
     LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }
 
-void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
+void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
 {
     #ifdef GLIDE3
     bool clipspace = (Glide.State.v3.CS == GR_CLIP_COORDS);
@@ -547,7 +548,7 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        if(!GLExt.ShaderEnabled || force_ignoreshaer) //temp fix for lfb
+        if(!GLExt.ShaderEnabled || force_projection) //temp fix for lfb
         {
             glMatrixMode( GL_PROJECTION );
             glLoadIdentity();
@@ -579,7 +580,7 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
     }
     else
     {
-        if(!GLExt.ShaderEnabled || force_ignoreshaer)
+        if(!GLExt.ShaderEnabled || force_projection)
         {
             glMatrixMode( GL_PROJECTION );
             glLoadIdentity();
@@ -608,6 +609,6 @@ void UpdateProjectionViewport(bool viewport, bool force_ignoreshaer/* = false*/)
         }
     }
 
-    if(!force_ignoreshaer && viewport)
+    if(!force_projection && viewport)
         OGLShaders_UpdateUniform(SU_VIEWPORT);
 }

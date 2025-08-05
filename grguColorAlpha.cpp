@@ -123,10 +123,10 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
                 GrCombineLocal_t local, GrCombineOther_t other,
                 FxBool invert )
 {
+    RenderDrawPrimitives( );
+
     LOGD(PARTDONE|COMBINE, "grColorCombine( %d, %d, %d, %d, %s )\n",
         function, factor, local, other, invert ? "TRUE" : "FALSE" );
-
-    RenderDrawPrimitives( );
 
     Glide.State.ColorCombineFunction    = function;
     Glide.State.ColorCombineFactor      = factor;
@@ -303,15 +303,14 @@ guColorCombineFunction( GrColorCombineFnc_t fnc )
 FX_ENTRY void FX_CALL
 grAlphaTestReferenceValue( GrAlpha_t value )
 {
-    OpenGL.AlphaReferenceValue = value * D1OVER255;
-
-    if(!OpenGL.AlphaReferenceValue.changed())
+    if(Glide.State.AlphaReferenceValue == value)
         return;
 
     RenderDrawPrimitives( );
 
     LOGD(DONE, "grAlphaTestReferenceValue( %d )\n", value );
     Glide.State.AlphaReferenceValue = value;
+    OpenGL.AlphaReferenceValue = value * D1OVER255;
     glAlphaFunc( OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue );
 
     LOGD(COLORS, "Alpha Test Val %d %f\n", Glide.State.AlphaReferenceValue, OpenGL.AlphaReferenceValue);
@@ -352,9 +351,6 @@ FX_ENTRY void FX_CALL
 grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
                       GrAlphaBlendFnc_t alpha_sf, GrAlphaBlendFnc_t alpha_df )
 {
-    LOGD(PARTDONE, "grAlphaBlendFunction( %d, %d, %d, %d )\n",
-        rgb_sf, rgb_df, alpha_sf, alpha_df );
-
     Glide.State.AlphaBlendRgbSf     = rgb_sf;
     Glide.State.AlphaBlendRgbDf     = rgb_df;
     Glide.State.AlphaBlendAlphaSf   = alpha_sf;
@@ -445,6 +441,8 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
 
     RenderDrawPrimitives( );
 
+    LOGD(PARTDONE, "grAlphaBlendFunction( %d, %d, %d, %d )\n",
+        rgb_sf, rgb_df, alpha_sf, alpha_df );
 
     if ( !p_glBlendFuncSeparateEXT )
     {
@@ -474,10 +472,10 @@ grAlphaCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
                 GrCombineLocal_t local, GrCombineOther_t other,
                 FxBool invert )
 {
+    RenderDrawPrimitives( );
+
     LOGD(PARTDONE|COMBINE, "grAlphaCombine( %d, %d, %d, %d, %s )\n",
         function, factor, local, other, invert ? "TRUE" : "FALSE" );
-
-    RenderDrawPrimitives( );
 
     Glide.State.AlphaFunction = function;
     Glide.State.AlphaFactor = factor;

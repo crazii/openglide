@@ -18,20 +18,20 @@
 #define __UINT64_C(c) c ## ULL
 #endif
 
-void Convert565Kto8888( FxU16 *Buffer1, FxU16 key, FxU32 *Buffer2, FxU32 Pixels )
+void Convert565Kto8888( const FxU16 *Src, FxU16 key, FxU32 *Dst, FxU32 Pixels )
 {
     while ( Pixels )
     {
-        *Buffer2++ = ( ( (*Buffer1) == key) ? 0x00000000 : 0xFF000000 ) |   // A
-                       ( (*Buffer1)    & 0x001F ) << 19 |                   // B
-                       ( (*Buffer1)    & 0x07E0 ) << 5  |                   // G
-                       ( (*Buffer1)    & 0xF800 ) >> 8;                     // R
-        Buffer1++;
+        *Dst++ = ( ( (*Src) == key) ? 0x00000000 : 0xFF000000 ) |   // A
+                       ( (*Src)    & 0x001F ) << 19 |                   // B
+                       ( (*Src)    & 0x07E0 ) << 5  |                   // G
+                       ( (*Src)    & 0xF800 ) >> 8;                     // R
+        Src++;
         Pixels--;
     }
 }
 
-void Convert8888to565(FxU32 *SrcARGB, FxU16 *Dst, FxU32 Pixels )
+void Convert8888to565(const FxU32 *SrcARGB, FxU16 *Dst, FxU32 Pixels )
 {
     while ( Pixels-- )
     {
@@ -48,7 +48,7 @@ void Convert8888to565(FxU32 *SrcARGB, FxU16 *Dst, FxU32 Pixels )
 // This functions processes 4 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 4 for the pixels, but
 // the buffers should be large enough
-void Convert565to5551( FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
+void Convert565to5551( const FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
 {
     FxU64 Mask565_5551_1 = __UINT64_C(0xFFC0FFC0FFC0FFC0);
     FxU64 Mask565_5551_2 = __UINT64_C(0x001F001F001F001F);
@@ -117,14 +117,14 @@ copying:
 // This functions processes 2 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 2 for the pixels, but
 // the buffers should be large enough
-void Convert565to5551( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
+void Convert565to5551( const FxU32 *Src, FxU32 *Dst, int Pixels )
 {
    while ( Pixels > 0 )
    {
-      *Buffer2++ = ( (*Buffer1) & 0xFFC0FFC0 ) |
-                 ( ( (*Buffer1) & 0x001F001F ) << 1 ) |
+      *Dst++ = ( (*Src) & 0xFFC0FFC0 ) |
+                 ( ( (*Src) & 0x001F001F ) << 1 ) |
                      0x00010001;
-      Buffer1++;
+      Src++;
       Pixels -= 2;
    }
 }
@@ -136,7 +136,7 @@ void Convert565to5551( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
 // This functions processes 4 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 4 for the pixels, but
 // the buffers should be large enough
-void Convert5551to565( FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
+void Convert5551to565( const FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
 {
     FxU64 Mask5551_565_1 = __UINT64_C(0xFFC0FFC0FFC0FFC0);
     FxU64 Mask5551_565_2 = __UINT64_C(0x003E003E003E003E);
@@ -198,13 +198,13 @@ copying:
 // This functions processes 2 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 2 for the pixels, but
 // the buffers should be large enough
-void Convert5551to565( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
+void Convert5551to565( const FxU32 *Src, FxU32 *Dst, int Pixels )
 {
    while ( Pixels > 0 )
    {
-      *Buffer2++ = ( (*Buffer1) & 0xFFC0FFC0 ) |
-                 ( ( (*Buffer1) & 0x003E003E ) >> 1 );
-      Buffer1++;
+      *Dst++ = ( (*Src) & 0xFFC0FFC0 ) |
+                 ( ( (*Src) & 0x003E003E ) >> 1 );
+      Src++;
       Pixels -= 2;
    }
 }
@@ -216,7 +216,7 @@ void Convert5551to565( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
 // This functions processes 4 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 4 for the pixels, but
 // the buffers should be large enough
-void Convert4444to4444special( FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
+void Convert4444to4444special( const FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
 {
     FxU64 Mask4444_1 = __UINT64_C(0x0FFF0FFF0FFF0FFF);
     FxU64 Mask4444_2 = __UINT64_C(0xF000F000F000F000);
@@ -281,13 +281,13 @@ copying:
 // This functions processes 2 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 2 for the pixels, but
 // the buffers should be large enough
-void Convert4444to4444special( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
+void Convert4444to4444special( const FxU32 *Src, FxU32 *Dst, int Pixels )
 {
    while ( Pixels > 0 )
    {
-      *Buffer2++ = ( ( (*Buffer1) & 0x0FFF0FFF ) << 4 )|
-                   ( ( (*Buffer1) & 0xF000F000 ) >> 12 );
-      Buffer1++;
+      *Dst++ = ( ( (*Src) & 0x0FFF0FFF ) << 4 )|
+                   ( ( (*Src) & 0xF000F000 ) >> 12 );
+      Src++;
       Pixels -= 2;
    }
 }
@@ -299,7 +299,7 @@ void Convert4444to4444special( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
 // This functions processes 4 pixels at a time, there is no problem in
 // passing odd numbers or a number less than 4 for the pixels, but
 // the buffers should be large enough
-void Convert1555to5551( FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
+void Convert1555to5551( const FxU32 *Src, FxU32 *Dst, int NumberOfPixels )
 {
     FxU64 Mask5551_1 = __UINT64_C(0x7FFF7FFF7FFF7FFF);
     FxU64 Mask5551_2 = __UINT64_C(0x8000800080008000);
@@ -361,13 +361,13 @@ copying:
 
 #else
 
-void Convert1555to5551( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
+void Convert1555to5551( const FxU32 *Src, FxU32 *Dst, int Pixels )
 {
    while ( Pixels > 0 )
    {
-      *Buffer2++ = ( ( (*Buffer1) & 0x7FFF7FFF ) << 1 )|
-                   ( ( (*Buffer1) & 0x80008000 ) >> 15 );
-      Buffer1++;
+      *Dst++ = ( ( (*Src) & 0x7FFF7FFF ) << 1 )|
+                   ( ( (*Src) & 0x80008000 ) >> 15 );
+      Src++;
       Pixels -= 2;
    }
 }
@@ -376,7 +376,7 @@ void Convert1555to5551( FxU32 *Buffer1, FxU32 *Buffer2, int Pixels )
 
 #ifdef HAVE_MMX
 
-void Convert565to8888( FxU16 *Src, FxU32 *Dst, FxU32 NumberOfPixels )
+void Convert565to8888( const FxU16 *Src, FxU32 *Dst, FxU32 NumberOfPixels )
 {
     FxU64 Mask565A = __UINT64_C(0xFF00FF00FF00FF00);
     FxU64 Mask565B = __UINT64_C(0xF800F800F800F800);
@@ -476,37 +476,37 @@ copying:
 
 #else
 
-void Convert565to8888( FxU16 *Buffer1, FxU32 *Buffer2, FxU32 Pixels )
+void Convert565to8888( FxU16 *Src, FxU32 *Dst, FxU32 Pixels )
 {
    while ( Pixels )
    {
-      *Buffer2++ = 0xFF000000 |              // A
-         ( (*Buffer1) & 0x001F ) << 19 |  // B
-         ( (*Buffer1) & 0x07E0 ) << 5  |  // G
-         ( (*Buffer1) & 0xF800 ) >> 8;    // R
-      Buffer1++;
+      *Dst++ = 0xFF000000 |              // A
+         ( (*Src) & 0x001F ) << 19 |  // B
+         ( (*Src) & 0x07E0 ) << 5  |  // G
+         ( (*Src) & 0xF800 ) >> 8;    // R
+      Src++;
       Pixels--;
    }
 }
 
 #endif
 
-void ConvertA8toAP88( FxU8 *Buffer1, FxU16 *Buffer2, FxU32 Pixels )
+void ConvertA8toAP88( const FxU8 *Src, FxU16 *Dst, FxU32 Pixels )
 {
     while ( Pixels )
     {
 #if defined(CONSTANT_LUMINOSITY_ALPHA_TEXTURE)
-        *Buffer2 = ( ( ( *Buffer1 ) << 8 ) | 0xFF );
+        *Dst = ( ( ( *Src ) << 8 ) | 0xFF );
 #else
-        *Buffer2 = ( ( ( *Buffer1 ) << 8 ) | ( *Buffer1 ) );
+        *Dst = ( ( ( *Src ) << 8 ) | ( *Src ) );
 #endif
-        Buffer1++;
-        Buffer2++;
+        Src++;
+        Dst++;
         Pixels--;
     }
 }
 
-void Convert8332to8888( FxU16 *Buffer1, FxU32 *Buffer2, FxU32 Pixels )
+void Convert8332to8888( const FxU16 *Src, FxU32 *Dst, FxU32 Pixels )
 {
     static FxU32    R, 
                     G, 
@@ -514,49 +514,49 @@ void Convert8332to8888( FxU16 *Buffer1, FxU32 *Buffer2, FxU32 Pixels )
                     A;
     for ( FxU32 i = Pixels; i > 0; i-- )
     {
-        A = ( ( ( *Buffer1 ) >> 8 ) & 0xFF );
-        R = ( ( ( *Buffer1 ) >> 5 ) & 0x07 ) << 5;
-        G = ( ( ( *Buffer1 ) >> 2 ) & 0x07 ) << 5;
-        B = (   ( *Buffer1 ) & 0x03 ) << 6;
-        *Buffer2 = ( A << 24 ) | ( B << 16 ) | ( G << 8 ) | R;
-        Buffer1++;
-        Buffer2++;
+        A = ( ( ( *Src ) >> 8 ) & 0xFF );
+        R = ( ( ( *Src ) >> 5 ) & 0x07 ) << 5;
+        G = ( ( ( *Src ) >> 2 ) & 0x07 ) << 5;
+        B = (   ( *Src ) & 0x03 ) << 6;
+        *Dst = ( A << 24 ) | ( B << 16 ) | ( G << 8 ) | R;
+        Src++;
+        Dst++;
     }
 }
 
-void ConvertP8to8888( FxU8 *Buffer1, FxU32 *Buffer2, FxU32 Pixels, FxU32 *palette )
+void ConvertP8to8888( const FxU8 *Src, FxU32 *Dst, FxU32 Pixels, FxU32 *palette )
 {
     while ( Pixels-- )
     {
-        *Buffer2++ = palette[ *Buffer1++ ];
+        *Dst++ = palette[ *Src++ ];
     }
 }
 
-void ConvertAI44toAP88( FxU8 *Buffer1, FxU16 *Buffer2, FxU32 Pixels )
+void ConvertAI44toAP88( const FxU8 *Src, FxU16 *Dst, FxU32 Pixels )
 {
     for ( FxU32 i = Pixels; i > 0; i-- )
     {
-        *Buffer2 = ( ( ( ( *Buffer1 ) & 0xF0 ) << 8 ) | ( ( ( *Buffer1 ) & 0x0F ) << 4 ) );
-        Buffer2++;
-        Buffer1++;
+        *Dst = ( ( ( ( *Src ) & 0xF0 ) << 8 ) | ( ( ( *Src ) & 0x0F ) << 4 ) );
+        Dst++;
+        Src++;
     }
 }
 
-void ConvertAP88to8888( FxU16 *Buffer1, FxU32 *Buffer2, FxU32 Pixels, FxU32 *palette )
+void ConvertAP88to8888( const FxU16 *Src, FxU32 *Dst, FxU32 Pixels, FxU32 *palette )
 {
     FxU32   RGB, 
             A;
     for ( FxU32 i = Pixels; i > 0; i-- )
     {
-        RGB = ( palette[ *Buffer1 & 0x00FF ] & 0x00FFFFFF );
-        A = *Buffer1 >> 8;
-        *Buffer2 = ( A << 24 ) | RGB;
-        Buffer1++;
-        Buffer2++;
+        RGB = ( palette[ *Src & 0x00FF ] & 0x00FFFFFF );
+        A = *Src >> 8;
+        *Dst = ( A << 24 ) | RGB;
+        Src++;
+        Dst++;
     }
 }
 
-void ConvertYIQto8888( FxU8 *in, FxU32 *out, FxU32 Pixels, GuNccTable *ncc )
+void ConvertYIQto8888( const FxU8 *in, FxU32 *out, FxU32 Pixels, GuNccTable *ncc )
 {
     FxU32  R;
     FxU32  G;
@@ -584,7 +584,7 @@ void ConvertYIQto8888( FxU8 *in, FxU32 *out, FxU32 Pixels, GuNccTable *ncc )
     }
 }
 
-void ConvertAYIQto8888( FxU16 *in, FxU32 *out, FxU32 Pixels, GuNccTable *ncc)
+void ConvertAYIQto8888( const FxU16 *in, FxU32 *out, FxU32 Pixels, GuNccTable *ncc)
 {
     FxU32  R;
     FxU32  G;
@@ -612,7 +612,7 @@ void ConvertAYIQto8888( FxU16 *in, FxU32 *out, FxU32 Pixels, GuNccTable *ncc)
     }
 }
 
-void SplitAP88( FxU16 *ap88, FxU8 *index, FxU8 *alpha, FxU32 pixels )
+void SplitAP88( const FxU16 *ap88, FxU8 *index, FxU8 *alpha, FxU32 pixels )
 {
     for ( FxU32 i = pixels; i > 0; i-- )
     {

@@ -27,8 +27,8 @@ public:
 
     static void DrawTexture(float mins, float mint, float maxs, float maxt, float invw, float invh, bool screen, bool flip, GLProgram* program)
     {
-        //LOGD(LFB, "fbo draw texture s=%f,%f, t=%f,%f w=%f, h=%f screen=%d flip=%d, shader=%x\n", \
-            mins, maxs, mint, maxt, w, h, screen, flip, program);
+        //LOGD(LFB, "fbo draw texture s=%f,%f, t=%f,%f w=%f, h=%f screen=%d flip=%d, shader=%x vpw=%f vph=%f\n", \
+            mins, maxs, mint, maxt, 1.0f/invw, 1.0f/invh, screen, flip, program, GlideWindowWidthF, GlideWindowHeightF);
             
         //Note: add half texel offset to avoid bilinear bleeding
         // mins += 0.5f; 
@@ -46,7 +46,7 @@ public:
 
         //setup projection and viewport
         if(screen || program)
-            grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL view size (screen), update SU_VIEWPORT, flip applied
+            grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight); //GL view size (screen), update SU_VIEWPORT, flip applied for GR_ORIGIN_UPPER_LEFT
         if(!screen)
             glViewport(0, 0, Glide.WindowWidth, Glide.WindowHeight); //Glide window size (offscreen, to texture or AUX)
 
@@ -508,24 +508,35 @@ public:
         {
             GLint prev = 0;
             glGetIntegerv(GL_FRAMEBUFFER_BINDING_EXT, &prev);
-            LOGD(LFB, "FBO FinalizeFrame: fbo texture to backbuffer. fbo=%d, %d %d, mode=%x\n", prev, m_FBO, m_MSAAFBO, m_DrawBufferMode);
-            assert(prev == m_FBO || prev == m_MSAAFBO);
+            //on some rare cases, some client may occasionally switch to frontbuffer before swapbuffer(),
+            //need switch to backbuffer and blit, then restore to frontbuffer
+            //or we can: blit to frontbuffer directly, and skip swapbuffer() if current draws to front - which might be a little bit faster, but make swapbuffer()'s behavior weird.
+            LOGD(LFB, "FBO FinalizeFrame: fbo texture to %s. fbo=%d, %d %d\n", (m_DrawBufferMode==GL_BACK?"backbuffer":"frontbuffer"),  prev, m_FBO, m_MSAAFBO);
+            //assert(prev == m_FBO || prev == m_MSAAFBO);
             ResolveMSAA();
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
-            //glDrawBuffer(OpenGL.RenderBuffer); //not needed
+            if(m_DrawBufferMode != GL_BACK)
+                glDrawBuffer(GL_BACK);
+
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
             OGLFBO::DrawTexture(OpenGLViewOffsetX, OpenGLViewOffsetY, OpenGLViewMaxX, OpenGLViewMaxY, InvTexWidth, InvTexHeight, true, false, program);
+
+            if(m_DrawBufferMode != GL_BACK)
+                glDrawBuffer(m_DrawBufferMode);
             p_glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, prev);
         }
         else
         {
-            glReadBuffer(m_DrawBufferMode);
+            //glReadBuffer(m_DrawBufferMode); //same as using FBO
+            glReadBuffer(GL_BACK);
             glBindTexture(GL_TEXTURE_2D, ColorTexture);
             glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, OpenGL.ViewWidth, OpenGL.ViewHeight);
             LOGD(LFB, "FBO FinalizeFrame glCopyTexSubImage2D error=%x. %d %d %d %d %d %d %x\n", glGetError(), OpenGL.ViewOffsetX, OpenGL.ViewOffsetY, 
                 OpenGL.ViewWidth, OpenGL.ViewHeight, TextureWidth, TextureHeight, program);
             //glBindTexture(GL_TEXTURE_2D, OGLFbo.ReadTexture565); //debug test
+            glDrawBuffer(GL_BACK);
             OGLFBO::DrawTexture(0, 0, OpenGLViewWidth, OpenGLViewHeight, InvTexWidth, InvTexHeight, true, false, program);
+            glDrawBuffer(m_DrawBufferMode);
         }
     }
 

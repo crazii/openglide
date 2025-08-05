@@ -994,6 +994,9 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             }
             else
             #endif
+            //LOGD(SHADER, "SU_VIEWPORT %d %d %d %d\n", Glide.State.ClipMinX, Glide.State.ClipMaxX, \
+                    Glide.State.ClipMinY, Glide.State.ClipMaxY);
+            if(Glide.State.ClipMaxX != Glide.State.ClipMinX && Glide.State.ClipMaxY != Glide.State.ClipMinY)
             {
                 //the viewport is a simplified (2d) orhto matrix
                 float w = 1.0f / (float)(Glide.State.ClipMaxX - Glide.State.ClipMinX);

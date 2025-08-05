@@ -87,7 +87,6 @@ grBufferSwap( int swap_interval )
     LOGD(PARTDONE|BUFFER, "grBufferSwap( %d )\n", swap_interval );
 
     RenderDrawPrimitives( );
-    //glFlush( );
 
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
@@ -99,7 +98,7 @@ grBufferSwap( int swap_interval )
     }
 
     LFB_PostProcess(FSColorClearedThisFrame);
-
+    
     SwapBuffers(swap_interval);
 
     FSColorClearedThisFrame = FXFALSE;
