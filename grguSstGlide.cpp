@@ -11,10 +11,10 @@ static int log_init_mask = INIT;
 
 static bool InterpretScreenResolution(GrScreenResolution_t eResolution, FxU32 &width, FxU32 &height)
 {
-    if ( eResolution > GR_RESOLUTION_400x300 )
+    if ( eResolution > GR_RESOLUTION_400x300 || eResolution < GR_RESOLUTION_MIN)
         return false;
 
-    static const FxU32 windowDimensions[16][2] =
+    static const FxU32 windowDimensions[16][3] =
     {
         {  320,  200 }, // GR_RESOLUTION_320x200
         {  320,  240 }, // GR_RESOLUTION_320x240
@@ -33,7 +33,6 @@ static bool InterpretScreenResolution(GrScreenResolution_t eResolution, FxU32 &w
         { 1600, 1200 }, // GR_RESOLUTION_1600x1200:
         {  400,  300 }  // GR_RESOLUTION_400x300:
     };
-
     width  = windowDimensions[eResolution][0];
     height = windowDimensions[eResolution][1];
     return true;
@@ -67,7 +66,6 @@ static bool InterpretScreenRefresh(GrScreenRefresh_t eRefresh, GLuint &refresh)
 FX_ENTRY void FX_CALL
 grGlideGetVersion( char version[80] )
 {
-
     LOGD(DONE, "grGlideGetVersion( --- )\n" );
 #ifdef GLIDE3
     sprintf( version, "Glide 3.10 - %s %s", OG_LIBNAME, OG_LIBVERSION );
@@ -82,9 +80,7 @@ grGlideGetVersion( char version[80] )
 FX_ENTRY void FX_CALL
 grGlideInit( void )
 {
-
-    LOGD(DONE, "grGlideInit( )\n" );
-
+    LOGD(INIT, "grGlideInit( )\n" );
 
     if ( OpenGL.GlideInit )
     {
@@ -156,6 +152,8 @@ grGlideInit( void )
             break;
         }
     }
+
+    LOGD(INIT, "grGlideInit done\n" );
 }
 
 //*************************************************
@@ -406,10 +404,6 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.ClipMinY = 0;
     OpenGL.ClipMaxX = OpenGL.WindowWidth;
     OpenGL.ClipMaxY = OpenGL.WindowHeight;
-    Glide.State.ClipMinX = 0; //invalidate grClipWindodw
-    Glide.State.ClipMaxX = 1;
-    Glide.State.ClipMinY = 0;
-    Glide.State.ClipMaxY = 1;
 
     const char* cfmt_str[] = {"ARGB", "ABGR", "RGBA", "BGRA"};
     LOGD(INIT, "color format=%s\n", cfmt_str[cformat]);
@@ -417,6 +411,16 @@ grSstWinOpen(   FxU hwnd,
     Glide.State.ColorFormat = cformat;
     Glide.NumBuffers        = num_buffers;
     Glide.AuxBuffers        = num_aux_buffers;
+    //initial clip window. it will take effect in InitOpenGL()
+    Glide.State.ClipMinX = Glide.State.ClipMinY = 0;
+    Glide.State.ClipMaxX = Glide.WindowWidth;
+    Glide.State.ClipMaxY = Glide.WindowHeight;
+
+    //initial black window
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    SwapBuffers(0);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    SwapBuffers(0);
 
     // Initializing Glide and OpenGL
     InitOpenGL( );
@@ -436,10 +440,7 @@ grSstWinOpen(   FxU hwnd,
     //grSstOrigin( org_loc );
     //memset(&Glide.State, 0, sizeof(Glide.State));
     Glide.State.OriginInformation = org_loc;
-#ifdef GLIDE3
-    Glide.State.v3.CS = GR_WINDOW_COORDS;
-    grReset(GR_VERTEX_PARAMETER);
-#endif
+
     grChromakeyMode( GR_CHROMAKEY_DISABLE );
     grFogMode( GR_FOG_DISABLE );
     grCullMode( GR_CULL_DISABLE );
@@ -480,11 +481,14 @@ grSstWinOpen(   FxU hwnd,
     grFogColorValue( 0x00 );
     grConstantColorValue( 0xFFFFFFFF );
     grClipWindow( 0, 0, Glide.WindowWidth, Glide.WindowHeight );
-//  grGammaCorrectionValue( 1.6f );
 #ifndef GLIDE3
     grHints( GR_HINT_STWHINT, 0 );
+    grGammaCorrectionValue( 1.0f );
 #else
+    Glide.State.v3.CS = GR_WINDOW_COORDS;
+    grReset(GR_VERTEX_PARAMETER);
     grDepthRange(0.0f, 1.0f);
+    guGammaCorrectionRGB(1.0f, 1.0f, 1.0f);
 #endif
 
     OGLShaders_Init(); //MUST be inited before LFB_Open
@@ -622,43 +626,56 @@ grSelectContext( GrContext_t context )
 FX_ENTRY FxI32 FX_CALL 
 grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
 {
-    LOGD(INIT, "grQueryResolutions %x %x\n", resTemplate->resolution, output);
+    LOGD(INIT, "grQueryResolutions (%x,%d,%d) output=%x: [ ", resTemplate->resolution,
+        resTemplate->numColorBuffers, resTemplate->numAuxBuffers, output);
 
-    if(output == NULL)
-    {
-        if(resTemplate->resolution == GR_QUERY_ANY)
-            return sizeof(GrResolution)*3;
-        else
-            return sizeof(GrResolution);
-    }
-    if(resTemplate->resolution == GR_QUERY_ANY)
-    {
-        output[0].resolution = GR_RESOLUTION_640x480;
-        output[0].refresh = GR_REFRESH_60Hz;
-        output[0].numColorBuffers = 1;
-        output[0].numAuxBuffers = 1;
+    const int color_buffers = 2; //double buffering
+    //const int color_buffers = 3; //fake tripple buffering
+    const int aux_buffers = 1;
 
-        output[1].resolution = GR_RESOLUTION_800x600;
-        output[1].refresh = GR_REFRESH_60Hz;
-        output[1].numColorBuffers = 1;
-        output[1].numAuxBuffers = 1;
-
-        output[1].resolution = GR_RESOLUTION_1024x768;
-        output[1].refresh = GR_REFRESH_60Hz;
-        output[1].numColorBuffers = 1;
-        output[1].numAuxBuffers = 1;
-        return sizeof(GrResolution)*3;
-    }
-    else
+    static const GrResolution resolution_list[] = 
     {
-        *output = *resTemplate;
-        if(output->resolution < GR_RESOLUTION_MIN || output->resolution > GR_RESOLUTION_MAX)
-            output->resolution = GR_RESOLUTION_800x600;
-        output->refresh = GR_REFRESH_60Hz;
-        output->numColorBuffers = 1;
-        output->numAuxBuffers = 1; 
-        return sizeof(GrResolution);
+        {GR_RESOLUTION_320x240, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_512x384, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_640x400, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_640x480, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_800x600, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_960x720, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_856x480, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_1024x768, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_1280x1024, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_1600x1200, GR_REFRESH_60Hz, color_buffers, 0,},
+        {GR_RESOLUTION_400x300, GR_REFRESH_60Hz, color_buffers, 0,},
+        
+        {GR_RESOLUTION_320x240, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_512x384, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_640x400, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_640x480, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_800x600, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_960x720, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_856x480, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_1024x768, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_1280x1024, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_1600x1200, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        {GR_RESOLUTION_400x300, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+    };
+
+    FxI32 bytes = 0;
+    for(int i = 0; i < ARRAYSIZE(resolution_list); ++i)
+    {
+        if( (resTemplate->resolution == GR_QUERY_ANY || resTemplate->resolution == resolution_list[i].resolution)
+            && (resTemplate->numColorBuffers == GR_QUERY_ANY || resTemplate->numColorBuffers == resolution_list[i].numColorBuffers)
+            && (resTemplate->numAuxBuffers == GR_QUERY_ANY || resTemplate->numAuxBuffers == resolution_list[i].numAuxBuffers)
+        )
+        {
+            if(output)
+                memcpy(output++, &resolution_list[i], sizeof(GrResolution));
+            LOGD(INIT, "(%x,%d,%d)", resolution_list[i].resolution, resolution_list[i].numColorBuffers, resolution_list[i].numAuxBuffers);
+            bytes += sizeof(GrResolution);
+        }
     }
+    LOGD(INIT, " ]\n");
+    return bytes;
 }
 #endif
 
@@ -866,12 +883,12 @@ grSstStatus( void )
 
 
 //    FxU32 Status = 0x0FFFF43F;
-    FxU32 Status = 0x0FFFF03F;
+    FxU32 _Status = 0x0FFFF03F;
     
     // Vertical Retrace
-    Status      |= ( ! Glide.State.VRetrace ) << 6;
+    _Status      |= ( ! Glide.State.VRetrace ) << 6;
 
-    return Status;
+    return _Status;
 // Bits
 // 5:0      PCI FIFO free space (0x3F = free)
 // 6        Vertical Retrace ( 0 = active, 1 = inactive )
@@ -891,14 +908,11 @@ grSstStatus( void )
 FX_ENTRY void FX_CALL
 grSstIdle( void )
 {
-
     LOGD(DONE, "grSetIdle( )\n" );
-
 
     RenderDrawPrimitives( );
     glFlush( );
     glFinish( );
-
 
     LOGD(GLIDE_DEBUG, "grSstIdle" );
 }
