@@ -83,13 +83,6 @@ grCullMode( GrCullMode_t mode )
 FX_ENTRY void FX_CALL 
 grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
-
-    //not necessary
-    // minx = CLAMP(minx, 0, Glide.WindowWidth);
-    // maxx = CLAMP(maxx, 0, Glide.WindowWidth);
-    // miny = CLAMP(miny, 0, Glide.WindowHeight);
-    // maxy = CLAMP(maxy, 0, Glide.WindowHeight);
-
     if(Glide.State.ClipMinX == minx
         && Glide.State.ClipMaxX == maxx
         && Glide.State.ClipMinY == miny

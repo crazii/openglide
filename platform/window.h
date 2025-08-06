@@ -65,7 +65,10 @@ FxBool MakeCurrent();
 //this is a rather lazy way to handle client threading, but few glide apps use threading anyways
 #define ENSURE_GLCONTEXT() { \
     if(!GetContext()) \
-        CreateContext(); \
+    { \
+        if( !CreateContext() )\
+            LOGE(DEFAULT, "create context failed: %s:%d\n", __FILE__, __LINE__);\
+    } \
     MakeCurrent(); \
 }\
 

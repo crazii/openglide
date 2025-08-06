@@ -115,7 +115,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     unsigned int            BitsPerPixel;
     HWND                    hwnd = (HWND) wnd;
 
-    bool appfullscrenn = (hwnd == NULL);
+    bool appfullscreen = (hwnd == NULL) || true; //TODO: banshee config.
     bool testing = wnd == CREATE_WINDOW_TESTINGMODE;
     #if CREATE_TESTWINDOW
     oldActiveWnd = GetActiveWindow();
@@ -203,7 +203,8 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
     WNDPROC OldWndProc = WndProcData->OldWndProc;
     WNDPROC RestoreProc = NULL;
-    if(hwnd != testmode_wnd && full_screen != 1
+    if(hwnd != testmode_wnd 
+        //&& full_screen != 1
         //&& resolution != 0
         && GetWindowLong(hwnd, GWL_WNDPROC) != (LONG)WndProcData->WindProcHook
         )
@@ -226,7 +227,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     full_screen = CFG_GetInt("mode.FullScreen");
     int resolution = CFG_GetInt("mode.Resolution");
-    if ((full_screen == 2 || full_screen == 1 && appfullscrenn) && !testing)
+    if ((full_screen == 2 || full_screen == 1 && appfullscreen) && !testing)
     {
         if(full_screen == 2) //desktop
         {
@@ -504,6 +505,21 @@ void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
             ReleaseDC(NULL, hDC);
             if(w != DesktopWidth || h != DesktopHeight || bpp != DesktopColorDepth)
                 ResetScreenMode();
+
+            //clients may switch to glide in the middle of running, and before that, ENUM_REGISTRY_SETTINGS may be already altered by it
+            //try to reset the mode to default
+            if(!fullscreen && (DesktopWidth <= Glide.WindowWidth || DesktopHeight <= Glide.WindowHeight))
+            {
+                LOGD(INIT, "try to reset screen mode.\n");
+                ResetScreenMode();
+                EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
+                DesktopWidth = m.dmPelsWidth;
+                DesktopHeight = m.dmPelsWidth;
+                HDC hDC = GetDC(NULL);
+                LONG bpp = GetDeviceCaps(hDC, BITSPIXEL);
+                ReleaseDC(NULL, hDC);
+                DesktopColorDepth = bpp;
+            }
         }
     }
 
@@ -630,7 +646,7 @@ bool SetScreenMode(int &xsize, int &ysize)
 
 void ResetScreenMode()
 {
-    ChangeDisplaySettings( NULL, 0 );
+    ChangeDisplaySettings( NULL, 0);
 }
 
 void SwapBuffers(int swap_interval)
@@ -970,6 +986,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             LOGD(INIT, "restore window proc %x on WM_CLOSE\n", oldwndproc);
             SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldwndproc);
             WndProcData->hwnd = NULL;
+            WndProcData->OldWndProc = NULL;
         }
         chain = FALSE;
     }
@@ -986,6 +1003,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             LOGD(INIT, "restore window proc %x on WM_SHOWWINDOW\n", oldwndproc);
             SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldwndproc);
             WndProcData->hwnd = NULL;
+            WndProcData->OldWndProc = NULL;
         }
         chain = FALSE;
     }

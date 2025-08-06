@@ -88,8 +88,6 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
 FX_ENTRY void FX_CALL
 grDepthMask( FxBool enable )
 {
-    LOGD(DONE|DEPTH, "grDepthMask( %d )\n", enable );
-
     OpenGL.DepthBufferWritting = enable;
 
     if(!OpenGL.DepthBufferWritting.changed())
@@ -97,8 +95,9 @@ grDepthMask( FxBool enable )
 
     RenderDrawPrimitives( );
 
-    Glide.State.DepthBufferWritting = enable;
+    LOGD(DONE|DEPTH, "grDepthMask( %d )\n", enable );
 
+    Glide.State.DepthBufferWritting = enable;
 
     glDepthMask( OpenGL.DepthBufferWritting );
 

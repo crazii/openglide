@@ -162,7 +162,7 @@ bool InitWindow( FxU hWnd )
         LOGW(INIT, "Diablo II detected, force TMU=1\n");
     }
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus);
-    Glide.VoodooType = ((OpenGL.MultiTextureTMUs>=3 && GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine) ? 4 : 3);
+    Glide.VoodooType = (GetGlideEnv() == ENV_3DFXVGL ? 1 : ((OpenGL.MultiTextureTMUs>=3 && GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine) ? 4 : 3) );
     #else
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, tmus));
     Glide.VoodooType = (GetGlideEnv() == ENV_3DFXGL ? 1 : 2); //quake2 (vanilla)'s 3dfxgl doesn't recognize voodoo2
@@ -542,10 +542,6 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
     bool clipspace = false;
     #endif
 
-    // LOGD(DEFAULT, "ortho: %d %d %d %d %d %d", Glide.State.ClipMinX, Glide.State.ClipMaxX,
-    //     Glide.State.ClipMinY, Glide.State.ClipMaxY,
-    //     OpenGL.ZNear, OpenGL.ZFar);
-
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
         if(!GLExt.ShaderEnabled || force_projection) //temp fix for lfb
@@ -601,7 +597,7 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
         {
             glViewport( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                         OpenGL.ClipMaxX - OpenGL.ClipMinX,
-                        OpenGL.ClipMaxY - OpenGL.ClipMinY );
+                        OpenGL.ClipMaxY - OpenGL.ClipMinY ); //3dfxvgl passes negative values
             // Used for the buffer clearing
             glScissor( OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,
                    OpenGL.ClipMaxX - OpenGL.ClipMinX,

@@ -43,6 +43,11 @@ For 32bit windows, copy the ``glide2x.dll`` and ``glide3x.dll`` to ``C:\Windows\
 The config file is OpenGlide.ini, on windows, it should be generated at ``C:\Users\%USERNAME%\AppData\Local\OpenGlide.ini``, after the first time you use Openglide to run 3dfx games. Please read the comments in the ini file before modify it.  
 An installation program and a GUI config tool is planned so that you do not need to modify the ini file directly.
 
+## OpenGL ICD
+* 3dfxgl.dll (MiniGL): tested with Counter-Strike (HL), Quake2, on WINE
+* 3dfxvgl.dll (Voodoo2): works with this one (https://www.zeus-software.com/forum/viewtopic.php?t=846&start=20), or the download links in https://www.zeus-software.com/downloads/nglide/compatibility on WINE
+* 3dfxogl.dll (Voovoo3): not tested yet. (Voodoo Banshee Win2K 1.02.02 (Beta) drver's 3dfxogl.dll renamed to 3dfxvgl.dll is tested working)
+
 ## Napalm
 Napalm emulation (Voodoo 4/5) have advanced features, i.e. up to 2048x2048 texture size, 32bpp RGBA textures, DXT textures, FXT1 textures etc.  
 To enable Napam, the ``glide.TMUs`` in openglide.ini needs to be set to 3 or 4. (3 is recommended, as 4 is not recognized for some games and cause them to use 1 TMU).  

@@ -1144,6 +1144,10 @@ static void Render_Internal_DrawPrimitivesShader3x()
             LOGD(DRAW|GLIDE3X, "st0=%f %f ", f[OGLRender.VLInfo.ST0.offset/4], f[OGLRender.VLInfo.ST0.offset/4 + 1]);
         if(OGLRender.VLInfo.Q0.enabled)
             LOGD(DRAW|GLIDE3X, "q0=%f ", f[OGLRender.VLInfo.Q0.offset/4]);
+        if(OGLRender.VLInfo.ST1.enabled)
+            LOGD(DRAW|GLIDE3X, "st1=%f %f ", f[OGLRender.VLInfo.ST1.offset/4], f[OGLRender.VLInfo.ST1.offset/4 + 1]);
+        if(OGLRender.VLInfo.Q1.enabled)
+            LOGD(DRAW|GLIDE3X, "q1=%f ", f[OGLRender.VLInfo.Q1.offset/4]);
         f += stride/4;
         LOGD(DRAW|GLIDE3X, "\n");
     }

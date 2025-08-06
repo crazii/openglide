@@ -999,8 +999,8 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             if(Glide.State.ClipMaxX != Glide.State.ClipMinX && Glide.State.ClipMaxY != Glide.State.ClipMinY)
             {
                 //the viewport is a simplified (2d) orhto matrix
-                float w = 1.0f / (float)(Glide.State.ClipMaxX - Glide.State.ClipMinX);
-                float h = 1.0f / (float)(Glide.State.ClipMaxY - Glide.State.ClipMinY);
+                float w = 1.0f / (float)(FxI32)(Glide.State.ClipMaxX - Glide.State.ClipMinX);
+                float h = 1.0f / (float)(FxI32)(Glide.State.ClipMaxY - Glide.State.ClipMinY);
                 if(Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT)
                     h *= -1.0f;
                 Viewport[0] = 2.0f * w;

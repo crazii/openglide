@@ -198,6 +198,7 @@ grGlideShutdown( void )
     delete TexDB_Instance;
     TexDB_Instance = NULL;
 
+    LOGD(INIT|DONE, "grGlideShutdown done\n" );
 #if GLIDE3
     //dirty hack for NFS3 exit (probably WINE 10.7 only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
     if(context)
@@ -339,6 +340,12 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.WindowWidth = Glide.WindowWidth;
     OpenGL.WindowHeight = Glide.WindowHeight;
     ChangeDesktopResolution(OpenGL.DesktopWidth, OpenGL.DesktopHeight, cfg_fullscreen);
+    //double check sizes for safety, if desktop settings changed by clients already
+    if(OpenGL.DesktopWidth < Glide.WindowWidth)
+        OpenGL.DesktopWidth = Glide.WindowWidth;
+    if(OpenGL.DesktopHeight < Glide.WindowHeight)
+        OpenGL.DesktopHeight = Glide.WindowHeight;
+
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
 	OpenGL.ViewOffsetX = OpenGL.ViewOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
@@ -437,10 +444,9 @@ grSstWinOpen(   FxU hwnd,
 
     // All should be disabled
     //depth buffering, fog, chroma-key, alpha blending, alpha testing
-    //grSstOrigin( org_loc );
-    //memset(&Glide.State, 0, sizeof(Glide.State));
-    Glide.State.OriginInformation = org_loc;
 
+    //grSstOrigin( org_loc );
+    Glide.State.OriginInformation = org_loc;
     grChromakeyMode( GR_CHROMAKEY_DISABLE );
     grFogMode( GR_FOG_DISABLE );
     grCullMode( GR_CULL_DISABLE );
@@ -499,7 +505,8 @@ grSstWinOpen(   FxU hwnd,
     glFinish( ); //in case context switched early without execute, LFB tex upload is not working.
 
     // Show the splash screen? (code copied from the linux driver src)
-    static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0);
+    const char* env;
+    static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0) || ((env=getenv("FX_GLIDE_NO_SPLASH")) != NULL && atoi(env));
     if (!SkipSplash)
     {
         LOGD(INIT, "grSplash\n" );
@@ -619,6 +626,7 @@ grSstWinClose( void )
 FX_ENTRY FxBool FX_CALL 
 grSelectContext( GrContext_t context )
 {
+    LOGD(GLIDE_DEBUG|GLIDE3X, "grSelectContext(%x)\n", context);
     ENSURE_GLCONTEXT();
     return GetContext() != NULL;
 }

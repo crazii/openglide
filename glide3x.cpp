@@ -142,7 +142,12 @@ grGet( FxU32 pname, FxU32 plength, FxI32 *params )
 {
     if(pname >= ARRAYSIZE(get_tables) || plength == 0)
     {
-        LOGE(GLIDE3X, "grGet error: %d %d %x\n", pname, plength, params);
+        if(pname == GR_MEMTYPE && plength == 4)
+        {
+            *params = FXTRUE;
+            return plength;
+        }
+        LOGE(GLIDE3X, "grGet error: %x %d %x\n", pname, plength, params);
         return 0;
     }
     const GlideGetTable& entry = get_tables[pname];
@@ -221,16 +226,23 @@ grGetString( FxU32 pname )
         bool Napalm = false;
         #endif
 
-        //LOGD(GLIDE3X, "grGetString GR_HARDWARE=%s\n", Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]);
+        LOGD(GLIDE3X, "grGetString GR_HARDWARE=%s\n", Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]);
 
-        return Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs]; //Voodoo2/3 works for RTCW, Voodoo5 won't work because RTCW uses FXT1
+        return Napalm ? voodooHW_Napalm[TMUs] : voodooHW[TMUs];
     }
     else if(pname == GR_EXTENSION)
+    {
+        //https://github.com/Danaozhong/3dfx-Glide-API/blob/master/glide3x/h3/glide3/src/diget.c
+        //voodoo3: " CHROMARANGE TEXCHROMA TEXMIRROR PALETTE6666 FOGCOORD SURFACE COMMAND_TRANSPORT "
+
+        //https://github.com/Danaozhong/3dfx-Glide-API/blob/master/glide3x/h5/glide3/src/diget.c
+        //napalm: "CHROMARANGE TEXCHROMA TEXMIRROR TEXUMA PALETTE6666 FOGCOORD SURFACE COMMAND_TRANSPORT TEXTUREBUFFER GETGAMMA GETREGISTRY ALPHAFOG " "PIXEXT COMBINE TEXFMT "
         return " "
     #if OG_FOG_EXT
                 "FOGCOORD"
     #endif
                 ;
+    }
     else
         return NULL;
 }
@@ -238,6 +250,7 @@ grGetString( FxU32 pname )
 FX_ENTRY FxBool FX_CALL 
 grReset( FxU32 what )
 {
+    LOGD(GLIDE3X, "grReset: %x\n", what);
     if(what == GR_VERTEX_PARAMETER)
     {
         memset(Glide.v3.VLayout, 0, sizeof(Glide.v3.VLayout));
@@ -249,6 +262,25 @@ grReset( FxU32 what )
 FX_ENTRY GrProc FX_CALL
 grGetProcAddress( char *procName )
 {
+    LOGD(GLIDE3X, "grGetProcAddress: %s\n", procName);
+
+#if 0 //Napalm https://github.com/Danaozhong/3dfx-Glide-API/blob/master/glide3x/h5/glide3/src/diget.c
+    { "grSstWinOpenExt", (GrProc)grSstWinOpenExt },
+    { "grStencilFuncExt", (GrProc)grStencilFunc },
+    { "grStencilMaskExt", (GrProc)grStencilMask },
+    { "grStencilOpExt", (GrProc)grStencilOp },
+    { "grLfbConstantStencilExt", (GrProc)grLfbConstantStencil },
+    { "grBufferClearExt", (GrProc)grBufferClearExt },
+    { "grColorCombineExt", (GrProc)grColorCombineExt },
+    { "grAlphaCombineExt", (GrProc)grAlphaCombineExt },
+    { "grTexColorCombineExt", (GrProc)grTexColorCombineExt },
+    { "grTexAlphaCombineExt", (GrProc)grTexAlphaCombineExt },
+    { "grConstantColorValueExt", (GrProc)grConstantColorValueExt },
+    { "grColorMaskExt", (GrProc)grColorMaskExt },
+    { "grAlphaBlendFunctionExt", (GrProc)grAlphaBlendFunctionExt },
+    { "grTBufferWriteMaskExt", (GrProc)grTBufferWriteMaskExt },
+#endif
+
     return NULL;
 }
 
@@ -263,6 +295,7 @@ grEnable( GrEnableMode_t mode )
 FX_ENTRY void FX_CALL 
 grDisable( GrEnableMode_t mode )
 {
+    LOGD(GLIDE3X, "grDisable: %x\n", mode);
     if(mode < ARRAYSIZE(GlideModes))
         GlideModes[mode] = FXFALSE;
 }

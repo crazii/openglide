@@ -26,6 +26,9 @@ typedef BOOL (WINAPI *PFN_ENUMDISPLAYSETTINGSA)(const char* lpszDeviceName, DWOR
 typedef BOOL (WINAPI *PFN_ENUMDISPLAYSETTINGSW)(const wchar_t* lpszDeviceName, DWORD iModeNum, DEVMODEW *lpDevMode);
 typedef BOOL (WINAPI *PFN_GETCLIENTRECT)(HWND hWnd, LPRECT lpRect); //half-life will use window client rect to render window coordinate vertices, hack it.
 
+typedef BOOL (WINAPI* PFN_CLIENTTOSCREEN)(HWND hWnd, LPPOINT lpPoint);
+typedef BOOL (WINAPI* PFN_GETWINDOWRECT)(HWND hWnd, LPRECT lpRect);
+
 static PFN_CHANGEDISPLAYSETTINGSA oldCDSA;
 static PFN_CHANGEDISPLAYSETTINGSW oldCDSW;
 
@@ -42,9 +45,13 @@ const char* dlls[] =
     NULL,
     "ref_gl.dll", //quake2
     "hw.dll", //half-life
+    "3dfxvgl.dll", //fix GetClientRect/ClienToScreen/GetWindowRect for custom mode
+    "3dfxogl.dll", //untested, probably needed too.
 };
 
 static PFN_GETCLIENTRECT pfnGetClientRect;
+static PFN_CLIENTTOSCREEN pfnClientToScreen;
+static PFN_GETWINDOWRECT pfnGetWindowRect;
 
 extern "C"
 {
@@ -206,7 +213,7 @@ static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iM
 
 static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
 {
-    //LOGD(INIT, "GetClientRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    LOGD(INIT, "GetClientRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
     if(hwnd == GetHWND())
     {
         rect->left = 0;
@@ -217,6 +224,34 @@ static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
     }
     else
         return pfnGetClientRect(hwnd, rect);
+}
+
+static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
+{
+    LOGD(INIT, "ClientToScreen: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    //if(hwnd == GetHWND())
+    if(GetHWND()) //3dfxvgl.dll created another window?
+    {
+        return TRUE;
+    }
+    else
+        return pfnClientToScreen(hwnd, lpPoint);
+}
+
+static BOOL WINAPI _GetWindowRect(HWND hwnd, LPRECT lpRect)
+{
+    LOGD(INIT, "GetWindowRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    //if(hwnd == GetHWND())
+    if(GetHWND())
+    {
+        lpRect->left = 0;
+        lpRect->top = 0;
+        lpRect->right = Glide.WindowWidth;
+        lpRect->bottom = Glide.WindowHeight;
+        return TRUE;
+    }
+    else
+        return pfnGetWindowRect(hwnd, lpRect);
 }
 
 BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
@@ -270,11 +305,20 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
             }
 
             pfnGetClientRect = (PFN_GETCLIENTRECT)GetProcAddress(GetModuleHandle("user32.dll"),"GetClientRect");
+            pfnClientToScreen = (PFN_CLIENTTOSCREEN)GetProcAddress(GetModuleHandle("user32.dll"),"ClientToScreen");
+            pfnGetWindowRect = (PFN_GETWINDOWRECT)GetProcAddress(GetModuleHandle("user32.dll"),"GetWindowRect");
+
             for(int i = 0; i < ARRAYSIZE(dlls); ++i)
             {
                 HMODULE curmodule = GetModuleHandle(dlls[i]);
                 if(Hook_DisplaySettings(curmodule, "GetClientRect", NULL, (FARPROC)_GetClientRect))
                     LOGD(INIT, "GetClientRect hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
+
+                if(Hook_DisplaySettings(curmodule, "ClientToScreen", NULL, (FARPROC)_ClientToScreen))
+                    LOGD(INIT, "ClientToScreen hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
+
+                if(Hook_DisplaySettings(curmodule, "GetWindowRect", NULL, (FARPROC)_GetWindowRect))
+                    LOGD(INIT, "GetWindowRect hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
             }
         }
         break;
@@ -303,6 +347,8 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         {
             HMODULE curmodule = GetModuleHandle(dlls[i]);
             Hook_DisplaySettings(curmodule, "GetClientRect", (FARPROC)_GetClientRect, (FARPROC)pfnGetClientRect);
+            Hook_DisplaySettings(curmodule, "ClientToScreen", (FARPROC)_ClientToScreen, (FARPROC)pfnClientToScreen);
+            Hook_DisplaySettings(curmodule, "GetWindowRect", (FARPROC)_GetWindowRect, (FARPROC)pfnGetWindowRect);
         }
 
         grGlideShutdown();
@@ -341,17 +387,17 @@ GlideEnv  GetGlideEnv()
         struct stat st;
         if(GetModuleHandle("3dfxgl.dll") != NULL)
         {
-            LOGM(INIT, "3dfxgl.dll detected.\n");
+            LOGM(INIT|DEFAULT, "3dfxgl.dll detected.\n");
             env = ENV_3DFXGL;
         }
         else if(GetModuleHandle("3dfxogl.dll") != NULL)
         {
-            LOGM(INIT, "3dfxogl.dll detected.\n");
+            LOGM(INIT|DEFAULT, "3dfxogl.dll detected.\n");
             env = ENV_3DFXOGL;
         }
         else if(GetModuleHandle("3dfxvgl.dll") != NULL)
         {
-            LOGM(INIT, "3dfxvgl.dll detected.\n");
+            LOGM(INIT|DEFAULT, "3dfxvgl.dll detected.\n");
             env = ENV_3DFXVGL;
         }
         else if(stat("Diablo II.exe", &st) == 0)

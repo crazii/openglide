@@ -647,6 +647,8 @@ typedef struct _GrState_s {
 #define GR_ZDEPTH_MIN_MAX               0x28
 #define GR_VERTEX_PARAMETER             0x29
 #define GR_BITS_GAMMA                   0x2a
+#define GR_GET_RESERVED_1               0x1000 //from 3dfx glide official source, private API, used by 3dfx*gl.dll
+#define GR_MEMTYPE      GR_GET_RESERVED_1 //FxBool: SDRAM or not (EDO RAM).
 
 /* stuff for grGetString */
 #define GR_EXTENSION                    0xa0
