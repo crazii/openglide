@@ -166,7 +166,7 @@ grTexDownloadMipMapLevel( GrChipID_t        tmu,
         tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data );
 
     grTexDownloadMipMapLevelPartial(tmu, startAddress, thisLod, largeLod, aspectRatio, format, evenOdd, data,
-         0, texInfo[ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(thisLod) ].height);
+         0, texInfo[ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(thisLod) ].height-1);
 }
 
 //*************************************************

@@ -15,7 +15,7 @@
 #include "PGTexture.h"
 #include "GLExtensions.h"
 #include "FormatConversion.h"
-#include "comppb.h" //TODO: license issue (GPL vs LGPL)
+#include "comppb.h" //TODO: license issue (GPL vs LGPL) (https://3dfx.retropc.se/reference.html)
 #undef min
 #undef max
 #include <map>
@@ -242,7 +242,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
 
     if(m_tmu != 0) LOGW(TEXTURE, "DownloadMipMap: tmu %d used\n", m_tmu);
 
-    #if defined(GLIDE3) && OG_TEX_MIP0ONLY
+    #if OG_TEX_MIP0ONLY
     info->smallLod = info->largeLod;
     #endif
     
@@ -338,7 +338,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
 {
     if(m_tmu != 0) LOGW(TEXTURE, "DownloadMipMapPartial: tmu %d used\n", m_tmu);
 
-    #if defined(GLIDE3) && OG_TEX_MIP0ONLY
+    #if OG_TEX_MIP0ONLY
     if(info->smallLod != info->largeLod)
         return;
     #endif
@@ -492,6 +492,9 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
     {
         m_evenOdd = evenOdd;
         m_info = *info;
+#if OG_TEX_MIP0ONLY
+        m_info.smallLod = m_info.largeLod;
+#endif
         m_wAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].w;
         m_hAspect = texAspects[ ASPECT2INDEX(info->aspectRatio) ].h;
         m_wAspectBackup = m_wAspect;
@@ -957,7 +960,7 @@ FxU32 PGTexture::LodOffset( FxU32 evenOdd, GrLOD_t thisLod, GrTexInfo *info )
     #ifndef GLIDE3
     for( i = info->largeLod; i < thisLod; i++ )
     #else
-    for( i = thisLod; i < info->largeLod; i++ )
+    for( i = info->largeLod; i > thisLod; --i ) //order is important: largeLod always before smallLod in memory
     #endif
     {
         if( (evenOdd&GR_MIPMAPLEVELMASK_EVEN) && !(i&0x1) )
