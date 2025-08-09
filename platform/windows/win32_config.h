@@ -19,7 +19,8 @@
 //glide dll will be unloaded on process termination
 #define PERSIST_LIBRARY 1
 
-#define SET_CAPTURE 0
+//the inital clip cursor is corrupted in wine, it only works after focus switching; set capture can help with it
+#define SET_CAPTURE 1
 
 //custom clip cursor, this will hook clients call to an empty function
 #define CLIP_CURSOR 1

@@ -267,7 +267,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     {
         full_screen = CFG_GetInt("mode.FullScreen");
         int resolution = CFG_GetInt("mode.Resolution");
-        if ((full_screen == 2 || full_screen == 1 && appfullscreen) && !testing)
+        if ((full_screen == 2 || full_screen == 1 && appfullscreen))
         {
             if(full_screen == 2) //desktop
             {
@@ -343,6 +343,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         //process message to make window changes immediately
         //the OpenGL ICDs will duplicate a rendering window, overlaping the actual client window
         //move all other windows (belonging to this process, visible or not) to the same location
+        LOGD(INIT, "reposition visible windows\n");
         {
             LONG movewindow[5];
             movewindow[0] = (LONG)GetCurrentProcessId();
@@ -357,14 +358,17 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             EnumWindows(EnumNextWindowsProc_Init, (LPARAM)movewindow);
         }
 
+        LOGD(INIT, "fix window reposition\n");       
     #if WINOWPOS_FIX_WINE
         ShowWindow(hwnd, SW_HIDE);
-        PROCESS_MESSAGES(hwnd); //PROCESS_MESSAGES(NULL) for all windows will cause grSstWinOpen recursion on 3dfxvgl
+        PROCESS_MESSAGES(hwnd); //PROCESS_MESSAGES(NULL) for all windows will cause grSstWinOpen recursion on 3dfxvgl or alt+tab list corruption
 
         ShowWindow(hwnd, SW_SHOW);
         PROCESS_MESSAGES(hwnd);
     #endif
-        SetWindowPos(hwnd, full_screen ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE|SWP_FRAMECHANGED);
+
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE)&~WS_EX_TOPMOST);
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE|SWP_FRAMECHANGED);
         //SetForegroundWindow(hwnd);
         SetFocus(hwnd);
     }
@@ -411,7 +415,6 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
             assert(WndProcData->OldWndProc);
     }
 
-    WndProcData->AllowResize = TRUE;
     //prevent recursion
     //TODO: the client might reset the wndproc chain, dropping the wndproc we already set
     //need to detect whether our wndproc is active.
@@ -449,17 +452,21 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     HookLibrariies();
 #endif
 
+    //commented out for 3dfxvgl atl+tab focus switching crash (crash on windowed mode only, need figure out why)
+    //PROCESS_MESSAGES(hwnd); //window not not shown for grSplash unless all messagess are processed
+
 #if SET_CAPTURE
     hWndOldCapture = SetCapture(hWND);
 #endif
 
 #if CLIP_CURSOR
     RECT rect;
-    //GetClientRect(hWND, &rect);
-    //ClientToScreen(hWND, (LPPOINT)&rect.left);
-    //ClientToScreen(hWND, (LPPOINT)&rect.right);
-    GetWindowRect(hWND, &rect);
+    GetClientRect(hWND, &rect);
+    ClientToScreen(hWND, (LPPOINT)&rect.left);
+    ClientToScreen(hWND, (LPPOINT)&rect.right);
+    //GetWindowRect(hWND, &rect);
     LOGD(INIT, "ClipCursor: %d %d %d %d\n", rect.left, rect.top, rect.right, rect.bottom);
+    //SetCursorPos((rect.left+rect.right)/2, (rect.top+rect.bottom)/2);
     ClipCursor(&rect);
 #endif
 
@@ -474,7 +481,6 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     EnableWindowsHooks(TRUE);
 #endif
    
-    PROCESS_MESSAGES(NULL); //window not not shown for grSplash unless all messagess are processed
     LOGD(INIT, "InitialiseOpenGLWindow done.\n");
     return true;
 }
@@ -497,6 +503,9 @@ void FinaliseOpenGLWindow( void)
         }
         else
             LOGD(INIT, "skip restore window proc: %x, cur=%x\n", WndProcData->OldWndProc, curWndProc);
+
+        //this is a fix for full screen mode for OpenGL ICD, WIN+D doesn't hide the window after the first working call, (Alt+tab is somehow OK)
+        ShowWindow(hWND, SW_MINIMIZE);
     }
     else
     {
@@ -959,7 +968,7 @@ FxBool MakeCurrent()
             {
                 if(wrect.left != 0 || wrect.top != 0 || wrect.right != (int)OpenGL.DesktopWidth || wrect.bottom != (int)OpenGL.DesktopHeight)
                 {
-                    SetWindowPos(hWND, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_FRAMECHANGED|SWP_NOREDRAW);
+                    SetWindowPos(hWND, HWND_TOP, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_FRAMECHANGED|SWP_NOREDRAW);
                     LOGD(INIT, "Set desktop %d %d %d %d\n", 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight);
                 }
             }
@@ -1071,7 +1080,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     WNDPROC oldwndproc = WndProcData->OldWndProc;
     WNDPROC curproc = (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC);
-    //LOGD(INIT, "WndProc %x %x %x %x msg %x\n", curproc, WndProcData->WindProcHook, oldwndproc, DefWindowProc, uMsg);
+    //LOGD(INIT, "WndProc %x %x %x %x msg %x %x %x\n", curproc, WndProcData->WindProcHook, oldwndproc, DefWindowProc, uMsg, wParam, lParam);
 
     if(uMsg == WM_WINDOWPOSCHANGING)
     {
@@ -1083,7 +1092,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         else
         {
             wps->flags |= SWP_NOMOVE | SWP_NOSIZE;
-            wps->hwndInsertAfter = full_screen ? HWND_TOPMOST : HWND_NOTOPMOST;
+            wps->hwndInsertAfter = HWND_NOTOPMOST;
+            //CallWindowProc(oldwndproc, hwnd, uMsg, wParam, lParam);
             ret = 0;
             chain = FALSE;
         }
@@ -1153,14 +1163,16 @@ BOOL EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam)
     LONG oldproc = SetWindowLong(hWnd, GWL_WNDPROC, (LONG)DefWindowProc);
     BOOL visible = IsWindowVisible(hWnd);
     BOOL iconic = IsIconic(hWnd);
+    //X11 wm may auto activate a full screen window, which will corrupt the OpenGL ICD states.
+    BOOL fullscreen = full_screen || (pid_x_y_w_h[3] == DesktopWidth && pid_x_y_w_h[4] == DesktopHeight);
 
-    if(visible)
+    if(visible && !fullscreen)
     {
         #if SETUP_WINDOWSHOOK
         SkipWindowsHooks(hWnd);
         #endif
 
-        SetWindowPos(hWnd, hWND, pid_x_y_w_h[1], pid_x_y_w_h[2], pid_x_y_w_h[3], pid_x_y_w_h[4], SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW);
+        SetWindowPos(hWnd, HWND_BOTTOM, pid_x_y_w_h[1], pid_x_y_w_h[2], pid_x_y_w_h[3], pid_x_y_w_h[4], SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW);
 
         #if WINOWPOS_FIX_WINE
         if(!iconic)
@@ -1172,7 +1184,7 @@ BOOL EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam)
         #endif
     }
     else
-        SetWindowPos(hWnd, hWND, pid_x_y_w_h[1], pid_x_y_w_h[2], 0, 0, SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW|SWP_NOSIZE);
+        SetWindowPos(hWnd, HWND_BOTTOM, pid_x_y_w_h[1], pid_x_y_w_h[2], 0, 0, SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW|SWP_NOSIZE);
 
     SetWindowLong(hWnd, GWL_WNDPROC, oldproc);
     return TRUE;
