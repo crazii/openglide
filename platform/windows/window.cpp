@@ -58,14 +58,6 @@
     } \
 } while(0)
 
-//after hooking ChangeDisplaySettings, some client didn't/failed to bring its window to foreground, do it manually:
-//tested on RTCW, it creates a window to init and destroy it, and call grSstWinClose.
-//it creates another window before grSstWinClose (WINE behavior?), and
-//the other window, as the main window, gained foreground focus again. 
-//but that doesn't happen after hook ChangeDisplaySettings, IF there is other WINE app window exist.
-//needs to find the cause and better solution.
-#define FOREGROUND_FIXUP 0 //not working properly, WIP.
-
 static DWORD DesktopWidth;
 static DWORD DesktopHeight;
 static DWORD DesktopColorDepth;
@@ -372,7 +364,8 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         ShowWindow(hwnd, SW_SHOW);
         PROCESS_MESSAGES(hwnd);
     #endif
-        SetWindowPos(hwnd, full_screen ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE);
+        SetWindowPos(hwnd, full_screen ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE|SWP_FRAMECHANGED);
+        //SetForegroundWindow(hwnd);
         SetFocus(hwnd);
     }
     SetWindowLong(hwnd, GWL_WNDPROC, (LONG)OldWndProc);
@@ -481,6 +474,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     EnableWindowsHooks(TRUE);
 #endif
    
+    PROCESS_MESSAGES(NULL); //window not not shown for grSplash unless all messagess are processed
     LOGD(INIT, "InitialiseOpenGLWindow done.\n");
     return true;
 }
@@ -1177,61 +1171,20 @@ BOOL EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam)
         }
         #endif
     }
+    else
+        SetWindowPos(hWnd, hWND, pid_x_y_w_h[1], pid_x_y_w_h[2], 0, 0, SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW|SWP_NOSIZE);
+
     SetWindowLong(hWnd, GWL_WNDPROC, oldproc);
     return TRUE;
 }
-
-#if FOREGROUND_FIXUP
-BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hWnd, &pid);
-    if (pid == lParam)
-    {
-        //LOGD(INIT, " %x ", hWnd);
-        if( IsWindowVisible(hWnd) && !IsIconic(hWnd) )
-        {
-            LOGD(INIT, " fg-%x ", hWnd);
-            if(!SetForegroundWindow(hWnd))
-                LOGD(INIT, "-failed:%x", GetLastError());
-            else
-            {
-                //not working, WINE related? https://bugs.winehq.org/show_bug.cgi?id=2155 probably fixed in v10.5. 04/2025
-                //but I'm using 10.7.
-                ShowWindow(hWnd, SW_HIDE);
-                ShowWindow(hWnd, SW_SHOW);
-                SetForegroundWindow(hWnd);
-                PROCESS_MESSAGES(hWnd);
-            }
-            return FALSE;
-        }
-    }
-    return TRUE; // continue
-}
-#endif //FOREGROUND_FIXUP
 
 #if SETUP_WINDOWSHOOK
 
 static inline LRESULT CallNextHook(int nCode, WPARAM wParam, LPARAM lParam, HWND hwnd, UINT msg, LPARAM msg_lparam)
 {
-    //if(HookSkipHWND && (hwnd == HookSkipHWND || hwnd == hWND))
     if(hwnd == HookSkipHWND || hwnd == hWND)
     {
-        // if(msg == WM_SHOWWINDOW || msg == WM_ACTIVATE || msg == WM_NCACTIVATE 
-        //     || msg == WM_SYSCOMMAND 
-        //     || msg == WM_WINDOWPOSCHANGED 
-        //     || msg == WM_WINDOWPOSCHANGING 
-        //     //|| msg == WM_SIZE 
-        //     || msg == WM_SIZING 
-        //     || msg == WM_SETFOCUS || msg == WM_KILLFOCUS)
-            return 0;
-        // if(msg == WM_WINDOWPOSCHANGED)
-        // {
-        //     WINDOWPOS* wp = (WINDOWPOS*)msg_lparam;
-        //     if((wp->flags&SWP_SHOWWINDOW) || (wp->flags&SWP_HIDEWINDOW))
-        //         return 0;
-        //     if((wp->flags&SWP_NOACTIVATE))
-        //         return 0;
-        // }
+        return 0;
     }
     //LOGD(INIT, "HOOK CallWndProc CallNextHookEx\n");
     return CallNextHookEx(NULL, nCode, wParam, lParam);
