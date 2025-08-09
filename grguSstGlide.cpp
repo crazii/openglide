@@ -548,7 +548,9 @@ grSstWinClose( void )
     {
         if(OpenGL.WinOpen)
             --OpenGL.WinOpen;
-        return DeleteContext(context);
+        bool ret = DeleteContext(context);
+        LOGD(INIT, "grSstWinClose done: %s.\n", ret ? "TRUE" : "FALSE");
+        return ret;
     }
     --OpenGL.WinOpen;
     #else

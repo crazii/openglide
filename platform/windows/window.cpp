@@ -26,16 +26,37 @@
 #include "GLExtensions.h"
 #include "platform/window.h"
 #include "platform/openglext.h"
+#include "win32_config.h"
 #include <memoryapi.h>
-
 
 //create window for CREATE_WINDOW_TESTINGMODE
 //otherwise might crash on client quaility settings switching.
 #define CREATE_TESTWINDOW 1
+
 #define HOOK_WNDPROC 1
 #define PERSIST_WNDPROC 1 //keep wndproc in memory after unloading, incase wndproc is referenced by clients.
 #define PERSIST_WNDPROC_SIZE 4096
+
+//OpenGL ICDs hooks windows events (focus/activate/show/hide/size etc.) to trigger grSstWinOpen/grSstWinClose,
+//disable them by not chaining the hooks, to avoid recursion
+//not needed by current hacks for wine, needs more tests
+#define SETUP_WINDOWSHOOK 0
+
 #define SHARED_CONTEXT 1
+
+//fix window not moving properly by hide and show (WINE specific)
+#define WINOWPOS_FIX_WINE 1
+
+#define PROCESS_MESSAGES(hwnd) do {\
+    int safecount = 0x7FFFFFFF; \
+    MSG msg; \
+    while(PeekMessage(&msg, hwnd, 0, 0, PM_REMOVE) && (--safecount>0)) \
+    { \
+        /*LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); //0xF? WM_PAINT*/ \
+        TranslateMessage(&msg); \
+        DispatchMessage(&msg); \
+    } \
+} while(0)
 
 //after hooking ChangeDisplaySettings, some client didn't/failed to bring its window to foreground, do it manually:
 //tested on RTCW, it creates a window to init and destroy it, and call grSstWinClose.
@@ -45,14 +66,22 @@
 //needs to find the cause and better solution.
 #define FOREGROUND_FIXUP 0 //not working properly, WIP.
 
-//library init
-extern "C"
+static DWORD DesktopWidth;
+static DWORD DesktopHeight;
+static DWORD DesktopColorDepth;
+static inline void InitDesktopResolution()
 {
-    extern BOOL IsCDSHooked();
-    extern DWORD DesktopWidth;
-    extern DWORD DesktopHeight;
-    extern DWORD DesktopColorDepth;
+    if(!DesktopWidth || !DesktopHeight || !DesktopColorDepth)
+    {
+        DEVMODE m;
+        EnumDisplaySettings(NULL, ENUM_REGISTRY_SETTINGS, &m);
+        DesktopWidth = m.dmPelsWidth;
+        DesktopHeight = m.dmPelsHeight;
+        DesktopColorDepth = m.dmBitsPerPel;
+        LOGD(INIT|DEFAULT, "Desktop size: %d %d %dbpp\n", DesktopWidth, DesktopHeight, DesktopColorDepth);
+    }
 }
+
 
 #define WGL_CONTEXT_FLAGS_ARB 0x2094 
 typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARB)(HDC dc, HGLRC share, const GLint *attribs);
@@ -65,7 +94,6 @@ static struct
     FxU16 blue[ 256 ];
 } old_ramp;
 
-
 ThreadLocal HGLRC hTLRC;
 static HGLRC hCurrentRC;
 static HGLRC hSharedRC;
@@ -76,20 +104,25 @@ static BOOL TransientContext;
 
 static HDC   hDC;
 static HWND  hWND;
+#if SET_CAPTURE
+static HWND  hWndOldCapture;
+#endif
 
-static BOOL ramp_stored  = false;
-static BOOL mode_changed = false;
+static BOOL ramp_stored  = FALSE;
+static BOOL mode_changed = FALSE;
 static int full_screen = 0;
 static int workarea_w;
 static int workarea_h;
 
-#if CREATE_TESTWINDOW
-static const char testmode_classname[] = "openglide windows";
-static WNDCLASS testmode_cls;
-static ATOM testmode_clsreg;
-static HWND oldActiveWnd;
-#endif
 static HWND testmode_wnd;
+#if CREATE_TESTWINDOW
+static HWND oldActiveWnd;
+static const char wnd_classname[] = "openglide windows";
+static WNDCLASS wnd_class;
+static ATOM wnd_classreg;
+static HWND CreateNewWindow();
+static void FreeWindowClass();
+#endif
 
 #if HOOK_WNDPROC
 struct WNDPROCDATA
@@ -104,9 +137,26 @@ WNDPROCDATA* WndProcData;
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 #endif
 
+BOOL CALLBACK EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam);
 #if FOREGROUND_FIXUP
-BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam);
+BOOL CALLBACK EnumNextWindowsProc_Close(HWND hWnd, LPARAM lParam);
 #endif
+
+#if SETUP_WINDOWSHOOK
+static HHOOK hHookCallWndProc;
+static HHOOK hHookCallWndRetProc;
+static HHOOK hHookGetMsg;
+static HHOOK hHookCBT;
+static HWND HookSkipHWND;
+inline void SkipWindowsHooks(HWND hwnd) {HookSkipHWND = hwnd;}
+void SetupWindowsHooks();
+void FreeWindowsHooks();
+#endif
+
+HWND GetHWND() //used for library
+{
+    return hWND;
+}
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {
@@ -116,45 +166,23 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     HWND                    hwnd = (HWND) wnd;
 
     bool appfullscreen = (hwnd == NULL) || true; //TODO: banshee config.
-    bool testing = wnd == CREATE_WINDOW_TESTINGMODE;
-    #if CREATE_TESTWINDOW
-    oldActiveWnd = GetActiveWindow();
+    bool testing = (wnd == CREATE_WINDOW_TESTINGMODE);
     if(testing)
     {
-        if(!testmode_clsreg)
-        {
-            testmode_cls.lpfnWndProc = DefWindowProc;
-            testmode_cls.hInstance = GetModuleHandle(NULL);
-            testmode_cls.lpszClassName = testmode_classname;
-            testmode_clsreg = RegisterClass(&testmode_cls);
-        }
-        if(!testmode_clsreg)
-            return false;
-
+#if CREATE_TESTWINDOW
+        oldActiveWnd = GetActiveWindow();
         if(!testmode_wnd)
-        {
-            testmode_wnd = CreateWindowEx(
-                0,                              // Optional window styles
-                testmode_classname,             // Window class name
-                "OpenGlide",                    // Window title
-                WS_OVERLAPPEDWINDOW,            // Window style
-                CW_USEDEFAULT, CW_USEDEFAULT,   // X, Y position
-                1, 1,                           // Width, Height
-                NULL,                           // Parent window handle
-                NULL,                           // Menu handle
-                testmode_cls.hInstance,         // Instance handle
-                NULL                            // Additional application data
-            );
-        }
+            testmode_wnd = CreateNewWindow();
+
         if(!testmode_wnd)
             return false;
         hwnd = testmode_wnd;
         //LOGD(INIT|DEFAULT, "testing window created: %x\n", hwnd);
         ShowWindow(hwnd, SW_HIDE);
-    }
-    #else
+#else
         hwnd = NULL;
-    #endif
+#endif
+    }
 
     if( hwnd == NULL )
     {
@@ -173,125 +201,6 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     {
         MessageBox(hwnd, "GetDC failed", "error", MB_OK);
         exit (1);
-    }
-
-    mode_changed = false;
-    bool curentThread = (GetWindowThreadProcessId(hwnd, NULL) == GetCurrentThreadId());
-
-#if HOOK_WNDPROC
-    if(!WndProcData)
-    {
-        WndProcData = (WNDPROCDATA*)VirtualAlloc(NULL, PERSIST_WNDPROC_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-        DWORD dummy;
-        VirtualProtect(WndProcData, PERSIST_WNDPROC_SIZE, PAGE_EXECUTE_READWRITE, &dummy);
-#if PERSIST_WNDPROC
-        WndProcData->WindProcHook = (WNDPROC)ALIGN(((FxU)WndProcData + sizeof(WNDPROCDATA)),64);
-        unsigned char* bytes = (unsigned char*)WndProcData->WindProcHook;
-        //abs indrect jmp to [WndProcData->Add]
-        *(bytes++) = 0xFF;
-        *(bytes++) = 0x25;
-        *(LONG*)(bytes) = (LONG)&WndProcData->Addr;
-#else
-        WndProcData->WindProcHook = WndProc;
-#endif
-    }
-
-#if PERSIST_WNDPROC
-    WndProcData->Addr = (LONG)WndProc;
-#endif
-
-    LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
-    WNDPROC OldWndProc = WndProcData->OldWndProc;
-    WNDPROC RestoreProc = NULL;
-    if(hwnd != testmode_wnd 
-        //&& full_screen != 1
-        //&& resolution != 0
-        && GetWindowLong(hwnd, GWL_WNDPROC) != (LONG)WndProcData->WindProcHook
-        )
-    {
-        RestoreProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcData->WindProcHook);
-        LOGD(INIT, "old wndproc: %x\n", RestoreProc);
-        if(WndProcData->hwnd != hwnd)
-        {
-            WndProcData->OldWndProc = OldWndProc = RestoreProc;
-            WndProcData->hwnd = hwnd;
-            RestoreProc = NULL;
-        }
-        else
-            assert(WndProcData->OldWndProc);
-    }
-
-    WndProcData->AllowResize = TRUE;
-    WndProcData->OldWndProc = DefWindowProc; //some client use SHOW event to initiate sstWinOpen, set flag to skip recursion
-#endif //HOOK_WNDPROC
-
-    full_screen = CFG_GetInt("mode.FullScreen");
-    int resolution = CFG_GetInt("mode.Resolution");
-    if ((full_screen == 2 || full_screen == 1 && appfullscreen) && !testing)
-    {
-        if(full_screen == 2) //desktop
-        {
-            SetWindowLong(hwnd, 
-                       GWL_STYLE, 
-                       WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-            LOGD(INIT, "init full screen size: 0 0 %d %d\n", OpenGL.DesktopWidth, OpenGL.DesktopHeight);
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, OpenGL.DesktopWidth, OpenGL.DesktopHeight, 
-                (curentThread ? 0 : SWP_ASYNCWINDOWPOS)|SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
-        }
-        else //app controlled
-        {
-            mode_changed = SetScreenMode( width, height );
-            SetWindowLong( hwnd, 
-                       GWL_STYLE, 
-                       WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, width, height, 
-                (curentThread ? 0 : SWP_ASYNCWINDOWPOS)|SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
-        }
-    }
-    else
-    {
-        //ResetScreenMode();
-        RECT workarea = {0};
-        #if defined(_MSC_VER)
-        //SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
-        MONITORINFO info;
-        info.cbSize = sizeof(MONITORINFO);
-        POINT pt = { 0, 0 };
-        GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY), &info);
-        workarea = info.rcWork;
-        #else
-        MONITORINFO info;
-        info.cbSize = sizeof(MONITORINFO);
-        GetMonitorInfo(MonitorFromWindow(GetDesktopWindow(), MONITOR_DEFAULTTONEAREST), &info);
-        workarea = info.rcWork;
-        #endif
-        workarea_w = workarea.right - workarea.left;
-        workarea_h = workarea.bottom - workarea.top;
-        if(workarea_w == DesktopWidth && workarea_h == DesktopHeight)
-        {
-            //hard fix for wine
-            workarea_h -= 80;
-        }
-
-        RECT rect;
-        rect.left = 0;
-        rect.right = width;
-        rect.top = 0;
-        rect.bottom = height;
-
-        SetWindowLong(hwnd, GWL_STYLE,
-            (GetWindowLong(hwnd, GWL_STYLE)|WS_BORDER|WS_CAPTION) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU)));
-        AdjustWindowRectEx( &rect, 
-                            GetWindowLong(hwnd, GWL_STYLE ),
-                            GetMenu(hwnd) != NULL,
-                            GetWindowLong(hwnd, GWL_EXSTYLE ) );
-        int w = (rect.right - rect.left);
-        int h = (rect.bottom - rect.top);
-        x = (workarea_w - w)/2;
-        y = (workarea_h - h)/2;
-        LOGD(INIT, "init window mode pos: %d %d %d %d\n", x, y, w, h);
-        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, 
-            (curentThread ? 0 : SWP_ASYNCWINDOWPOS)|SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW);
     }
 
     BitsPerPixel = GetDeviceCaps( hDC, BITSPIXEL );
@@ -345,51 +254,182 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     ramp_stored = GetDeviceGammaRamp( hDC, &old_ramp );
     #endif
 
-    //process message to make window changes immediately
-    if(curentThread)
+
+    InitDesktopResolution();
+
+    mode_changed = false;
+    assert(GetWindowThreadProcessId(hwnd, NULL) == GetCurrentThreadId());
+
+#if SETUP_WINDOWSHOOK
+    SetupWindowsHooks();
+#endif
+#if HOOK_WINDOWSHOOKS
+    EnableWindowsHooks(FALSE);
+#endif
+
+    //LOGD(INIT, "Window visible: %d, foreground win=%x\n", IsWindowVisible(hwnd), GetForegroundWindow());
+    WNDPROC OldWndProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)DefWindowProc);
+    //WNDPROC OldWndProc = (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC);
+
+    if(hwnd != testmode_wnd)
     {
-        int safecount = HOOK_WNDPROC ? 0x7FFFFFFF : 256; //msg queue never empty in WINE?
-        MSG msg;
-        #if HOOK_WNDPROC
-        WndProcData->AllowResize = TRUE;
+        full_screen = CFG_GetInt("mode.FullScreen");
+        int resolution = CFG_GetInt("mode.Resolution");
+        if ((full_screen == 2 || full_screen == 1 && appfullscreen) && !testing)
+        {
+            if(full_screen == 2) //desktop
+            {
+                x = y = 0;
+                width = OpenGL.DesktopWidth;
+                height = OpenGL.DesktopHeight;
+                SetWindowLong(hwnd, 
+                        GWL_STYLE, 
+                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
+
+                LOGD(INIT, "init full screen size: 0 0 %d %d\n", width, height);
+                SetWindowPos(hwnd, NULL, 0, 0, width, height, 
+                    SWP_FRAMECHANGED|SWP_NOREDRAW|SWP_NOZORDER);
+            }
+            else //app controlled
+            {
+                mode_changed = SetScreenMode( width, height );
+                x = y = 0;
+
+                SetWindowLong( hwnd, 
+                        GWL_STYLE, 
+                        WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS );
+                SetWindowPos(hwnd, NULL, 0, 0, width, height, 
+                    SWP_FRAMECHANGED|SWP_NOREDRAW|SWP_NOZORDER);
+            }
+        }
+        else
+        {
+            RECT workarea = {0};
+            #if defined(_MSC_VER)
+            //SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0);
+            MONITORINFO info;
+            info.cbSize = sizeof(MONITORINFO);
+            POINT pt = { 0, 0 };
+            GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY), &info);
+            workarea = info.rcWork;
+            #else
+            MONITORINFO info;
+            info.cbSize = sizeof(MONITORINFO);
+            GetMonitorInfo(MonitorFromWindow(GetDesktopWindow(), MONITOR_DEFAULTTONEAREST), &info);
+            workarea = info.rcWork;
+            #endif
+            workarea_w = workarea.right - workarea.left;
+            workarea_h = workarea.bottom - workarea.top;
+            if(workarea_w == DesktopWidth && workarea_h == DesktopHeight)
+            {
+                //hard fix for wine
+                workarea_h -= 80;
+            }
+
+            RECT rect;
+            rect.left = 0;
+            rect.right = width;
+            rect.top = 0;
+            rect.bottom = height;
+
+            SetWindowLong(hwnd, GWL_STYLE,
+                (GetWindowLong(hwnd, GWL_STYLE)|WS_BORDER|WS_CAPTION|WS_SYSMENU) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX)));
+            AdjustWindowRectEx( &rect, 
+                                GetWindowLong(hwnd, GWL_STYLE ),
+                                GetMenu(hwnd) != NULL,
+                                GetWindowLong(hwnd, GWL_EXSTYLE ) );
+
+            int w = (rect.right - rect.left);
+            int h = (rect.bottom - rect.top);
+            x = (workarea_w - w)/2;
+            y = (workarea_h - h)/2;
+            LOGD(INIT, "init window mode pos: %d %d %d %d\n", x, y, w, h);
+            SetWindowPos(hwnd, NULL, x, y, w, h, 
+                SWP_FRAMECHANGED|SWP_NOREDRAW|SWP_NOZORDER);
+        }
+
+        //process message to make window changes immediately
+        //the OpenGL ICDs will duplicate a rendering window, overlaping the actual client window
+        //move all other windows (belonging to this process, visible or not) to the same location
+        {
+            LONG movewindow[5];
+            movewindow[0] = (LONG)GetCurrentProcessId();
+            RECT rect;
+            GetClientRect(hwnd, &rect);
+            POINT p = {rect.left, rect.top};
+            ClientToScreen(hwnd, &p);
+            movewindow[1] = p.x;
+            movewindow[2] = p.y;
+            movewindow[3] = rect.right - rect.left;
+            movewindow[4] = rect.bottom - rect.top;
+            EnumWindows(EnumNextWindowsProc_Init, (LPARAM)movewindow);
+        }
+
+    #if WINOWPOS_FIX_WINE
         ShowWindow(hwnd, SW_HIDE);
-        while(PeekMessage(&msg, hwnd, 0, 0, PM_REMOVE) && (--safecount > 0))
-        {
-            TranslateMessage(&msg); 
-            DispatchMessage(&msg);
-        }
-        WndProcData->AllowResize = TRUE;
+        PROCESS_MESSAGES(hwnd); //PROCESS_MESSAGES(NULL) for all windows will cause grSstWinOpen recursion on 3dfxvgl
+
         ShowWindow(hwnd, SW_SHOW);
-        SetForegroundWindow(hwnd);
-        UpdateWindow(hwnd);
+        PROCESS_MESSAGES(hwnd);
+    #endif
+        SetWindowPos(hwnd, full_screen ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE);
         SetFocus(hwnd);
-        safecount = 0x7FFFFFFF;
-        #endif
-
-        Sleep_millisec(50); //need sleep before peekmessage to take effect, otherwise window not moved immediately (WINE, dunno why)
-        while(PeekMessage(&msg, hwnd, 0, 0, PM_REMOVE) && (--safecount > 0))
-        {
-            //LOGD(INIT, "msg: %x, hwnd=%x", msg.message, msg.hwnd); //0xF? WM_PAINT
-            TranslateMessage(&msg); 
-            DispatchMessage(&msg);
-        }
-
-        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, 
-            SWP_FRAMECHANGED|SWP_NOSENDCHANGING|SWP_NOCOPYBITS|SWP_NOREDRAW|SWP_NOMOVE|SWP_NOSIZE);
-
-        #if HOOK_WNDPROC
-        //prevent recursion
-        //TODO: the client might reset the wndproc chain, dropping the wndproc we already set
-        //need to detect whether our wndproc is active.
-        if(RestoreProc)
-        {
-            LOGD(INIT, "restore window proc %x to prevent recursion.\n", RestoreProc);
-            SetWindowLong(hwnd, GWL_WNDPROC, (LONG)RestoreProc);
-        }
-        WndProcData->OldWndProc = OldWndProc;
-        #endif
     }
-    
+    SetWindowLong(hwnd, GWL_WNDPROC, (LONG)OldWndProc);
+
+#if HOOK_WNDPROC
+    if(!WndProcData)
+    {
+        WndProcData = (WNDPROCDATA*)VirtualAlloc(NULL, PERSIST_WNDPROC_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        DWORD dummy;
+        VirtualProtect(WndProcData, PERSIST_WNDPROC_SIZE, PAGE_EXECUTE_READWRITE, &dummy);
+#if PERSIST_WNDPROC
+        WndProcData->WindProcHook = (WNDPROC)ALIGN(((FxU)WndProcData + sizeof(WNDPROCDATA)),64);
+        unsigned char* bytes = (unsigned char*)WndProcData->WindProcHook;
+        //abs indrect jmp to [WndProcData->Add]
+        *(bytes++) = 0xFF;
+        *(bytes++) = 0x25;
+        *(LONG*)(bytes) = (LONG)&WndProcData->Addr;
+#else
+        WndProcData->WindProcHook = WndProc;
+#endif
+    }
+
+#if PERSIST_WNDPROC
+    WndProcData->Addr = (LONG)WndProc;
+#endif
+
+    LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
+    if(hwnd != testmode_wnd 
+        //&& full_screen != 1
+        //&& resolution != 0
+        && OldWndProc != WndProcData->WindProcHook
+        )
+    {
+        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcData->WindProcHook);
+        LOGD(INIT, "old wndproc: %x\n", OldWndProc);
+        if(WndProcData->hwnd != hwnd)
+        {
+            WndProcData->OldWndProc = OldWndProc;
+            WndProcData->hwnd = hwnd;
+            OldWndProc = NULL;
+        }
+        else
+            assert(WndProcData->OldWndProc);
+    }
+
+    WndProcData->AllowResize = TRUE;
+    //prevent recursion
+    //TODO: the client might reset the wndproc chain, dropping the wndproc we already set
+    //need to detect whether our wndproc is active.
+    if(OldWndProc)
+    {
+        LOGD(INIT, "restore window proc %x to prevent recursion.\n", OldWndProc);
+        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)OldWndProc);
+    }
+    WndProcData->AllowResize = FALSE;
+#endif
+   
     //create context for window
     WindowIniting = TRUE;
     ENSURE_GLCONTEXT();
@@ -398,9 +438,49 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     if(!hSharedRC)
         hSharedRC = hTLRC;
 #endif
-    #if HOOK_WNDPROC
-    WndProcData->AllowResize = FALSE;
-    #endif
+
+#if PERSIST_LIBRARY
+    static BOOL loadlibrary = FALSE;
+    if(!loadlibrary)
+    {
+        #ifdef GLIDE3
+        LoadLibrary("glide3x.dll");
+        #else
+        LoadLibrary("glide2x.dll");
+        #endif
+        loadlibrary = TRUE;
+    }
+
+    //some clients unload ICD dlls on focus switch (i.e. window minimize)
+    //need hook them everytime
+    HookLibrariies();
+#endif
+
+#if SET_CAPTURE
+    hWndOldCapture = SetCapture(hWND);
+#endif
+
+#if CLIP_CURSOR
+    RECT rect;
+    //GetClientRect(hWND, &rect);
+    //ClientToScreen(hWND, (LPPOINT)&rect.left);
+    //ClientToScreen(hWND, (LPPOINT)&rect.right);
+    GetWindowRect(hWND, &rect);
+    LOGD(INIT, "ClipCursor: %d %d %d %d\n", rect.left, rect.top, rect.right, rect.bottom);
+    ClipCursor(&rect);
+#endif
+
+#if SETUP_WINDOWSHOOK
+    //FIXME: enable hooks after initing window will crash 3dfxvgl on Alt+Tab without holding Alt, or Alt+Tab cycling to client itself
+    //or cause grSstWinOpen recursion on WIN+D, (caused by EnumWindows with EnumNextWindowsProc_Init which messed up Alt+Tab list in X11)
+    //currently
+    //FreeWindowsHooks is called in FinaliseOpenGLWindow which actually disable hooks during the whole time of rendering.
+    FreeWindowsHooks();
+#endif
+#if HOOK_WINDOWSHOOKS
+    EnableWindowsHooks(TRUE);
+#endif
+   
     LOGD(INIT, "InitialiseOpenGLWindow done.\n");
     return true;
 }
@@ -409,58 +489,33 @@ void FinaliseOpenGLWindow( void)
 {
     LOGD(INIT, "FinaliseOpenGLWindow\n");
 #if HOOK_WNDPROC
+    assert(WndProcData);
     //LOGD(INIT, "FinaliseOpenGLWindow hwnd=%x iswindow=%d, proc=%x %x\n", hWND, IsWindow(hWND), GetWindowLong(hWND, GWL_WNDPROC), WndProcData->WindProcHook);
-    if(IsWindow(hWND))
+    if(IsWindow(hWND) && hWND != testmode_wnd)
     {
-        if(hWND != testmode_wnd)
+        LONG curWndProc = GetWindowLong(hWND, GWL_WNDPROC);
+        if(curWndProc == (LONG)WndProcData->WindProcHook)
         {
-            LONG curWndProc = GetWindowLong(hWND, GWL_WNDPROC);
-            if(curWndProc == (LONG)WndProcData->WindProcHook)
-            {
-                LOGD(INIT, "restore window proc %x\n", WndProcData->OldWndProc);
-                SetWindowLong(hWND, GWL_WNDPROC, (LONG)WndProcData->OldWndProc);
-                WndProcData->hwnd = NULL;
-                WndProcData->OldWndProc = NULL;
-            }
-            else
-                LOGD(INIT, "skip restore window proc: %x, cur=%x\n", WndProcData->OldWndProc, curWndProc);
+            LOGD(INIT, "restore window proc %x\n", WndProcData->OldWndProc);
+            SetWindowLong(hWND, GWL_WNDPROC, (LONG)WndProcData->OldWndProc);
+            WndProcData->hwnd = NULL;
+            WndProcData->OldWndProc = NULL;
         }
+        else
+            LOGD(INIT, "skip restore window proc: %x, cur=%x\n", WndProcData->OldWndProc, curWndProc);
     }
     else
     {
         WndProcData->hwnd = NULL;
         WndProcData->OldWndProc = NULL;
     }
+    //WndProcData->AllowResize = TRUE;
+    WndProcData->Addr = (LONG)WndProcData->OldWndProc;
 #endif
-
-    //wglMakeCurrent( NULL, NULL );
-    //wglDeleteContext( hRC ); //context is delete on thread detach
 
     //some client calls grSstWinClose/grSstWinOpen again when losing focus (Alt+Tab)
     //delete this context so that grSstWinClose acts properly 
     DeleteContext();
-
-    DWORD cpid = GetCurrentProcessId();
-#if CREATE_TESTWINDOW
-    if(hWND == testmode_wnd)
-    {
-        DestroyWindow(testmode_wnd);
-        UnregisterClass(testmode_classname, testmode_cls.hInstance);
-        testmode_wnd = NULL;
-        testmode_clsreg = 0;
-
-        if(oldActiveWnd)
-        {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(oldActiveWnd, &pid);
-            if(pid != cpid)
-                oldActiveWnd = NULL;
-        }
-        if(oldActiveWnd)
-            SetActiveWindow(oldActiveWnd); //restore active window or may crash on some clients
-        oldActiveWnd = NULL;
-    }
-#endif
 
     if ( ramp_stored )
     {
@@ -469,57 +524,78 @@ void FinaliseOpenGLWindow( void)
         #else
         HDC pDC = hDC;
         #endif
-
         BOOL res = SetDeviceGammaRamp( pDC, &old_ramp );
-
         ReleaseDC( NULL, pDC );
     }
-
     ReleaseDC( hWND, hDC );
+
+    DWORD cpid = GetCurrentProcessId();
+#if CREATE_TESTWINDOW
+    if(hWND == testmode_wnd)
+    {
+        DestroyWindow(testmode_wnd);
+        testmode_wnd = NULL;
+        if(oldActiveWnd)
+            SetActiveWindow(oldActiveWnd); //restore active window or may crash on some clients
+        oldActiveWnd = NULL;
+    }
+    FreeWindowClass();
+#endif
+
+#if SETUP_WINDOWSHOOK
+    FreeWindowsHooks();
+#endif
+
     hDC = NULL;
     hWND = NULL;
 
-#if FOREGROUND_FIXUP
-    LOGD(INIT, "list of windows: ");
-    EnumWindows(EnumNextWindowsProc, (LPARAM)cpid);
-    LOGD(INIT, "\n");
+#if SET_CAPTURE
+    SetCapture(hWndOldCapture);
 #endif
+#if CLIP_CURSOR
+    ClipCursor(NULL);
+#endif
+
+    #if FOREGROUND_FIXUP
+    //LOGD(INIT, "list of windows: ");
+    EnumWindows(EnumNextWindowsProc_Close, (LPARAM)cpid);
+    //LOGD(INIT, "\n");
+    #endif
 
     LOGD(INIT, "FinaliseOpenGLWindow done\n");
 }
 
 void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
 {
+    InitDesktopResolution();
+
     if(full_screen == 0 || full_screen == 2) //windowed, or force desktop
     {
-        //if(!IsCDSHooked() || GetGlideEnv().env == ENV_3DFXGL) //if not hooked: 1)failed, 2) client just run in window mode
-        {
-            //check if client is in window mode (resolution not changed), if yes, don't call ResetScreenMode to avoid screen blink.
-            DEVMODE m;
-            EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
-            LONG w = m.dmPelsWidth;
-            LONG h = m.dmPelsHeight;
-            LOGD(INIT, "current display size %d %d\n", w, h);
-            HDC hDC = GetDC(NULL);
-            LONG bpp = GetDeviceCaps(hDC, BITSPIXEL);
-            ReleaseDC(NULL, hDC);
-            if(w != DesktopWidth || h != DesktopHeight || bpp != DesktopColorDepth)
-                ResetScreenMode();
+        //check if client is in window mode (resolution not changed), if yes, don't call ResetScreenMode to avoid screen blink.
+        DEVMODE m;
+        EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
+        LONG w = m.dmPelsWidth;
+        LONG h = m.dmPelsHeight;
+        LONG bpp = m.dmBitsPerPel;
+        LOGD(INIT, "current display size %d %d, bpp=%d\n", w, h, bpp);
 
-            //clients may switch to glide in the middle of running, and before that, ENUM_REGISTRY_SETTINGS may be already altered by it
-            //try to reset the mode to default
-            if(!fullscreen && (DesktopWidth <= Glide.WindowWidth || DesktopHeight <= Glide.WindowHeight))
-            {
-                LOGD(INIT, "try to reset screen mode.\n");
-                ResetScreenMode();
-                EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
-                DesktopWidth = m.dmPelsWidth;
-                DesktopHeight = m.dmPelsWidth;
-                HDC hDC = GetDC(NULL);
-                LONG bpp = GetDeviceCaps(hDC, BITSPIXEL);
-                ReleaseDC(NULL, hDC);
-                DesktopColorDepth = bpp;
-            }
+        if(w != DesktopWidth || h != DesktopHeight || bpp != DesktopColorDepth)
+        {
+            //save the current display settings incase clients query it later
+            SaveCurrentDisplaySettings();
+            ResetScreenMode();
+        }
+
+        //clients may switch to glide in the middle of running, and before that, ENUM_REGISTRY_SETTINGS may be already altered (occasionally in WINE)
+        //try to reset the mode to default
+        if(!fullscreen && (DesktopWidth <= Glide.WindowWidth || DesktopHeight <= Glide.WindowHeight))
+        {
+            LOGD(INIT, "try to reset screen mode.\n");
+            ResetScreenMode();
+            EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &m);
+            DesktopWidth = m.dmPelsWidth;
+            DesktopHeight = m.dmPelsWidth;
+            DesktopColorDepth = m.dmBitsPerPel;
         }
     }
 
@@ -646,7 +722,7 @@ bool SetScreenMode(int &xsize, int &ysize)
 
 void ResetScreenMode()
 {
-    ChangeDisplaySettings( NULL, 0);
+    ChangeDisplaySettings( NULL, CDS_UPDATEREGISTRY);
 }
 
 void SwapBuffers(int swap_interval)
@@ -814,7 +890,12 @@ int DeleteAllContexts()
 #if HOOK_WNDPROC
     if(WndProcData)
     {
-        if(!WndProcData->hwnd 
+        BOOL oldWndProcValid = TRUE;
+        MEMORY_BASIC_INFORMATION mbi;
+        if(WndProcData->OldWndProc && VirtualQueryEx(GetCurrentProcess(), (LPVOID)WndProcData->OldWndProc, &mbi, sizeof(mbi)))
+            oldWndProcValid = (mbi.State == MEM_COMMIT);
+
+        if(!oldWndProcValid || !WndProcData->hwnd 
             || (IsWindow(WndProcData->hwnd) && GetWindowLong(WndProcData->hwnd, GWL_WNDPROC) == (LONG)WndProcData->WindProcHook))
         {
             if(IsWindow(WndProcData->hwnd))
@@ -851,6 +932,7 @@ int DeleteAllContexts()
     {
         ResetScreenMode( );
     }
+
     return count;
 }
 
@@ -899,7 +981,7 @@ FxBool MakeCurrent()
                 )
                 {
                     SetWindowLong(hWND, GWL_STYLE, 
-                        (GetWindowLong(hWND, GWL_STYLE)|WS_BORDER|WS_CAPTION) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU)));
+                        (GetWindowLong(hWND, GWL_STYLE)|WS_BORDER|WS_CAPTION|WS_SYSMENU) & (~(WS_SIZEBOX|WS_MAXIMIZEBOX)));
                     rect.left = 0;
                     rect.right = OpenGL.WindowWidth;
                     rect.top = 0;
@@ -913,8 +995,9 @@ FxBool MakeCurrent()
                     int h = rect.bottom - rect.top;
                     x = (workarea_w - w)/2;
                     y = (workarea_h - h)/2;
-                    SetWindowPos(hWND, HWND_TOPMOST, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_FRAMECHANGED|SWP_NOREDRAW);
-                    LOGD(INIT, "Move window %d %d %d %d\n", x, y, w, h);
+                    SetWindowPos(hWND, NULL, x, y, w, h, SWP_ASYNCWINDOWPOS|SWP_NOSENDCHANGING|SWP_FRAMECHANGED|SWP_NOREDRAW|SWP_NOZORDER);
+                    LOGD(INIT, "Move window %d %d %d %d => %d %d %d %d\n", wrect.left, wrect.top, 
+                        wrect.right-wrect.left, wrect.bottom-wrect.top, x, y, w, h);
                 }
             }
             lasttick = tick;
@@ -949,6 +1032,41 @@ FxBool MakeCurrent()
     return result;
 }
 
+#if CREATE_TESTWINDOW
+static HWND CreateNewWindow()
+{
+    if(!wnd_classreg)
+    {
+        wnd_class.lpfnWndProc = DefWindowProc;
+        wnd_class.hInstance = GetModuleHandle(NULL);
+        wnd_class.lpszClassName = wnd_classname;
+        wnd_classreg = RegisterClass(&wnd_class);
+    }
+    if(!wnd_classreg)
+        return NULL;
+    
+    HWND hwnd = CreateWindowEx(
+        0,                              // Optional window styles
+        wnd_classname,             // Window class name
+        "OpenGlide",                    // Window title
+        WS_OVERLAPPEDWINDOW,            // Window style
+        CW_USEDEFAULT, CW_USEDEFAULT,   // X, Y position
+        1, 1,                           // Width, Height
+        NULL,                           // Parent window handle
+        NULL,                           // Menu handle
+        wnd_class.hInstance,         // Instance handle
+        NULL                            // Additional application data
+    );
+    return hwnd;
+}
+
+static void FreeWindowClass()
+{
+    if(wnd_classreg)
+        UnregisterClass(wnd_classname, wnd_class.hInstance);
+    wnd_classreg = 0;
+}
+#endif
 
 #if HOOK_WNDPROC
 
@@ -963,20 +1081,20 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     if(uMsg == WM_WINDOWPOSCHANGING)
     {
-        //LOGD(INIT, "WM_WINDOWPOSCHANGING %d\n", WndProcData->AllowResize);
+        LOGD(INIT, "WM_WINDOWPOSCHANGING %d\n", WndProcData->AllowResize);
         WINDOWPOS* wps = (WINDOWPOS*)lParam;
         if(WndProcData->AllowResize)
         {
-            WndProcData->AllowResize = FALSE;
         }
         else
         {
             wps->flags |= SWP_NOMOVE | SWP_NOSIZE;
+            wps->hwndInsertAfter = full_screen ? HWND_TOPMOST : HWND_NOTOPMOST;
             ret = 0;
             chain = FALSE;
         }
     }
-    #if 1
+    #if 0 //dont do anything, wait for grSstWinClose
     else if(uMsg == WM_CLOSE)
     {
         //LOGD(INIT, "WM_CLOSE\n");
@@ -985,12 +1103,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         {
             LOGD(INIT, "restore window proc %x on WM_CLOSE\n", oldwndproc);
             SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldwndproc);
+            WndProcData->Addr = (LONG)WndProcData->OldWndProc;
             WndProcData->hwnd = NULL;
             WndProcData->OldWndProc = NULL;
         }
         chain = FALSE;
     }
-    #endif
     else if(uMsg == WM_SHOWWINDOW)
     {
         LOGD(INIT, "WM_SHOWWINDOW %d\n", wParam);
@@ -1002,10 +1120,22 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         {
             LOGD(INIT, "restore window proc %x on WM_SHOWWINDOW\n", oldwndproc);
             SetWindowLong(hwnd, GWL_WNDPROC, (LONG)oldwndproc);
+            WndProcData->Addr = (LONG)WndProcData->OldWndProc;
             WndProcData->hwnd = NULL;
             WndProcData->OldWndProc = NULL;
         }
         chain = FALSE;
+    }
+    #endif
+    else if(uMsg == WM_DESTROY)
+    {
+        LOGD(INIT, "reset window proc %x on WM_DESTROY wndprocdata=%x\n", oldwndproc, WndProcData);
+        if(WndProcData)
+        {
+            WndProcData->Addr = (LONG)WndProcData->OldWndProc;
+            WndProcData->hwnd = NULL;
+            WndProcData->OldWndProc = NULL;
+        }
     }
 
     if(chain)
@@ -1015,13 +1145,49 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
 #endif //HOOK_WNDPROC
 
+BOOL EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam)
+{
+    if(hWND == hWnd)
+        return TRUE;
+    
+    LONG* pid_x_y_w_h = (LONG*)lParam;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid != (DWORD)pid_x_y_w_h[0])
+        return TRUE;
+
+    LONG oldproc = SetWindowLong(hWnd, GWL_WNDPROC, (LONG)DefWindowProc);
+    BOOL visible = IsWindowVisible(hWnd);
+    BOOL iconic = IsIconic(hWnd);
+
+    if(visible)
+    {
+        #if SETUP_WINDOWSHOOK
+        SkipWindowsHooks(hWnd);
+        #endif
+
+        SetWindowPos(hWnd, hWND, pid_x_y_w_h[1], pid_x_y_w_h[2], pid_x_y_w_h[3], pid_x_y_w_h[4], SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW);
+
+        #if WINOWPOS_FIX_WINE
+        if(!iconic)
+        {
+            ShowWindow(hWnd, SW_HIDE);
+            ShowWindow(hWnd, SW_SHOWNOACTIVATE);
+            //PROCESS_MESSAGES(hWnd);
+        }
+        #endif
+    }
+    SetWindowLong(hWnd, GWL_WNDPROC, oldproc);
+    return TRUE;
+}
+
 #if FOREGROUND_FIXUP
 BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hWnd, &pid);
     if (pid == lParam)
     {
-        LOGD(INIT, " %x ", hWnd);
+        //LOGD(INIT, " %x ", hWnd);
         if( IsWindowVisible(hWnd) && !IsIconic(hWnd) )
         {
             LOGD(INIT, " fg-%x ", hWnd);
@@ -1032,35 +1198,126 @@ BOOL CALLBACK EnumNextWindowsProc(HWND hWnd, LPARAM lParam) {
                 //not working, WINE related? https://bugs.winehq.org/show_bug.cgi?id=2155 probably fixed in v10.5. 04/2025
                 //but I'm using 10.7.
                 ShowWindow(hWnd, SW_HIDE);
-
-                int safecount = 256;
-                MSG msg;
-                while(PeekMessage(&msg, hWnd, 0, 0, PM_REMOVE) && (--safecount > 0))
-                {
-                    TranslateMessage(&msg); 
-                    DispatchMessage(&msg);
-                }
                 ShowWindow(hWnd, SW_SHOW);
-                SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE|SWP_NOMOVE);
-                Sleep_millisec(50);
-                safecount = 256;
-                while(PeekMessage(&msg, hWnd, 0, 0, PM_REMOVE) && (--safecount > 0))
-                {
-                    TranslateMessage(&msg); 
-                    DispatchMessage(&msg);
-                }
                 SetForegroundWindow(hWnd);
+                PROCESS_MESSAGES(hWnd);
             }
             return FALSE;
         }
     }
     return TRUE; // continue
 }
+#endif //FOREGROUND_FIXUP
+
+#if SETUP_WINDOWSHOOK
+
+static inline LRESULT CallNextHook(int nCode, WPARAM wParam, LPARAM lParam, HWND hwnd, UINT msg, LPARAM msg_lparam)
+{
+    //if(HookSkipHWND && (hwnd == HookSkipHWND || hwnd == hWND))
+    if(hwnd == HookSkipHWND || hwnd == hWND)
+    {
+        // if(msg == WM_SHOWWINDOW || msg == WM_ACTIVATE || msg == WM_NCACTIVATE 
+        //     || msg == WM_SYSCOMMAND 
+        //     || msg == WM_WINDOWPOSCHANGED 
+        //     || msg == WM_WINDOWPOSCHANGING 
+        //     //|| msg == WM_SIZE 
+        //     || msg == WM_SIZING 
+        //     || msg == WM_SETFOCUS || msg == WM_KILLFOCUS)
+            return 0;
+        // if(msg == WM_WINDOWPOSCHANGED)
+        // {
+        //     WINDOWPOS* wp = (WINDOWPOS*)msg_lparam;
+        //     if((wp->flags&SWP_SHOWWINDOW) || (wp->flags&SWP_HIDEWINDOW))
+        //         return 0;
+        //     if((wp->flags&SWP_NOACTIVATE))
+        //         return 0;
+        // }
+    }
+    //LOGD(INIT, "HOOK CallWndProc CallNextHookEx\n");
+    return CallNextHookEx(NULL, nCode, wParam, lParam);
+}
+
+static LRESULT CALLBACK CallWndProc(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    if(nCode < 0 ) return CallNextHookEx(hHookCallWndProc, nCode, wParam, lParam);
+    CWPSTRUCT* cwp = (CWPSTRUCT*)lParam;
+    //LOGD(INIT, "HOOK CallWndProc %x msg=%x\n", cwp->hwnd, cwp->message);
+    return CallNextHook(nCode, wParam, lParam, cwp->hwnd, cwp->message, cwp->lParam);
+}
+
+static LRESULT CALLBACK CallWndRetProc(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    if(nCode < 0 ) return CallNextHookEx(hHookCallWndRetProc, nCode, wParam, lParam);
+
+    CWPRETSTRUCT* cwpret = (CWPRETSTRUCT*)lParam;
+    //LOGD(INIT, "HOOK CallWndRetProc %x msg=%x\n", cwpret->hwnd, cwpret->message);
+
+    return CallNextHook(nCode, wParam, lParam, cwpret->hwnd, cwpret->message, cwpret->lParam);
+}
+
+static LRESULT CALLBACK GetMsgProc(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    if(nCode < 0 ) return CallNextHookEx(hHookGetMsg, nCode, wParam, lParam);
+
+    MSG* msg = (MSG*)lParam;
+    //LOGD(INIT, "HOOK GetMsgProc %x msg=%x\n", msg->hwnd, msg->message);
+
+    return CallNextHook(nCode, wParam, lParam, msg->hwnd, msg->message, msg->lParam);
+}
+
+static LRESULT CALLBACK CBTProc(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    return 0;
+}
+
+void SetupWindowsHooks()
+{
+    FreeWindowsHooks();
+
+    assert(hHookCallWndProc == NULL);
+    assert(hHookCallWndRetProc == NULL);
+    assert(hHookGetMsg == NULL);
+    assert(hHookCBT == NULL);
+
+    DWORD tid = GetCurrentThreadId();
+    hHookCallWndProc = SetWindowsHookExA(WH_CALLWNDPROC, &CallWndProc, NULL, tid);
+    hHookCallWndRetProc = SetWindowsHookExA(WH_CALLWNDPROCRET, &CallWndRetProc, NULL, tid);
+    hHookGetMsg = SetWindowsHookExA(WH_CALLWNDPROC, &GetMsgProc, NULL, tid);
+    hHookCBT = SetWindowsHookExA(WH_CBT, &CBTProc, NULL, tid);
+
+    assert(hHookCallWndProc != NULL);
+    assert(hHookCallWndRetProc != NULL);
+    assert(hHookGetMsg != NULL);
+    assert(hHookCBT != NULL);
+}
+
+void FreeWindowsHooks()
+{
+    if(hHookCallWndProc)
+    {
+        UnhookWindowsHookEx(hHookCallWndProc);
+        hHookCallWndProc = NULL;
+    }
+
+    if(hHookCallWndRetProc)
+    {
+        UnhookWindowsHookEx(hHookCallWndRetProc);
+        hHookCallWndRetProc = NULL;
+    }
+
+    if(hHookGetMsg)
+    {
+        UnhookWindowsHookEx(hHookGetMsg);
+        hHookGetMsg = NULL;
+    }
+
+    if(hHookCBT)
+    {
+        UnhookWindowsHookEx(hHookCBT);
+        hHookCBT = NULL;
+    }
+}
 #endif
 
-HWND GetHWND()
-{
-    return hWND;
-}
 
 #endif // !C_USE_SDL && WIN32

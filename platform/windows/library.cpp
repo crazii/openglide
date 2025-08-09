@@ -14,11 +14,29 @@
 #include "OpenGlide.h"
 #include <winuser.h>
 #include <sys/stat.h>
+#include <string.h>
+#include "win32_config.h"
 
 #define HOOK_CDS 1
-#define HOOK_EDS 0 //bug no fixed
+#define HOOK_EDS 1
 
-static HMODULE module;
+//#define HOOK_LOG DEFAULT
+#define HOOK_LOG 0
+
+#ifdef GLIDE3
+	const char glide_dllname[] = "glide3x.dll"; 
+#else
+	const char glide_dllname[] = "glide2x.dll";
+#endif
+
+struct HookTab
+{
+    const char* library;
+    const char* function;
+    FARPROC* old;
+    FARPROC hook;
+    int hookcount;
+};
 
 typedef LONG (WINAPI *PFN_CHANGEDISPLAYSETTINGSA)(DEVMODEA *lpDevMode, DWORD dwFlags);
 typedef LONG (WINAPI *PFN_CHANGEDISPLAYSETTINGSW)(DEVMODEW *lpDevMode, DWORD dwFlags);
@@ -29,69 +47,208 @@ typedef BOOL (WINAPI *PFN_GETCLIENTRECT)(HWND hWnd, LPRECT lpRect); //half-life 
 typedef BOOL (WINAPI* PFN_CLIENTTOSCREEN)(HWND hWnd, LPPOINT lpPoint);
 typedef BOOL (WINAPI* PFN_GETWINDOWRECT)(HWND hWnd, LPRECT lpRect);
 
-static PFN_CHANGEDISPLAYSETTINGSA oldCDSA;
-static PFN_CHANGEDISPLAYSETTINGSW oldCDSW;
+typedef BOOL (WINAPI* PFN_CLIPCURSOR)(const RECT *lpRect);
 
-static PFN_ENUMDISPLAYSETTINGSA oldEDSA;
-static PFN_ENUMDISPLAYSETTINGSW oldEDSW;
-
-static DEVMODEW currentModeW;
-static DEVMODEA currentModeA;
-
-extern HWND GetHWND();
-
-const char* dlls[] = 
-{
-    NULL,
-    "ref_gl.dll", //quake2
-    "hw.dll", //half-life
-    "3dfxvgl.dll", //fix GetClientRect/ClienToScreen/GetWindowRect for custom mode
-    "3dfxogl.dll", //untested, probably needed too.
-};
-
+static PFN_CHANGEDISPLAYSETTINGSA pfnCDSA;
+static PFN_CHANGEDISPLAYSETTINGSW pfnCDSW;
+static PFN_ENUMDISPLAYSETTINGSA pfnEDSA;
+static PFN_ENUMDISPLAYSETTINGSW pfnEDSW;
 static PFN_GETCLIENTRECT pfnGetClientRect;
 static PFN_CLIENTTOSCREEN pfnClientToScreen;
 static PFN_GETWINDOWRECT pfnGetWindowRect;
+static PFN_CLIPCURSOR pfnClipCursor;
 
-extern "C"
+static DEVMODEW currentModeW;
+static DEVMODEA currentModeA;
+static BOOL currentModeAValid;
+static BOOL currentModeWValid;
+
+static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 {
-    BOOL IsCDSHooked()
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    LOGD(HOOK_LOG, "CDS called %x %x app=%d, lpfn=%x.\n", lpDevMode, dwFlags, app_controlled, pfnCDSA);
+    if(!app_controlled)
     {
-        return oldCDSA != NULL || oldCDSW != NULL;
+        if(lpDevMode != NULL)
+        {
+            currentModeA = *lpDevMode; //don't convert currentModeA to currentModeW, clients are not likely to use 2 versions at the same time.
+        }
+        else
+        {
+            if(!pfnEDSA)
+                pfnEDSA = (PFN_ENUMDISPLAYSETTINGSA)GetProcAddress(GetModuleHandle("user32.dll"), "EnumDisplaySettingsA");
+            pfnEDSA(NULL, ENUM_REGISTRY_SETTINGS, &currentModeA);
+        }
+        currentModeAValid = TRUE;
+        return DISP_CHANGE_SUCCESSFUL;
     }
-
-    DWORD DesktopWidth = 0;
-    DWORD DesktopHeight = 0;
-    DWORD DesktopColorDepth = 0;
+    else
+        return pfnCDSA(lpDevMode, dwFlags);
 }
 
-void* Hook_DisplaySettings(HMODULE hModule, const char* name, FARPROC oldfunc, FARPROC newfunc)
+static void InitEnumDisplaySettingsW()
 {
-    if(hModule == NULL)
-	    hModule = GetModuleHandle(NULL);
-	if (!hModule)
-		return NULL;
-	PIMAGE_DOS_HEADER MZHeader = (PIMAGE_DOS_HEADER)hModule;
-
-    HANDLE hLib = GetModuleHandle("user32.dll"); //need load user32 or the IAT names may be empty (tested on WINE)
-    if(!oldfunc)
+    if(!pfnEDSW)
     {
-        oldfunc = GetProcAddress((HINSTANCE)hLib, name);
-    }
+        BOOL win9x = FALSE;
+        OSVERSIONINFOEX osvi;
+        ZeroMemory(&osvi, sizeof(OSVERSIONINFOEX));
+        osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEX);
+        if(GetVersionEx((LPOSVERSIONINFO)&osvi))
+        {
+            win9x = osvi.dwMajorVersion <= 4 && osvi.dwPlatformId != VER_PLATFORM_WIN32_NT;
+        }
 
+        HMODULE module = win9x ? GetModuleHandle("unicows.dll") : GetModuleHandle("user32.dll");
+        if(module)
+            pfnEDSW = (PFN_ENUMDISPLAYSETTINGSW)GetProcAddress(module, "EnumDisplaySettingsW");
+    }
+}
+
+static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
+{
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    if(!app_controlled)
+    {
+        if(lpDevMode != NULL)
+            currentModeW = *lpDevMode;
+        else
+        {
+            InitEnumDisplaySettingsW();
+            if(!pfnEDSW)
+                return DISP_CHANGE_FAILED;
+            pfnEDSW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
+        }
+        currentModeWValid = TRUE;
+        return DISP_CHANGE_SUCCESSFUL;
+    }
+    else
+        return pfnCDSW(lpDevMode, dwFlags);
+}
+
+static BOOL WINAPI _EnumDisplaySettingsA(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode)
+{
+    if(iModeNum == ENUM_CURRENT_SETTINGS)
+    {
+        if(!currentModeAValid)
+        {
+            if(!pfnEDSA)
+                pfnEDSA = (PFN_ENUMDISPLAYSETTINGSA)GetProcAddress(GetModuleHandle("user32.dll"), "EnumDisplaySettingsA");
+            pfnEDSA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+            currentModeAValid = TRUE;
+        }
+        *lpDevMode = currentModeA;
+        return TRUE;
+    }
+    else
+        return pfnEDSA(lpszDeviceName, iModeNum, lpDevMode);
+}
+static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iModeNum, DEVMODEW *lpDevMode)
+{
+    if(iModeNum == ENUM_CURRENT_SETTINGS)
+    {
+        if(!currentModeWValid)
+        {
+            InitEnumDisplaySettingsW();
+            if(!pfnEDSW)
+                return FALSE;
+            pfnEDSW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
+            currentModeWValid = TRUE;
+        }
+        *lpDevMode = currentModeW;
+        return TRUE;
+    }
+    else
+        return pfnEDSW(lpszDeviceName, iModeNum, lpDevMode);
+}
+
+static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
+{
+    //LOGD(HOOK_LOG, "GetClientRect: hwnd=%x, gethwnd()=%x, lpfn=%x\n", hwnd, GetHWND(), pfnGetClientRect);
+    if(hwnd == GetHWND())
+    {
+        rect->left = 0;
+        rect->top = 0;
+        rect->right = Glide.WindowWidth;
+        rect->bottom = Glide.WindowHeight;
+        return TRUE;
+    }
+    else
+        return pfnGetClientRect(hwnd, rect);
+}
+
+static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
+{
+    //LOGD(HOOK_LOG, "ClientToScreen: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    //if(hwnd == GetHWND())
+    if(GetHWND()) //3dfxvgl.dll created another window?
+    {
+        return TRUE;
+    }
+    else
+        return pfnClientToScreen(hwnd, lpPoint);
+}
+
+static BOOL WINAPI _GetWindowRect(HWND hwnd, LPRECT lpRect)
+{
+    //LOGD(HOOK_LOG, "GetWindowRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    //if(hwnd == GetHWND())
+    if(GetHWND())
+    {
+        lpRect->left = 0;
+        lpRect->top = 0;
+        lpRect->right = Glide.WindowWidth;
+        lpRect->bottom = Glide.WindowHeight;
+        return TRUE;
+    }
+    else
+        return pfnGetWindowRect(hwnd, lpRect);
+}
+
+static BOOL WINAPI _ClipCursor(LPRECT rect)
+{
+    return TRUE;
+}
+
+static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* function, FARPROC oldfunc, FARPROC newfunc)
+{       
+	PIMAGE_DOS_HEADER MZHeader = (PIMAGE_DOS_HEADER)hModule;
 	PIMAGE_NT_HEADERS NTHeader = (PIMAGE_NT_HEADERS)((LONG)MZHeader + MZHeader->e_lfanew);
 
 	IMAGE_DATA_DIRECTORY idd = NTHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
 	PIMAGE_IMPORT_DESCRIPTOR iid = (PIMAGE_IMPORT_DESCRIPTOR)((LONG)hModule + idd.VirtualAddress);
 
+    int n = 0;
+    char buff[4096];
+
 	while (iid->Name)
 	{
-        //LOGD(INIT, "dll: %s\n", (const char*)((LONG)MZHeader + iid->Name));
-		if (stricmp((const char*)((LONG)MZHeader + iid->Name), "user32.dll") != 0)
-		{
-			iid++;
-			continue;
-		}
+        const char* name = (const char*)((LONG)MZHeader + iid->Name);
+
+        if(stricmp(name, library) != 0)
+        {
+            HMODULE m = GetModuleHandle(name);
+            if(!m)
+            {
+                ++iid;
+                continue;
+            }
+
+            memset(buff, 0, sizeof(buff));
+            GetModuleFileName(m, buff, sizeof(buff));
+            LOGD(HOOK_LOG, "%s => %s\n", name, buff);
+
+            {char* p = buff;
+            while(*p) {*p = tolower(*p); ++p;}}
+            
+            if(stricmp(name, glide_dllname) == 0 || strstr(buff, "\\system32\\")) //non-local
+            {
+                ++iid;
+                continue;
+            }
+            else
+                n += Hook_LocalLibrary(m, library, function, oldfunc, newfunc);
+        }
 
 		PIMAGE_THUNK_DATA oriThunk = (PIMAGE_THUNK_DATA)((LONG)MZHeader + iid->OriginalFirstThunk);
 		PIMAGE_THUNK_DATA Thunk = (PIMAGE_THUNK_DATA)((LONG)MZHeader + iid->FirstThunk);
@@ -121,8 +278,7 @@ void* Hook_DisplaySettings(HMODULE hModule, const char* name, FARPROC oldfunc, F
 				VirtualQuery(Thunk, &mbi, sizeof(MEMORY_BASIC_INFORMATION));
 				if (!VirtualProtect(mbi.BaseAddress, mbi.RegionSize, PAGE_READWRITE, &mbi.Protect))
                 {
-                    //LOGD(INIT, "VirtualProtect failed.\n");
-					return NULL;
+                    LOGD(HOOK_LOG, "VirtualProtect failed.\n");
                 }
 
 				void* oriFunc = (void*)Thunk->u1.Function;
@@ -134,9 +290,13 @@ void* Hook_DisplaySettings(HMODULE hModule, const char* name, FARPROC oldfunc, F
 
                 ULONG dwDummy = 0;
 				if (VirtualProtect(mbi.BaseAddress, mbi.RegionSize, mbi.Protect, &dwDummy))
-					return oriFunc;
-                //else
-                    //LOGD(INIT, "VirtualProtect failed.\n");
+                {
+                    GetModuleFileName(hModule, buff, sizeof(buff));
+                    LOGD(INIT, "%s: %s hooked.\n", buff, function);
+					++n;
+                }
+                else
+                    LOGD(HOOK_LOG, "VirtualProtect failed.\n");
 			}
 
 			Thunk++;
@@ -145,113 +305,202 @@ void* Hook_DisplaySettings(HMODULE hModule, const char* name, FARPROC oldfunc, F
 
 		iid++;
 	}
-    //LOGD(INIT, "hook %s failed.\n", name);
-	return NULL;
+	return n;
 }
 
-static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
+
+#if HOOK_WINDOWSHOOKS
+
+struct WindowsHook
 {
-    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
-    //LOGD(INIT, "CDS called.\n");
-    if(!app_controlled)
+    int idHook;
+    HOOKPROC lpfn;
+    HINSTANCE hModule;
+    DWORD dwThreadId;
+    HHOOK hhook;
+    BOOL enabled;
+};
+
+struct WindowsHookList
+{
+    static const int CAP = 512;
+    int count;
+    BOOL enabled;
+    WindowsHook list[CAP];
+    WindowsHook& operator[](int index) {return list[index];}
+    int size() const {return count;}
+    void push_back(const WindowsHook& h) {assert(count+1 < CAP); list[count] = h; list[count].hhook = NULL; ++count;}
+};
+
+static WindowsHookList WindowsHooks;
+
+typedef HHOOK (WINAPI* PFN_SETWINDOWSHOOKEXA)(int idHook, HOOKPROC lpfn, HINSTANCE hmod, DWORD dwThreadId);
+typedef BOOL (WINAPI* PFN_UNHOOKWINDOWSHOOKEX)(HHOOK hhk);
+static PFN_SETWINDOWSHOOKEXA pfnSetWindowsHookExA;
+static PFN_UNHOOKWINDOWSHOOKEX pfnUnhookWindowsHookEx;
+
+static HHOOK WINAPI _SetWindowsHookExA(int idHook, HOOKPROC lpfn, HINSTANCE hmod, DWORD dwThreadId)
+{
+    char modulename[512] = "";
+    #if 1
+    HMODULE hm;
+    GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          (LPCSTR)lpfn,
+                          &hm);
+    if(hm) GetModuleFileName(hm, modulename, sizeof(modulename));
+    #endif
+
+    LOGD(HOOK_LOG, "SetWindowsHookExA idHook=%x lpfn=%x (%s) hmod=%x, tid=%x ", idHook, lpfn, modulename, hmod, dwThreadId);
+    HHOOK ret;
+    if(WindowsHooks.enabled)
+        ret = pfnSetWindowsHookExA(idHook, lpfn, hmod, dwThreadId);
+    else
+        ret = (HHOOK)0xFFFFFFFF;
+    
+    if(!ret)
     {
-        if(lpDevMode != NULL)
-            currentModeA = *lpDevMode; //don't convert currentModeA to currentModeW, clients are not likely to use 2 versions at the same time.
-        else
+        LOGD(HOOK_LOG, "failed\n");
+        return ret;
+    }
+
+    int index = -1;
+    for(int i = 0; i < WindowsHooks.size(); ++i)
+    {
+        if(WindowsHooks[i].hhook == NULL)
         {
-            if(oldEDSA)
-                oldEDSA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
-            else
-                EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+            index = i;
+            break;
         }
-        return DISP_CHANGE_SUCCESSFUL;
     }
-    else
-        return oldCDSA(lpDevMode, dwFlags);
+
+    if(index == -1)
+    {
+        WindowsHooks.push_back(WindowsHook());
+        index = WindowsHooks.size()-1;
+    }
+
+    WindowsHook& hook = WindowsHooks[index];
+    assert(hook.hhook == NULL);
+
+    hook.idHook = idHook;
+    hook.lpfn = lpfn;
+    hook.hModule = hmod;
+    hook.dwThreadId = dwThreadId;
+    hook.hhook = ret;
+    hook.enabled = WindowsHooks.enabled;
+    LOGD(HOOK_LOG, "result=%x, index=%d\n", ret, index);
+    return (HHOOK)index;
 }
 
-static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
+static BOOL WINAPI _UnhookWindowsHookEx(HHOOK hhk)
 {
-    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
-    if(!app_controlled)
+    LOGD(HOOK_LOG, "UnhookWindowsHookEx %x ", hhk);
+    int index = (int)hhk;
+    if(index >= 0 && index < WindowsHooks.size())
     {
-        if(lpDevMode != NULL)
-            currentModeW = *lpDevMode;
-        else
+        WindowsHook& hook = WindowsHooks[index];
+        LOGD(HOOK_LOG, " %d - %x, enabled=%d", index, hook.hhook, hook.enabled);
+        if(hook.hhook && hook.enabled)
         {
-            if(oldEDSW)
-                oldEDSW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
-            else
-                EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &currentModeW);
+            BOOL ret = pfnUnhookWindowsHookEx(hook.hhook);
+            if(ret) hook.hhook = NULL; //make empty slot
+            LOGD(HOOK_LOG, " result=%d\n", ret);
+            return ret;
         }
-        return DISP_CHANGE_SUCCESSFUL;
     }
-    else
-        return oldCDSW(lpDevMode, dwFlags);
+    LOGD(HOOK_LOG, "done\n");
+    return pfnUnhookWindowsHookEx(hhk);
 }
 
-static BOOL WINAPI _EnumDisplaySettingsA(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode)
+void EnableWindowsHooks(BOOL enable)
 {
-    if(iModeNum == ENUM_CURRENT_SETTINGS)
+    for(int i = 0; i < WindowsHooks.size(); ++i)
     {
-        *lpDevMode = currentModeA;
-        return TRUE;
+        WindowsHook& hook = WindowsHooks[i];
+        if(!hook.hhook) //emtpy
+            continue;
+        if(hook.idHook != WH_CALLWNDPROC && hook.idHook != WH_CALLWNDPROCRET && hook.idHook != WH_GETMESSAGE)
+            continue;
+        if(enable && !hook.enabled)
+        {
+            LOGD(1, "enable windows hook: %d-%x\n", i, hook.hhook);
+            HHOOK hhk = pfnSetWindowsHookExA(hook.idHook, hook.lpfn, hook.hModule, hook.dwThreadId);
+            if(hhk)
+            {
+                hook.hhook = hhk;
+                hook.enabled = TRUE;
+            }
+        }
+        if(!enable && hook.enabled)
+        {
+            LOGD(1, "disable windows hook: %d-%x\n", i, hook.hhook);
+            if(pfnUnhookWindowsHookEx(hook.hhook)) //DONOT clear hhook
+                hook.enabled = FALSE;
+        }
     }
-    else
-        return oldEDSA(lpszDeviceName, iModeNum, lpDevMode);
+    WindowsHooks.enabled = enable;
 }
-static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iModeNum, DEVMODEW *lpDevMode)
+#endif
+
+static HookTab hooktab[] =
 {
-    if(iModeNum == ENUM_CURRENT_SETTINGS)
-    {
-        *lpDevMode = currentModeW;
-        return TRUE;
-    }
-    else
-        return oldEDSW(lpszDeviceName, iModeNum, lpDevMode);
+#if HOOK_CDS
+    "user32.dll", "ChangeDisplaySettingsA", (FARPROC*)&pfnCDSA, (FARPROC)_ChangeDisplaySettingsA, 0,
+    "user32.dll", "ChangeDisplaySettingsW", (FARPROC*)&pfnCDSW, (FARPROC)_ChangeDisplaySettingsW, 0,
+#endif
+
+#if HOOK_EDS
+    "user32.dll", "EnumDisplaySettingsA", (FARPROC*)&pfnEDSA, (FARPROC)_EnumDisplaySettingsA, 0,
+    "user32.dll", "ChangeDisplaySettingsW", (FARPROC*)&pfnEDSW, (FARPROC)_EnumDisplaySettingsW, 0,
+#endif
+    "user32.dll", "GetClientRect", (FARPROC*)&pfnGetClientRect, (FARPROC)_GetClientRect, 0,
+    "user32.dll", "GetWindowRect", (FARPROC*)&pfnGetWindowRect, (FARPROC)_GetWindowRect, 0,
+    //"user32.dll", "ClientToScreen", (FARPROC*)&pfnClientToScreen, (FARPROC)_ClientToScreen, 0, //commented out: causing mouse cursor clip problems.
+
+#if HOOK_WINDOWSHOOKS
+    "user32.dll", "SetWindowsHookExA", (FARPROC*)&pfnSetWindowsHookExA, (FARPROC)_SetWindowsHookExA, 0,
+    "user32.dll", "UnhookWindowsHookEx", (FARPROC*)&pfnUnhookWindowsHookEx, (FARPROC)_UnhookWindowsHookEx, 0,
+#endif
+
+#if CLIP_CURSOR
+    "user32.dll", "ClipCursor", (FARPROC*)&pfnClipCursor, (FARPROC)_ClipCursor, 0,
+#endif
+};
+
+//dynamically loaded by clients through LoadLibrary
+const char* target_modules[] = 
+{
+    NULL, //current exe handle
+    "ref_gl.dll", //quake2
+    "hw.dll", //half-life
+    "3dfxvgl.dll", //fix GetClientRect/GetWindowRect for custom mode
+    "3dfxogl.dll", //untested, probably needed too.
+};
+
+void SaveCurrentDisplaySettings()
+{
+    DEVMODEA dummy;
+    _EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &dummy);
 }
 
-static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
+void HookLibrariies()
 {
-    LOGD(INIT, "GetClientRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
-    if(hwnd == GetHWND())
+    for(int j = 0; j < ARRAYSIZE(hooktab); ++j)
     {
-        rect->left = 0;
-        rect->top = 0;
-        rect->right = Glide.WindowWidth;
-        rect->bottom = Glide.WindowHeight;
-        return TRUE;
-    }
-    else
-        return pfnGetClientRect(hwnd, rect);
-}
+        HINSTANCE curmodule = (HINSTANCE)GetModuleHandle(hooktab[j].library);
+        assert(curmodule); //should be loaded.
+        *hooktab[j].old = GetProcAddress(curmodule, hooktab[j].function);
 
-static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
-{
-    LOGD(INIT, "ClientToScreen: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
-    //if(hwnd == GetHWND())
-    if(GetHWND()) //3dfxvgl.dll created another window?
-    {
-        return TRUE;
+        for(int i = 0; i < ARRAYSIZE(target_modules); ++i)
+        {
+            HMODULE root = GetModuleHandle(target_modules[i]);
+            if(!root) continue;
+            LOGD(HOOK_LOG, "module: %s\n", target_modules[i] ? target_modules[i] : "exe program");
+            hooktab[j].hookcount += Hook_LocalLibrary(root,  hooktab[j].library, hooktab[j].function, *hooktab[j].old, hooktab[j].hook);
+            LOGD(HOOK_LOG, "module: %s done\n", target_modules[i] ? target_modules[i] : "exe program");
+        }
+        LOGD(INIT, "%s hooked count: %d\n", hooktab[j].function, hooktab[j].hookcount);
     }
-    else
-        return pfnClientToScreen(hwnd, lpPoint);
-}
-
-static BOOL WINAPI _GetWindowRect(HWND hwnd, LPRECT lpRect)
-{
-    LOGD(INIT, "GetWindowRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
-    //if(hwnd == GetHWND())
-    if(GetHWND())
-    {
-        lpRect->left = 0;
-        lpRect->top = 0;
-        lpRect->right = Glide.WindowWidth;
-        lpRect->bottom = Glide.WindowHeight;
-        return TRUE;
-    }
-    else
-        return pfnGetWindowRect(hwnd, lpRect);
 }
 
 BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
@@ -262,98 +511,45 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         break;
 
     case DLL_PROCESS_ATTACH:
-        //multiple DLL loading will init cfg&lod multiple times,
+        //multiple DLL loading will init cfg & log multiple times,
         //but if InitLib is called in grGlideInit(), then the log of multiple grGlideInit()
         //will be missing (reinit log clear previous data),
         //so better put it here.
         InitLib();
 
-        {
-            EnumDisplaySettings(NULL, ENUM_REGISTRY_SETTINGS, &currentModeA);
-            DesktopWidth = currentModeA.dmPelsWidth;
-            DesktopHeight = currentModeA.dmPelsHeight;
-            HDC hDC = GetDC(NULL);
-            DesktopColorDepth = GetDeviceCaps(hDC, BITSPIXEL);
-            ReleaseDC(NULL, hDC);
-            LOGD(INIT, "desktop size: %d %d\n", DesktopWidth, DesktopHeight);
+        GetGlideEnv();
 
-            for(int i = 0; i < ARRAYSIZE(dlls); ++i)
-            {
-                HMODULE curmodule = GetModuleHandle(dlls[i]);
-
-#if HOOK_EDS
-                EnumDisplaySettingsW(NULL, ENUM_REGISTRY_SETTINGS, &currentModeW);
-                oldEDSA = (PFN_ENUMDISPLAYSETTINGSA)Hook_DisplaySettings(curmodule, "EnumDisplaySettingsA", NULL, (FARPROC)_EnumDisplaySettingsA);
-                oldEDSW = (PFN_ENUMDISPLAYSETTINGSW)Hook_DisplaySettings(curmodule, "EnumDisplaySettingsW", NULL, (FARPROC)_EnumDisplaySettingsW);
-#endif
-
-#if HOOK_CDS
-                oldCDSA = (PFN_CHANGEDISPLAYSETTINGSA)Hook_DisplaySettings(curmodule, "ChangeDisplaySettingsA", NULL, (FARPROC)_ChangeDisplaySettingsA);
-                oldCDSW = (PFN_CHANGEDISPLAYSETTINGSW)Hook_DisplaySettings(curmodule, "ChangeDisplaySettingsW", NULL, (FARPROC)_ChangeDisplaySettingsW);
-#endif
-
-                if(oldEDSA) LOGD(INIT, "EnumDisplaySettingsA hooked.\n");
-                if(oldEDSW) LOGD(INIT, "EnumDisplaySettingsW hooked.\n");
-                if(oldCDSA) LOGD(INIT, "ChangeDisplaySettingsA hooked.\n");
-                if(oldCDSW) LOGD(INIT, "ChangeDisplaySettingsW hooked.\n");
-
-                if(oldEDSA || oldEDSW || oldCDSA || oldCDSW)
-                {
-                    module = curmodule;
-                    break;
-                }
-            }
-
-            pfnGetClientRect = (PFN_GETCLIENTRECT)GetProcAddress(GetModuleHandle("user32.dll"),"GetClientRect");
-            pfnClientToScreen = (PFN_CLIENTTOSCREEN)GetProcAddress(GetModuleHandle("user32.dll"),"ClientToScreen");
-            pfnGetWindowRect = (PFN_GETWINDOWRECT)GetProcAddress(GetModuleHandle("user32.dll"),"GetWindowRect");
-
-            for(int i = 0; i < ARRAYSIZE(dlls); ++i)
-            {
-                HMODULE curmodule = GetModuleHandle(dlls[i]);
-                if(Hook_DisplaySettings(curmodule, "GetClientRect", NULL, (FARPROC)_GetClientRect))
-                    LOGD(INIT, "GetClientRect hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
-
-                if(Hook_DisplaySettings(curmodule, "ClientToScreen", NULL, (FARPROC)_ClientToScreen))
-                    LOGD(INIT, "ClientToScreen hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
-
-                if(Hook_DisplaySettings(curmodule, "GetWindowRect", NULL, (FARPROC)_GetWindowRect))
-                    LOGD(INIT, "GetWindowRect hooked for %s.\n", dlls[i] ? dlls[i] : "current program");
-            }
-        }
+        HookLibrariies();
         break;
 
     case DLL_THREAD_DETACH:
         //LOGD(INIT, "thread detach %x\n", GetCurrentThreadId());
         DeleteContext();
+        //LOGD(INIT, "thread detach %x done\n", GetCurrentThreadId());
         break;
 
     case DLL_PROCESS_DETACH:
-#if HOOK_CDS
-        if(oldCDSA)
-            Hook_DisplaySettings(module, "ChangeDisplaySettingsA", (FARPROC)_ChangeDisplaySettingsA, (FARPROC)oldCDSA);
-        if(oldCDSW)
-            Hook_DisplaySettings(module, "ChangeDisplaySettingsW", (FARPROC)_ChangeDisplaySettingsW, (FARPROC)oldCDSW);
-#endif
-
-#if HOOK_EDS
-        if(oldEDSA)
-            Hook_DisplaySettings(module, "EnumDisplaySettingsA", (FARPROC)_EnumDisplaySettingsA, (FARPROC)oldEDSA);
-        if(oldEDSW)
-            Hook_DisplaySettings(module, "EnumDisplaySettingsW", (FARPROC)_EnumDisplaySettingsW, (FARPROC)oldEDSW);
-#endif
-
-        for(int i = 0; i < ARRAYSIZE(dlls); ++i)
+        LOGD(INIT, "process detach %x\n", GetCurrentProcessId());
         {
-            HMODULE curmodule = GetModuleHandle(dlls[i]);
-            Hook_DisplaySettings(curmodule, "GetClientRect", (FARPROC)_GetClientRect, (FARPROC)pfnGetClientRect);
-            Hook_DisplaySettings(curmodule, "ClientToScreen", (FARPROC)_ClientToScreen, (FARPROC)pfnClientToScreen);
-            Hook_DisplaySettings(curmodule, "GetWindowRect", (FARPROC)_GetWindowRect, (FARPROC)pfnGetWindowRect);
+            for(int j = 0; j < ARRAYSIZE(hooktab); ++j)
+            {
+                if(hooktab[j].hookcount)
+                {
+                    for(int i = 0; i < ARRAYSIZE(target_modules); ++i)
+                    {
+                        HMODULE root = GetModuleHandle(target_modules[i]);
+                        if(!root) continue;
+                        hooktab[j].hookcount -= Hook_LocalLibrary(root, hooktab[j].library, hooktab[j].function, hooktab[j].hook, *hooktab[j].old);
+                    }
+                }
+                LOGD(INIT, "%s unhook left count: %d\n", hooktab[j].function, hooktab[j].hookcount); //left count may not be 0 if the module is unloaded.
+            }
         }
 
         grGlideShutdown();
         CFG_Close();
         LOG_Close();
+        LOGD(INIT, "process detach %x done\n", GetCurrentProcessId());
         break;
     }
     return TRUE;
@@ -362,18 +558,13 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
 bool GetLocalPath(char* buf, unsigned int size)
 {
     HMODULE hModule = NULL;
-#ifdef GLIDE3
-	const char dllname[] = "glide3x.dll"; 
-#else
-	const char dllname[] = "glide2x.dll";
-#endif
-    if (!(hModule=GetModuleHandle(dllname))) {
+    if (!(hModule=GetModuleHandle(glide_dllname))) {
         return false;
     }
     memset(buf, 0, size);
     DWORD dwSize = GetModuleFileName(hModule, buf, size); 
     bool result = buf[0] != '\0' && GetLastError() != ERROR_INSUFFICIENT_BUFFER && dwSize != 0 && dwSize < size;
-    buf[dwSize - sizeof(dllname)] = '\0';
+    buf[dwSize - sizeof(glide_dllname)] = '\0';
 	return true;
 }
 

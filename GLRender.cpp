@@ -1099,7 +1099,7 @@ void RenderAddPrimitivesShader(GLenum mode, const GrVertex* v, int count, bool /
         RenderDrawPrimitives();
         OGLRender.glideDrawVertices = OGLRender.glideVertices;
     }
-    LOGD(DRAW, "RenderAddPrimitivesShader done\n");
+    //LOGD(DRAW, "RenderAddPrimitivesShader done\n");
 }
 
 void RenderDrawIndexedPrimitivesShader(GLenum mode, const GrVertex* v, int count, const FxU32* indices, bool unsnap)
