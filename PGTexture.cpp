@@ -452,11 +452,13 @@ void PGTexture::UpdateSamplerImpl()
 {
     if(m_sampler.gl_sclamp != OpenGL.SClampMode[m_tmu])
     {
+        //LOGD(DEFAULT, "GL_TEXTURE_WRAP_S %d: %x\n", m_tmu, OpenGL.TClampMode[m_tmu]);
         p_glSamplerParameteri( m_sampler.glsampler, GL_TEXTURE_WRAP_S, OpenGL.SClampMode[m_tmu] );
         m_sampler.gl_sclamp = OpenGL.SClampMode[m_tmu];
     }
     if(m_sampler.gl_tclamp != OpenGL.TClampMode[m_tmu])
     {
+        //LOGD(DEFAULT, "GL_TEXTURE_WRAP_T %d: %x\n", m_tmu, OpenGL.TClampMode[m_tmu]);
         p_glSamplerParameteri( m_sampler.glsampler, GL_TEXTURE_WRAP_T, OpenGL.TClampMode[m_tmu] );
         m_sampler.gl_tclamp = OpenGL.TClampMode[m_tmu];
     }

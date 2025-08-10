@@ -183,22 +183,26 @@ const char vs3x[] =
 "    gl_Position.z = mix((-2.0*pos_q+1.0)*w, misc.x, stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = w; \n"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(st0.xy*wh0.xy, 0.0, 1.0);  \n"
+    //OpenGL ICD prefers TMU1 when clients uses 1 tmus, and the texcoords of TMU0
+    //may have invalid values (NaNs and extremely large floats), still
+    //needs to clamp it. perhaps a clamp on ST1,ST2,ST3 is also needed.
+"    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
 "    texcoord0.w = mix(pos_q, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(mix(st0.xy, st1, stwdiff1.y), 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
-"    texcoord1.w = mix(pos_q, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
+"    texcoord1 = vec4(mix(texcoord0.xy, st1, stwdiff1.y), 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1.w = mix(texcoord0.w, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#if TMU >= 3 \n"
 "    texcoord2 = vec4(mix(texcoord1.xy, st2, stwdiff2.y), 0.0, 1.0);  \n"
-"    texcoord2.w = mix(pos_q, q2, stwdiff2.x);  \n"
+"    texcoord2.w = mix(texcoord1.w, q2, stwdiff2.x);  \n"
 "#if TMU >= 4 \n"
 "    texcoord3 = vec4(mix(texcoord2.xy, st3, stwdiff3.y)*wh3.xy, 0.0, 1.0);  \n"
-"    texcoord3.w = mix(pos_q, q3, stwdiff3.x);  \n"
+"    texcoord3.w = mix(texcoord2.w, q3, stwdiff3.x);  \n"
 "#endif //TMU >= 4\n"
 "   texcoord2.xy *= wh2.xy; \n"
 "#endif //TMU >= 3\n"
 "    texcoord1.xy *= wh1.xy; \n"
 "#endif //TMU >= 2\n"
+"    texcoord0.xy *= wh0.xy; \n"
 "#endif \n";
 
 const char vs_end[] =

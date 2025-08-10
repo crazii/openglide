@@ -50,6 +50,7 @@ static const char* channel_names[] =
 int Log::channel_mask;
 int Log::prefix_mask[26];
 static bool print_prefix = true;
+int log2console;
 
 using namespace Log;
 
@@ -63,6 +64,9 @@ bool LOG_Init(const char* logfile)
     //override log file
     CFG_AddString("debug.LogFile", "Logfile overrides. not actually needed, but can be set to a RAMdisk to improve debugging.\n"
         "if running in WINE, the RAMdisk needs to be mounted as a wine drive.", "");
+    CFG_AddInt("debug.LogToConsole", "Log output to console besides log file.", 0);
+    log2console = CFG_GetInt("debug.LogToConsole");
+
     const char* overrides = CFG_GetString("debug.LogFile");
     if(*overrides)
         logfile = overrides;
@@ -168,9 +172,12 @@ VARARGDECL(void) Logf(const char prefix, const char* fmt, ...)
     vfprintf(file, fmt, arg);
 
     //write to stdout, help debugging for linux or win32 in WINE
-    if(print_prefix)
-        fprintf(stdout, "%c:", prefix);
-    vfprintf(stdout, fmt, arg);
+    if(log2console)
+    {
+        if(print_prefix)
+            fprintf(stdout, "%c:", prefix);
+        vfprintf(stdout, fmt, arg);
+    }
     fclose(file);
     va_end(arg);
 
@@ -187,12 +194,15 @@ void Logv(const char prefix, const char* fmt, va_list args)
 
     if(print_prefix)
         fprintf(file, "%c:", prefix);
-    vfprintf(file, fmt, args);
+        vfprintf(file, fmt, args);
 
     //write to stdout, help debugging for linux or win32 in WINE
-    if(print_prefix)
-        fprintf(stdout, "%c:", prefix);
-    vfprintf(stdout, fmt, args);
+    if(log2console)
+    {
+        if(print_prefix)
+            fprintf(stdout, "%c:", prefix);
+        vfprintf(stdout, fmt, args);
+    }
 
     fclose(file);
     print_prefix = (fmt[strlen(fmt)-1] == '\n');

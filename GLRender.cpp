@@ -17,6 +17,7 @@
 #include "OGLShaders.h"
 #include "OGLFBO.h"
 #include "platform/error.h"
+#include <stdio.h>
 
 //**************************************************************
 // Defines
@@ -1127,29 +1128,38 @@ static void Render_Internal_DrawPrimitivesShader3x()
 
     #if 0
     #define DRAW DEFAULT
-    LOGD(DRAW|GLIDE3X, "count=%d ptr=%x glmode=%x\n", OGLRender.VertexCount, OGLRender.glide3xDrawVertices, OGLRender.Mode);
+    static char buffer[1024*64];
+    static char* p = buffer;
+
+    if(buffer+sizeof(buffer)-p-1 < 64+128*OGLRender.VertexCount)
+    {
+        LOGD(DRAW|GLIDE3X, buffer);
+        p = buffer;
+    }
+
+    p += snprintf(p, buffer+sizeof(buffer)-p-1, "count=%d ptr=%x glmode=%x\n", OGLRender.VertexCount, OGLRender.glide3xDrawVertices, OGLRender.Mode);
     const float* f = (const float*)OGLRender.glide3xDrawVertices;
     for(int i = 0; i < OGLRender.VertexCount; ++i)
     {
-        LOGD(DRAW|GLIDE3X, "v[%d/%d]=%f %f ", i+1, OGLRender.VertexCount, f[0], f[1]);
+        p += snprintf(p, buffer+sizeof(buffer)-p-1, "v[%d/%d]=%f %f ", i+1, OGLRender.VertexCount, f[0], f[1]);
         if(OGLRender.VLInfo.Z.enabled)
-            LOGD(DRAW|GLIDE3X, "z=%f ", f[OGLRender.VLInfo.Z.offset/4]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "z=%f ", f[OGLRender.VLInfo.Z.offset/4]);
         if(OGLRender.VLInfo.W.enabled)
-            LOGD(DRAW|GLIDE3X, "w=%f ", f[OGLRender.VLInfo.W.offset/4]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "w=%f ", f[OGLRender.VLInfo.W.offset/4]);
         if(OGLRender.VLInfo.Q.enabled)
-            LOGD(DRAW|GLIDE3X, "q=%f ", f[OGLRender.VLInfo.Q.offset/4]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q=%f ", f[OGLRender.VLInfo.Q.offset/4]);
         if(OGLRender.VLInfo.PARGB.enabled)
-            LOGD(DRAW|GLIDE3X, "pargb=%x ", f[OGLRender.VLInfo.PARGB.offset/4]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "pargb=%x ", f[OGLRender.VLInfo.PARGB.offset/4]);
         if(OGLRender.VLInfo.ST0.enabled)
-            LOGD(DRAW|GLIDE3X, "st0=%f %f ", f[OGLRender.VLInfo.ST0.offset/4], f[OGLRender.VLInfo.ST0.offset/4 + 1]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "st0=%f %f ", f[OGLRender.VLInfo.ST0.offset/4], f[OGLRender.VLInfo.ST0.offset/4 + 1]);
         if(OGLRender.VLInfo.Q0.enabled)
-            LOGD(DRAW|GLIDE3X, "q0=%f ", f[OGLRender.VLInfo.Q0.offset/4]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q0=%f ", f[OGLRender.VLInfo.Q0.offset/4]);
         if(OGLRender.VLInfo.ST1.enabled)
-            LOGD(DRAW|GLIDE3X, "st1=%f %f ", f[OGLRender.VLInfo.ST1.offset/4], f[OGLRender.VLInfo.ST1.offset/4 + 1]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "st1=%f %f ", f[OGLRender.VLInfo.ST1.offset/4], f[OGLRender.VLInfo.ST1.offset/4 + 1]);
         if(OGLRender.VLInfo.Q1.enabled)
-            LOGD(DRAW|GLIDE3X, "q1=%f ", f[OGLRender.VLInfo.Q1.offset/4]);
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q1=%f ", f[OGLRender.VLInfo.Q1.offset/4]);
         f += stride/4;
-        LOGD(DRAW|GLIDE3X, "\n");
+        p += snprintf(p, buffer+sizeof(buffer)-p-1, "\n");
     }
     #undef DRAW
     #endif
@@ -1281,13 +1291,16 @@ void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 s
         OGLRender.VertexCount += Count;
 
         if(continuing)
+        {
+            LOGD(DRAW|GLIDE3X, "continue mode: %x\n", mode);
             RenderDrawPrimitives();
+        }
     }
     else
 #endif
     {
-        //#define DRAW DEFAULT
         #if 0
+        //#define DRAW DEFAULT
         LOGD(DRAW|GLIDE3X, "count=%d ptr=%x mode=%x glmode=%x\n", Count, pointer, mode, glmode);
         const float* f = (const float*)pointer;
         for(int i = 0; i < Count; ++i)

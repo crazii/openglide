@@ -241,7 +241,7 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
             {char* p = buff;
             while(*p) {*p = tolower(*p); ++p;}}
             
-            if(stricmp(name, glide_dllname) == 0 || strstr(buff, "\\system32\\")) //non-local
+            if(stricmp(name, glide_dllname) == 0 || strstr(buff, "\\system32\\") || strstr(buff, "\\syswow64\\")) //non-local
             {
                 ++iid;
                 continue;

@@ -219,16 +219,18 @@ grTexClampMode( GrChipID_t tmu,
                 GrTextureClampMode_t t_clampmode )
 {
 
-    LOGD(DONE|TEXTURE, "grTexClampMode( %d, %d, %d )\n",
-        tmu, s_clampmode, t_clampmode );
-
-
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
+    if(Glide.State.SClampMode[tmu] == s_clampmode && Glide.State.TClampMode[tmu] == t_clampmode)
+        return;
+
     RenderDrawPrimitives( );
+
+    LOGD(DONE|TEXTURE, "grTexClampMode( %d, %d, %d )\n",
+        tmu, s_clampmode, t_clampmode );
 
     Glide.State.SClampMode[tmu] = s_clampmode;
     Glide.State.TClampMode[tmu] = t_clampmode;
@@ -237,11 +239,17 @@ grTexClampMode( GrChipID_t tmu,
     {
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.SClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.SClampMode[tmu] = GL_REPEAT;  break;
+    //case GR_TEXTURECLAMP_MIRROR_EXT:
+    default:
+        LOGE(TEXTURE|DEFAULT, "unspported clampmode %x\n", s_clampmode);
     }
     switch ( t_clampmode )
     {
     case GR_TEXTURECLAMP_CLAMP:     OpenGL.TClampMode[tmu] = GL_CLAMP_TO_EDGE;   break;
     case GR_TEXTURECLAMP_WRAP:      OpenGL.TClampMode[tmu] = GL_REPEAT;  break;
+    //case GR_TEXTURECLAMP_MIRROR_EXT:
+    default:
+        LOGE(TEXTURE|DEFAULT, "unspported clampmode %x\n", t_clampmode);    
     }
 
     Textures[tmu]->UpdateSampler();
@@ -257,16 +265,18 @@ grTexFilterMode( GrChipID_t tmu,
                  GrTextureFilterMode_t minfilter_mode,
                  GrTextureFilterMode_t magfilter_mode )
 {
-
-    LOGD(PARTDONE|TEXTURE, "grTexFilterMode( %d, %d, %d )\n",
-        tmu, minfilter_mode, magfilter_mode );
-
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
 
+    if(Glide.State.MinFilterMode[tmu] == minfilter_mode && Glide.State.MagFilterMode[tmu] == magfilter_mode)
+        return;
+
     RenderDrawPrimitives( );
+
+    LOGD(PARTDONE|TEXTURE, "grTexFilterMode( %d, %d, %d )\n",
+        tmu, minfilter_mode, magfilter_mode );
 
     Glide.State.MinFilterMode[tmu] = minfilter_mode;
     Glide.State.MagFilterMode[tmu] = magfilter_mode;
@@ -332,15 +342,16 @@ grTexMipMapMode( GrChipID_t     tmu,
                  GrMipMapMode_t mode,
                  FxBool         lodBlend )
 {
-
-    LOGD(PARTDONE|TEXTURE, "grTexMipMapMode( %d, %d, %d )\n",
-        tmu, mode, lodBlend );
-
-
     if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return;
     }
+
+    if(Glide.State.MipMapMode[tmu] == mode && Glide.State.LodBlend[tmu] == lodBlend)
+        return;
+
+    LOGD(PARTDONE|TEXTURE, "grTexMipMapMode( %d, %d, %d )\n",
+        tmu, mode, lodBlend );
 
     Glide.State.MipMapMode[tmu] = mode;
     Glide.State.LodBlend[tmu] = lodBlend;
