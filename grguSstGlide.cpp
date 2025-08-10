@@ -413,7 +413,7 @@ grSstWinOpen(   FxU hwnd,
     OpenGL.ClipMaxY = OpenGL.WindowHeight;
 
     const char* cfmt_str[] = {"ARGB", "ABGR", "RGBA", "BGRA"};
-    LOGD(INIT, "color format=%s\n", cfmt_str[cformat]);
+    LOGM(INIT, "color format=%s\n", cfmt_str[cformat]);
 
     Glide.State.ColorFormat = cformat;
     Glide.NumBuffers        = num_buffers;
