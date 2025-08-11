@@ -289,22 +289,33 @@ static bool LFB_UseShader;
 
 static FxBool LFB_LockRead(GrBuffer_t buffer, GrOriginLocation_t ori, void* dest)
 {
-    bool isDepth = (buffer == GR_BUFFER_DEPTHBUFFER);
-    bool depthbuferring = (Glide.State.DepthBufferMode != GR_DEPTHBUFFER_DISABLE);
-    if(isDepth && !depthbuferring)
-        return FXFALSE;
+    bool isAlpha;// = (buffer == GR_BUFFER_ALPHABUFFER);
+    bool isDepth;// = (buffer == GR_BUFFER_DEPTHBUFFER);
 
-    //usesless code, not supported, kept for future use.
-    #if 0
-    bool isAlpha = (buffer == GR_BUFFER_ALPHABUFFER);
-    bool alphabuffering = (Glide.State.AlphaMask != 0) || 
-        (Glide.State.AlphaBlendRgbSf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
-        (Glide.State.AlphaBlendRgbDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbDf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
-        (Glide.State.AlphaBlendAlphaSf== GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
-        (Glide.State.AlphaBlendAlphaDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaDf == GR_BLEND_ONE_MINUS_DST_ALPHA);
-    if(isAlpha && (!alphabuffering || Glide.ColorBits == 16))
-        return FALSE;
-    #endif
+    if(buffer == GR_BUFFER_AUXBUFFER)
+    {
+        //it is not correct to check the states here.
+        //whether depth or alpha was written should be recorded on draw calls.
+        isDepth = (Glide.State.DepthBufferMode != GR_DEPTHBUFFER_DISABLE);
+        isAlpha = (Glide.State.AlphaMask != 0) &&
+            ( 
+            (Glide.State.AlphaBlendRgbSf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
+            (Glide.State.AlphaBlendRgbDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbDf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
+            (Glide.State.AlphaBlendAlphaSf== GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
+            (Glide.State.AlphaBlendAlphaDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaDf == GR_BLEND_ONE_MINUS_DST_ALPHA)
+            );
+        
+        if((!isDepth && !isAlpha))
+        {
+            LOGW(LFB, "LFB lock read auxbuffer without alpha buffering or depth buffering.\n");
+            return FXFALSE;
+        }
+        if(isDepth && isAlpha)
+        {
+            LOGW(LFB, "LFB lock read auxbuffer with both alpha buffering and depth buffering enabled.\n");
+            return FXFALSE;
+        }
+    }
     
     bool FmtMatch = isDepth || (Glide.ColorBits == 16);
     bool DimMatch = (OpenGL.ViewOffsetX == 0 && OpenGL.ViewOffsetY == 0 && OpenGL.ViewWidth == Glide.WindowWidth && OpenGL.ViewHeight == Glide.WindowHeight);
@@ -317,7 +328,10 @@ static FxBool LFB_LockRead(GrBuffer_t buffer, GrOriginLocation_t ori, void* dest
         glBindTexture(GL_TEXTURE_2D, isDepth ? OGLFbo.ReadTextureDepth : OGLFbo.ReadTexture565);
         //download to system memory
         if(isDepth)
+        {
+            LOGD(LFB, "lfb reading depth\n");
             glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_UNSIGNED_SHORT, dest);
+        }
         else
             glGetTexImage(GL_TEXTURE_2D, 0, GL_RGB, OGLFbo.TextureType565, dest);
     }
@@ -802,6 +816,11 @@ grLfbLock( GrLock_t dwType,
 
     if(dwWriteMode && (dwWriteMode != GR_LFBWRITEMODE_ANY && dwWriteMode != GR_LFBWRITEMODE_565)) LOGW(LFB, "lfb wmode: %x\n", dwWriteMode);
 
+    //Note: according to glid2x/3x manual, only GR_BUFFER_FRONTBUFFER, GR_BUFFER_BACKBUFFER, and GR_BUFFER_AUXBUFFER are supported,
+    //so the code checking GR_BUFFER_DEPTHBUFFER may be not needed.
+    #define CHECK_ALPHADEPTHBUFFER 0
+
+    #if CHECK_ALPHADEPTHBUFFER
     if(dwBuffer == GR_BUFFER_ALPHABUFFER) //not supported yet, need cpu processing
     {
         LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
@@ -813,17 +832,22 @@ grLfbLock( GrLock_t dwType,
         LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
         return FXFALSE;
     }
+    if ( (dwType & 1) && dwBuffer == GR_BUFFER_DEPTHBUFFER )
+    {
+        LOGW(LFB, "lfb lock unsupported %d, %d, %d, %d, %d, --- )\n", dwType, dwBuffer, dwWriteMode, dwOrigin, bPixelPipeline );
+        return FXFALSE; //texture to depth needs special shader
+    }
+    #endif
 
     if(dwWriteMode == GR_LFBWRITEMODE_ANY)
     {
         if(dwBuffer == GR_BUFFER_FRONTBUFFER || dwBuffer == GR_BUFFER_BACKBUFFER)
             dwWriteMode = GR_LFBWRITEMODE_565;
+        #if CHECK_ALPHADEPTHBUFFER
         else if(dwBuffer == GR_BUFFER_DEPTHBUFFER || dwBuffer == GR_BUFFER_ALPHABUFFER)
             dwWriteMode = GR_LFBWRITEMODE_ZA16;
+        #endif
     }
-
-    if ( (dwType & 1) && dwBuffer == GR_BUFFER_DEPTHBUFFER )
-        return FXFALSE; //texture to depth needs special shader
 
     if((dwBuffer == GR_BUFFER_FRONTBUFFER || dwBuffer == GR_BUFFER_BACKBUFFER) && dwWriteMode != LFB_CurrrentWriteMode)
     {

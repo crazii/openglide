@@ -161,13 +161,14 @@ const char vs2x[] =
 "    gl_Position.z = mix(-2.0*oow + 1.0, (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(st0.xy*wh0.xy, 0.0, 1.0);  \n"
+"    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
 //note: it can be pre-divided by w in vs, but for glide3x clip space compatibility, the divide will be performed in fs.
 "    texcoord0.w = mix(oow, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
-"    texcoord1 = vec4(mix(st0.xy, st1.xy, stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
+"    texcoord1 = vec4(mix(texcoord0.xy, st1.xy, stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
 "    texcoord1.w = mix(oow, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
 "#endif //TMU >= 2\n"
+"    texcoord0.xy *= wh0.xy; \n"
 "#endif //TMU >= 1\n";
 
 //stwdiff0.w for clip coords. in clip coords, xyz ranges [-w, w], color ranges [0,1], texcoords (STn,Qn) ranges [0,1],
@@ -186,6 +187,7 @@ const char vs3x[] =
     //OpenGL ICD prefers TMU1 when clients uses 1 tmus, and the texcoords of TMU0
     //may have invalid values (NaNs and extremely large floats), still
     //needs to clamp it. perhaps a clamp on ST1,ST2,ST3 is also needed.
+    //here the values of ST0 is not used but it will corrupt ST1 during mix.
 "    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
 "    texcoord0.w = mix(pos_q, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"

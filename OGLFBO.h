@@ -178,6 +178,7 @@ public:
 
         glGenTextures(1, &ReadTextureDepth);
         glBindTexture( GL_TEXTURE_2D, ReadTextureDepth );
+        //TODO: GL_RED may not supported on legacy HW.
         glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, ReadTexWidth, ReadTexHeight, 0, GL_RED, GL_UNSIGNED_SHORT, NULL );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
         glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
