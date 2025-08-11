@@ -425,6 +425,45 @@ void RenderAddPrimitivesFFP(GLenum mode, const GrVertex* v, int count, bool unsn
 static void Render_Internal_DrawPrimitivesFFP()
 {
 
+    #ifdef GLIDE3
+    #if 0
+    #define DRAW DEFAULT
+    static char buffer[1024*64];
+    static char* p = buffer;
+
+    if(buffer+sizeof(buffer)-p-1 < 64+128*OGLRender.VertexCount)
+    {
+        LOGD(DRAW|GLIDE3X, buffer);
+        p = buffer;
+    }
+
+    p += snprintf(p, buffer+sizeof(buffer)-p-1, "count=%d glmode=%x\n", OGLRender.VertexCount, OGLRender.Mode);
+
+    for(int i = 0; i < OGLRender.VertexCount; ++i)
+    {
+        p += snprintf(p, buffer+sizeof(buffer)-p-1, "v[%d/%d]=%f %f ", i+1, OGLRender.VertexCount, OGLRender.Positions[i].x, OGLRender.Positions[i].y);
+        if(OGLRender.VLInfo.Z.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "z=%f ", OGLRender.Positions[i].z);
+        if(OGLRender.VLInfo.W.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "w=%f ", OGLRender.Positions[i].w);
+        // if(OGLRender.VLInfo.Q.enabled)
+        //     p += snprintf(p, buffer+sizeof(buffer)-p-1, "q=%f ", );
+        if(OGLRender.VLInfo.PARGB.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "pargb=%x ", OGLRender.PColor1[i].abgr);
+        if(OGLRender.VLInfo.ST0.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "st0=%f %f ", OGLRender.TexCoords[0][i].s, OGLRender.TexCoords[0][i].t);
+        if(OGLRender.VLInfo.Q0.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q0=%f ", OGLRender.TexCoords[0][i].q);
+        if(OGLRender.VLInfo.ST1.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "st1=%f %f ", OGLRender.TexCoords[1][i].s, OGLRender.TexCoords[1][i].t);
+        if(OGLRender.VLInfo.Q1.enabled)
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q1=%f ", OGLRender.TexCoords[1][i].q);
+        p += snprintf(p, buffer+sizeof(buffer)-p-1, "\n");
+    }
+    #undef DRAW
+    #endif
+    #endif
+
 #ifdef GLIDE3
     if(Glide.State.v3.CS == GR_CLIP_COORDS)
         glVertexPointer(4, GL_FLOAT, sizeof(Position), OGLRender.Positions);
@@ -443,7 +482,7 @@ static void Render_Internal_DrawPrimitivesFFP()
         {
             glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor1);
             if (GLExt._GL_EXT_secondary_color)
-                p_glSecondaryColorPointerEXT(3, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor2);
+                p_glSecondaryColorPointerEXT(4, GL_UNSIGNED_BYTE, sizeof(PackedColor), OGLRender.PColor2);
         }
         else
 #endif
@@ -823,13 +862,8 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
         return;
     }
-    // if(!OGLRender.VLInfo.ValidQ)
-    // {
-    //     LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_Q not enabled for window coords.\n");
-    //     return;
-    // }
 
-    if(stride == 0) stride = OGLRender.VLInfo.Stride; //should it work this way like GL?
+    if(stride == 0) stride = OGLRender.VLInfo.Stride;
     else if(stride < OGLRender.VLInfo.Stride)
     {
         LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: stride=%d, min stride=%d\n", stride, OGLRender.VLInfo.Stride);
@@ -844,7 +878,8 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
         return;   
     }
 
-    if(OGLRender.VertexCount && (OGLRender.Mode != glmode || OGLRender.VertexCount+5+Count >= RENDER_MAX_VERTCIES))
+    bool drawDirect = ((glmode == GL_TRIANGLE_FAN || glmode == GL_TRIANGLE_STRIP || glmode == GL_POLYGON) && Count >= 3) || (glmode == GL_LINE_STRIP && Count >= 2);
+    if(OGLRender.VertexCount && (OGLRender.Mode != glmode || drawDirect || OGLRender.VertexCount+5+Count >= RENDER_MAX_VERTCIES))
        RenderDrawPrimitives();
 
     bool continuing = (mode == GR_TRIANGLE_STRIP_CONTINUE || mode == GR_TRIANGLE_FAN_CONTINUE);
@@ -952,7 +987,7 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
         if(OGLRender.VLInfo.PARGB.enabled)
         {
             COPY_DATA(&pPC_1->abgr, PARGB);
-            GLubyte t = pPC_1->r; pPC_1->r = pPC_1->b; pPC_1->b = t; //swap. really need a shader to save the cpu processing
+            GLubyte t = pPC_1->r; pPC_1->r = pPC_1->b; pPC_1->b = t; //swap.
         }
         else if(OGLRender.VLInfo.HasColor)
         {
@@ -972,11 +1007,15 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
             if(OGLRender.VLInfo.STn[j].enabled)
             {
                 COPY_DATA(pST[j], STn[j]); //redundant copy of R,Q (assertion failure)
+                pST[j]->s = CLAMP(pST[j]->s, -999999.0f, 999999.0f);
+                pST[j]->t = CLAMP(pST[j]->t, -999999.0f, 999999.0f);
                 pST[j]->r = 0;
-                COPY_DATA_DEF(&pST[j]->q, Qn[j], q /* interited from Q */);
             }
             else if(j > 0)//inherited from last
-                memcpy(pST[j], pST[j-1], sizeof(TexStrq));
+                pST[j] = pST[j-1];
+
+            COPY_DATA_DEF(&pST[j]->q, Qn[j], j == 0 ? q : pST[j-1]->q /* interited from Q */);
+            //LOGD(DRAW|GLIDE3X|DEFAULT, "stq%d=%f,%f,%f,%f \n", j, pST[j]->s, pST[j]->t, pST[j]->r, pST[j]->q);
         }
 
         if (OpenGL.Fog)
@@ -988,7 +1027,7 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
             else if(Glide.State.FogMode == GR_FOG_WITH_ITERATED_ALPHA_EXT)
             {
 				if(OGLRender.VLInfo.PARGB.enabled)
-					pF[0] = pPC_1->a;
+					pF[0] = pPC_1->a * D1OVER255;
 				else
 					pF[0] = pC_1->a * D1OVER255;
             }
@@ -998,11 +1037,11 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
         #undef COPY_DATA
         #undef COPY_DATA_DEF
 
-        pointer = (char*)pointer + stride;
+        pointer = (const char*)pointer + stride;
     }
 
     OGLRender.Mode = glmode;
-    if((glmode == GL_TRIANGLE_STRIP || glmode == GL_TRIANGLE_FAN || glmode == GL_POLYGON) && Count >= 3)
+    if(drawDirect)
         RenderDrawPrimitives();
 
     OGLRender.Last.Count = Count;

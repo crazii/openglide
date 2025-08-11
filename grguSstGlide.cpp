@@ -422,6 +422,9 @@ grSstWinOpen(   FxU hwnd,
     Glide.State.ClipMinX = Glide.State.ClipMinY = 0;
     Glide.State.ClipMaxX = Glide.WindowWidth;
     Glide.State.ClipMaxY = Glide.WindowHeight;
+    Glide.AlphaBuffering = false;
+    Glide.AlphaBuffered = false;
+    Glide.DepthBuffered = false;
 
     //initial black window
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -550,7 +553,8 @@ grSstWinClose( void )
             --OpenGL.WinOpen;
         bool ret = DeleteContext(context);
         LOGD(INIT, "grSstWinClose done: %s.\n", ret ? "TRUE" : "FALSE");
-        return ret;
+        if(ret)
+            return ret;
     }
     --OpenGL.WinOpen;
     #else

@@ -213,6 +213,9 @@ struct GlideStruct
     bool                    AOther;
     bool                    iteratedRGB;
     bool                    iteratedA;
+    bool                    AlphaBuffering;
+    bool                    AlphaBuffered;
+    bool                    DepthBuffered;
     GlideState              State;
     FxU32                   ColorBits;
     FxU32                   DepthBits;

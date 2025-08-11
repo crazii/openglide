@@ -544,17 +544,25 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        if(!GLExt.ShaderEnabled || force_projection) //temp fix for lfb
+        if(!GLExt.ShaderEnabled || force_projection)
         {
-            glMatrixMode( GL_PROJECTION );
-            glLoadIdentity();
+            bool projectionvalid = Glide.State.ClipMinX != Glide.State.ClipMaxX && Glide.State.ClipMinY != Glide.State.ClipMaxY;
+            if(projectionvalid)
+            {
+                glMatrixMode( GL_PROJECTION );
+                glLoadIdentity();
 
-            if(clipspace)
-                glOrtho( -1, 1, -1, 1, 1, -1 );
-            else
-                glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                    Glide.State.ClipMinY, Glide.State.ClipMaxY,
-                    OpenGL.ZNear, OpenGL.ZFar );
+                if(clipspace)
+                    glOrtho( -1, 1, -1, 1, 1, -1 );
+                else
+                    glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                        Glide.State.ClipMinY, Glide.State.ClipMaxY,
+                        OpenGL.ZNear, OpenGL.ZFar );
+
+                LOGD(GLIDE_DEBUG, "glOrtho: %d %d %d %d %f %f\n", Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                        Glide.State.ClipMinY, Glide.State.ClipMaxY,
+                        OpenGL.ZNear, OpenGL.ZFar);
+            }
         }
 
         LOGD(GLIDE_DEBUG, "LowerLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.ClipMinY,
@@ -578,15 +586,23 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
     {
         if(!GLExt.ShaderEnabled || force_projection)
         {
-            glMatrixMode( GL_PROJECTION );
-            glLoadIdentity();
-            
-            if(clipspace)
-                glOrtho( -1, 1, 1, -1, 1, -1 );
-            else
-                glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
-                    Glide.State.ClipMaxY, Glide.State.ClipMinY,
-                    OpenGL.ZNear, OpenGL.ZFar );
+            bool projectionvalid = Glide.State.ClipMinX != Glide.State.ClipMaxX && Glide.State.ClipMinY != Glide.State.ClipMaxY;
+            if(projectionvalid)
+            {
+                glMatrixMode( GL_PROJECTION );
+                glLoadIdentity();
+                
+                if(clipspace)
+                    glOrtho( -1, 1, 1, -1, 1, -1 );
+                else
+                    glOrtho( Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                        Glide.State.ClipMaxY, Glide.State.ClipMinY,
+                        OpenGL.ZNear, OpenGL.ZFar );
+
+                LOGD(GLIDE_DEBUG, "glOrtho: %d %d %d %d %f %f\n", Glide.State.ClipMinX, Glide.State.ClipMaxX,
+                        Glide.State.ClipMinY, Glide.State.ClipMaxY,
+                        OpenGL.ZNear, OpenGL.ZFar);
+            }
         }
 
         LOGD(GLIDE_DEBUG, "UpperLeft: glViewport: %d %d %d %d setvp=%d\n", OpenGL.ClipMinX, OpenGL.WindowHeight - OpenGL.ClipMaxY,

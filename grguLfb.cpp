@@ -70,10 +70,10 @@ struct LfbLockState
     GLint clipwindow[4];
     GLboolean scissor;
 
-    GLboolean texenable[LFB_MAX_TEX];
-    GLuint texbinding[LFB_MAX_TEX];
+    GLboolean texenable[OG_NUM_TMU];
+    GLuint texbinding[OG_NUM_TMU];
     GLint texenv;
-    GLint samplers[LFB_MAX_TEX];
+    GLint samplers[OG_NUM_TMU];
 
     GLboolean depthtest;
 
@@ -109,7 +109,7 @@ struct LfbLockState
             //LOGD(LFB, "LFB lockstate save bind texture %d %d\n", 0, texbinding[0]);
             if(GLExt.MultiTexCount > 1)
             {
-                for(int i = 1; i <  LFB_MAX_TEX; ++i)
+                for(int i = 1; i <  OpenGL.ActiveTMUs; ++i)
                 {
                     p_glActiveTextureARB(GL_TEXTURE0_ARB+i);
                     glGetBooleanv(GL_TEXTURE_2D, &texenable[i]);
@@ -173,6 +173,11 @@ struct LfbLockState
                     glEnable(GL_BLEND);
                 else
                     glDisable(GL_BLEND);
+                if (OpenGL.Fog)
+                    glEnable( GL_FOG );
+                else
+                    glDisable( GL_FOG );
+
                 glAlphaFunc(OpenGL.AlphaTestFunction, OpenGL.AlphaReferenceValue);
                 glColorMask(Glide.State.ColorMask, Glide.State.ColorMask, Glide.State.ColorMask, Glide.State.AlphaMask);
                 glDepthMask(OpenGL.DepthBufferWritting);
@@ -194,7 +199,7 @@ struct LfbLockState
 
                 if(GLExt.MultiTexCount > 1)
                 {
-                    for(int i = 1; i <  LFB_MAX_TEX; ++i)
+                    for(int i = 1; i <  OpenGL.ActiveTMUs; ++i)
                     {
                         p_glActiveTextureARB(GL_TEXTURE0_ARB+i);
                         //LOGD(LFB, "LFB lockstate restore bind texture %d %d\n", i, texbinding[i]);
@@ -289,30 +294,24 @@ static bool LFB_UseShader;
 
 static FxBool LFB_LockRead(GrBuffer_t buffer, GrOriginLocation_t ori, void* dest)
 {
-    bool isAlpha;// = (buffer == GR_BUFFER_ALPHABUFFER);
-    bool isDepth;// = (buffer == GR_BUFFER_DEPTHBUFFER);
+    bool isAlpha = false;// = (buffer == GR_BUFFER_ALPHABUFFER);
+    bool isDepth = false;// = (buffer == GR_BUFFER_DEPTHBUFFER);
 
     if(buffer == GR_BUFFER_AUXBUFFER)
     {
-        //it is not correct to check the states here.
-        //whether depth or alpha was written should be recorded on draw calls.
-        isDepth = (Glide.State.DepthBufferMode != GR_DEPTHBUFFER_DISABLE);
-        isAlpha = (Glide.State.AlphaMask != 0) &&
-            ( 
-            (Glide.State.AlphaBlendRgbSf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
-            (Glide.State.AlphaBlendRgbDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbDf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
-            (Glide.State.AlphaBlendAlphaSf== GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
-            (Glide.State.AlphaBlendAlphaDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaDf == GR_BLEND_ONE_MINUS_DST_ALPHA)
-            );
+        isDepth = Glide.DepthBuffered;
+        isAlpha = Glide.AlphaBuffered;
         
         if((!isDepth && !isAlpha))
         {
             LOGW(LFB, "LFB lock read auxbuffer without alpha buffering or depth buffering.\n");
-            return FXFALSE;
+            //return FXFALSE;
+            memset(dest, 0, LFB_Size*sizeof(FxU16));
+            return FXTRUE;
         }
         if(isDepth && isAlpha)
         {
-            LOGW(LFB, "LFB lock read auxbuffer with both alpha buffering and depth buffering enabled.\n");
+            LOGE(LFB, "LFB lock read auxbuffer with both alpha buffering and depth buffering enabled.\n");
             return FXFALSE;
         }
     }
@@ -331,6 +330,7 @@ static FxBool LFB_LockRead(GrBuffer_t buffer, GrOriginLocation_t ori, void* dest
         {
             LOGD(LFB, "lfb reading depth\n");
             glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_UNSIGNED_SHORT, dest);
+            //LOGD(DEFAULT, "depth[0]=%x\n", *(FxU16*)dest);
         }
         else
             glGetTexImage(GL_TEXTURE_2D, 0, GL_RGB, OGLFbo.TextureType565, dest);

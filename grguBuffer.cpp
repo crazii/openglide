@@ -34,6 +34,7 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
     LOGD(PARTDONE|BUFFER, "grBufferClear( %x, %x, %x )\n", color, alpha, depth );
 
     static GrColor_t    old_color = 0;
+    static GrAlpha_t    old_alpha = 0;
     static float        BR = 0.0f, 
                         BG = 0.0f, 
                         BB = 0.0f, 
@@ -46,10 +47,11 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
     if ( OpenGL.ColorMask )
     {
         Bits = GL_COLOR_BUFFER_BIT;
-        if ( color != old_color )
+        if ( color != old_color || (old_alpha != alpha && Glide.State.AlphaMask))
         {
             old_color = color;
             ConvertColorF( color, BR, BG, BB, BA );
+            BA = alpha * D1OVER255;
         }
         glClearColor( BR, BG, BB, BA );
 
@@ -61,12 +63,16 @@ grBufferClear( GrColor_t color, GrAlpha_t alpha, FxU16 depth )
         {
             FSColorClearedThisFrame = FXTRUE;
         }
+
+        if(Glide.State.AlphaMask && Glide.ColorBits > 16)
+            Glide.AlphaBuffered = true;
     }
     
     if ( Glide.State.DepthBufferWritting )
     {
         glClearDepth( depth * D1OVER65535 );
         Bits |= GL_DEPTH_BUFFER_BIT;
+        Glide.DepthBuffered = true;
     }
 	
     //there might be a warning for some clients when debug.debugOpenGL enabled:

@@ -1189,22 +1189,22 @@ BOOL EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam)
         if(!fs)
         {
             LOGD(INIT, "move window %d\n", hWnd);
-        SetWindowPos(hWnd, HWND_BOTTOM, pid_x_y_w_h[1], pid_x_y_w_h[2], pid_x_y_w_h[3], pid_x_y_w_h[4], SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW);
+            SetWindowPos(hWnd, HWND_BOTTOM, pid_x_y_w_h[1], pid_x_y_w_h[2], pid_x_y_w_h[3], pid_x_y_w_h[4], SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW);
 
-        //this will mess up 3dfxvgl's window sates if using PROCESS_MESSAGES(NULL), the window here hide&show will be activated and cause recursion
-        #if WINOWPOS_FIX_WINE && 0
-        if(!iconic)
-        {
-            ShowWindow(hWnd, SW_HIDE);
-            ShowWindow(hWnd, SW_SHOWNOACTIVATE);
-            //PROCESS_MESSAGES(hWnd);
+            //this will mess up 3dfxvgl's window sates if using PROCESS_MESSAGES(NULL), the window here hide&show will be activated and cause recursion
+            #if WINOWPOS_FIX_WINE && 0
+            if(!iconic)
+            {
+                ShowWindow(hWnd, SW_HIDE);
+                ShowWindow(hWnd, SW_SHOWNOACTIVATE);
+                //PROCESS_MESSAGES(hWnd);
+            }
+            #endif
         }
-        #endif
-    }
-    else
+        else
             SetWindowPos(hWnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOACTIVATE|SWP_NOSENDCHANGING|SWP_NOREDRAW|SWP_NOSIZE|SWP_NOSIZE);
 
-    SetWindowLong(hWnd, GWL_WNDPROC, oldproc);
+        SetWindowLong(hWnd, GWL_WNDPROC, oldproc);
     }
     return TRUE; //continue enum
 }

@@ -163,7 +163,7 @@ const char vs2x[] =
 "#if TMU >= 1 \n"
 "    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
 //note: it can be pre-divided by w in vs, but for glide3x clip space compatibility, the divide will be performed in fs.
-"    texcoord0.w = mix(oow, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0.w = mix(oow, clamp(q0,0.0,1.0), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
 "    texcoord1 = vec4(mix(texcoord0.xy, st1.xy, stwdiff1.y)*wh1.xy, 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
 "    texcoord1.w = mix(oow, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
@@ -171,12 +171,12 @@ const char vs2x[] =
 "    texcoord0.xy *= wh0.xy; \n"
 "#endif //TMU >= 1\n";
 
-//stwdiff0.w for clip coords. in clip coords, xyz ranges [-w, w], color ranges [0,1], texcoords (STn,Qn) ranges [0,1],
+//stwdiff0.w for clip coords. in clip coords, xyz ranges [-w, w], color ranges [0,1], texcoords (STn,Qn) ranges [0,1] (if non-repeat),
 //xy are handled by viewport on CPU side, texcoords are handled on CPU side (wh* set to 1).
 const char vs3x[] =
 "#line 2001 \n"
 "void main() { \n"
-"    misc.x = mix(pos_z * 0.000015258789 * 2.0 - 1.0, pos_z, stwdiff0.w); \n" //iterated z
+"    misc.x = mix(pos_z * 0.0000152587890625 * 2.0 - 1.0, pos_z, stwdiff0.w); \n" //iterated z
 "    misc.y = clamp(1.0 / pos_q, 2.0, 65535.0); \n" //W
 "    vcolor = mix(vec4(color.rgb, color_a) * mix(0.00392157, 1.0, stwdiff0.w), pcolor.bgra, stwdiff0.z); \n"
 "    gl_Position.xy = position.xy * viewport.xy + viewport.zw; \n"
@@ -187,9 +187,10 @@ const char vs3x[] =
     //OpenGL ICD prefers TMU1 when clients uses 1 tmus, and the texcoords of TMU0
     //may have invalid values (NaNs and extremely large floats), still
     //needs to clamp it. perhaps a clamp on ST1,ST2,ST3 is also needed.
-    //here the values of ST0 is not used but it will corrupt ST1 during mix.
+    //like the clamp used for vs2x, here the values of ST0/Q0 is not used but it will corrupt ST1/Q1 during mix,
+    //even if the mix factor contributes 0 to ST0/Q0.
 "    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
-"    texcoord0.w = mix(pos_q, q0, stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
+"    texcoord0.w = mix(pos_q, clamp(q0, 0.0, 1.0), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
 "    texcoord1 = vec4(mix(texcoord0.xy, st1, stwdiff1.y), 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1
 "    texcoord1.w = mix(texcoord0.w, q1, stwdiff1.x);  \n" //GR_STWHINT_W_DIFF_TMU1
@@ -1081,14 +1082,14 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
         {
             if(!UniformStat.Layout.Valid
                 || UniformStat.Layout.ClipCoords != (Glide.State.v3.CS == GR_CLIP_COORDS)
-                || UniformStat.Layout.PackedARGB != (FxBool)OGLRender.VLInfo.PARGB.enabled
+                || UniformStat.Layout.PackedARGB != (FxBool)(!!OGLRender.VLInfo.PARGB.enabled)
                 || memcmp(UniformStat.Layout.STn, OGLRender.VLInfo.STn, sizeof(UniformStat.Layout.STn)) != 0
                 || memcmp(UniformStat.Layout.Qn, OGLRender.VLInfo.Qn, sizeof(UniformStat.Layout.Qn)) != 0
             )
             {
                 UniformStat.Layout.Valid = true;
                 UniformStat.Layout.ClipCoords = (Glide.State.v3.CS == GR_CLIP_COORDS);
-                UniformStat.Layout.PackedARGB = (FxBool)OGLRender.VLInfo.PARGB.enabled;
+                UniformStat.Layout.PackedARGB = (FxBool)(!!OGLRender.VLInfo.PARGB.enabled);
                 memcpy(UniformStat.Layout.STn, OGLRender.VLInfo.STn, sizeof(UniformStat.Layout.STn));
                 memcpy(UniformStat.Layout.Qn, OGLRender.VLInfo.Qn, sizeof(UniformStat.Layout.Qn));
 
@@ -1183,7 +1184,7 @@ void OGLShaders_Apply()
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
-            LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
+            //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
                 CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
         }
     }

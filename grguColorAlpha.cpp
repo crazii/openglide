@@ -111,7 +111,7 @@ grColorMask( FxBool rgb, FxBool a )
 
     Glide.State.ColorMask = rgb;
     Glide.State.AlphaMask = a;
-    OpenGL.ColorMask = rgb;
+    OpenGL.ColorMask = rgb || a;
 
     glColorMask( rgb, rgb, rgb, a );
 
@@ -438,6 +438,14 @@ grAlphaBlendFunction( GrAlphaBlendFnc_t rgb_sf,   GrAlphaBlendFnc_t rgb_df,
         //LOGD(DEFAULT, "glide blend: %x %x\n", rgb_sf, rgb_df);
         //LOGD(COLORS, "blend: %s %x %x %x %x\n", OpenGL.Blend.mNew ? "enable" : "disable", OpenGL.SrcBlend.mNew, OpenGL.DstBlend.mNew, OpenGL.SrcAlphaBlend.mNew, OpenGL.DstAlphaBlend.mNew);
     }
+
+    Glide.AlphaBuffering = (Glide.State.AlphaMask != 0) &&
+            ( 
+            (Glide.State.AlphaBlendRgbSf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
+            (Glide.State.AlphaBlendRgbDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendRgbDf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
+            (Glide.State.AlphaBlendAlphaSf== GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaSf == GR_BLEND_ONE_MINUS_DST_ALPHA) ||
+            (Glide.State.AlphaBlendAlphaDf == GR_BLEND_DST_ALPHA || Glide.State.AlphaBlendAlphaDf == GR_BLEND_ONE_MINUS_DST_ALPHA)
+            );
 
     RenderDrawPrimitives( );
 
