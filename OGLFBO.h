@@ -36,11 +36,22 @@ public:
         // maxs -= 0.5f;
         // maxt -= 0.5f;
 
+        //FFP multi textures disable
+        if(!program && OpenGL.MultiTextureTMUs > 1)
+        {
+            for(int t = 1; t < OpenGL.ActiveTMUs; ++t)
+            {
+                p_glActiveTextureARB(GL_TEXTURE0_ARB+t);
+                glDisable(GL_TEXTURE_2D);
+            }
+            p_glActiveTextureARB(GL_TEXTURE0_ARB);
+        }
         glEnable(GL_TEXTURE_2D);
         glDisable( GL_BLEND );
         glDisable(GL_SCISSOR_TEST);
         glDisable( GL_ALPHA_TEST );
         glDisable( GL_DEPTH_TEST );
+        glDisable( GL_FOG );
         glDepthMask( GL_FALSE );
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
 
@@ -69,8 +80,8 @@ public:
                 glColor3f(255.0f, 255.0f, 255.0f); //r,g,b
                 glNormal3f(0.0f, 255.0f, 1.0f); //ooz, a, oow
 
-                glTexCoord3f( mins, mint, 1.0f);
-                glVertex3f( minx, miny, 1.0f);
+                glTexCoord3f( mins, mint, 1.0f); //tmuvtx[0]
+                glVertex3f( minx, miny, 1.0f); //xyz
 
                 glTexCoord3f(maxs, mint, 1.0f);
                 glVertex3f( maxx, miny, 1.0f);
@@ -92,13 +103,16 @@ public:
             LOGD(LFB, "fbo draw texture ffp disable shader.\n");
             OGLShaders_Disable();
 
-            glMatrixMode(GL_PROJECTION);
-            glLoadIdentity();
-            //same flip as grClipWindow
-            if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
-                glOrtho(0.0, GlideWindowWidthD, 0.0, GlideWindowHeightD, -1.0, 1.0);
-            else
-                glOrtho(0.0, GlideWindowWidthD, GlideWindowHeightD, 0.0, -1.0, 1.0);
+            if(GLExt.ShaderEnabled || !screen)
+            {
+                glMatrixMode(GL_PROJECTION);
+                glLoadIdentity();
+                //same flip as grClipWindow
+                if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
+                    glOrtho(0.0, GlideWindowWidthD, 0.0, GlideWindowHeightD, -1.0, 1.0);
+                else
+                    glOrtho(0.0, GlideWindowWidthD, GlideWindowHeightD, 0.0, -1.0, 1.0);
+            }
 
             glMatrixMode(GL_TEXTURE);
             glLoadIdentity();
@@ -191,6 +205,7 @@ public:
         GLenum FmtDepth = GLExt._GL_EXT_packed_depth_stencil ? GL_DEPTH_STENCIL_EXT : GL_DEPTH_COMPONENT;
         GLenum typeDepth = GLExt._GL_EXT_packed_depth_stencil ? GL_UNSIGNED_INT_24_8_EXT : GL_UNSIGNED_INT;
         
+        //TODO: always use 32bit color for alpha buffering
         if(Glide.ColorBits != 32)
         {
             FmtColor = internalFmtColor = GL_RGB;
