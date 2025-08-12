@@ -161,7 +161,7 @@ const char vs2x[] =
 "    gl_Position.z = mix(-2.0*oow + 1.0, (misc.x * 2.0 - 1.0), stwdiff0.y); \n" /// z/w selection for depth: utilize stwdiff0
 "    gl_Position.w = 1.0; \n"
 "#if TMU >= 1 \n"
-"    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
+"    texcoord0 = vec4(clamp(st0.xy,-99999.0,99999.0), 0.0, 1.0);  \n"
 //note: it can be pre-divided by w in vs, but for glide3x clip space compatibility, the divide will be performed in fs.
 "    texcoord0.w = mix(oow, clamp(q0,0.0,1.0), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
@@ -189,7 +189,7 @@ const char vs3x[] =
     //needs to clamp it. perhaps a clamp on ST1,ST2,ST3 is also needed.
     //like the clamp used for vs2x, here the values of ST0/Q0 is not used but it will corrupt ST1/Q1 during mix,
     //even if the mix factor contributes 0 to ST0/Q0.
-"    texcoord0 = vec4(clamp(st0.xy,-999999.0,999999.0), 0.0, 1.0);  \n"
+"    texcoord0 = vec4(clamp(st0.xy,-99999.0,99999.0), 0.0, 1.0);  \n"
 "    texcoord0.w = mix(pos_q, clamp(q0, 0.0, 1.0), stwdiff0.x);  \n" //GR_STWHINT_W_DIFF_TMU0
 "#if TMU >= 2 \n"
 "    texcoord1 = vec4(mix(texcoord0.xy, st1, stwdiff1.y), 0.0, 1.0);  \n" //GR_STWHINT_ST_DIFF_TMU1

@@ -1007,8 +1007,8 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
             if(OGLRender.VLInfo.STn[j].enabled)
             {
                 COPY_DATA(pST[j], STn[j]); //redundant copy of R,Q (assertion failure)
-                pST[j]->s = CLAMP(pST[j]->s, -999999.0f, 999999.0f);
-                pST[j]->t = CLAMP(pST[j]->t, -999999.0f, 999999.0f);
+                pST[j]->s = CLAMP(pST[j]->s, -99999.0f, 99999.0f);
+                pST[j]->t = CLAMP(pST[j]->t, -99999.0f, 99999.0f);
                 pST[j]->r = 0;
             }
             else if(j > 0)//inherited from last
