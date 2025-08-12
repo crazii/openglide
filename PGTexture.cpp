@@ -16,9 +16,12 @@
 #include "GLExtensions.h"
 #include "FormatConversion.h"
 #include "comppb.h" //TODO: license issue (GPL vs LGPL) (https://3dfx.retropc.se/reference.html)
+#ifndef _MSC_VER
 #undef min
 #undef max
+#endif
 #include <map>
+#include <utility>
 
 using namespace std;
 

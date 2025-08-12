@@ -35,7 +35,7 @@ static inline int BSR(int v)
 
 #define static_assert(exp) extern char neg_index[(exp)?1:-1]
 
-#define DATA_ALIGN(n) __declspec(align(n))
+#define DATA_ALIGN(n) //__declspec(align(n)) //not supported by VC6
 
 #endif//_MSC_VER
 

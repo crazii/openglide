@@ -10,9 +10,8 @@
 //*               Linux version by Simon White
 //*              this file was added by crazii
 //**************************************************************
-
-#include "OGLShaders.h"
 #include "OpenGlide.h"
+#include "OGLShaders.h"
 #include "GLExtensions.h"
 #include "PGTexture.h"
 #include "FXAA.h"
@@ -22,7 +21,7 @@
 
 #include <stdio.h>
 #ifdef _MSC_VER
-#include <hash_map>
+#include <map>
 #else
 #include <unordered_map>
 #endif
@@ -35,6 +34,11 @@
 //variation on texcombine, colorcombine and alphacombine,
 //will optmize shader code using constants, but may cause shader variations explode
 #define OGLSHADER_FULL_VARIATION 0
+
+#ifdef _MSC_VER
+#undef OGLSHADER_FULL_VARIATION
+#define OGLSHADER_FULL_VARIATION 0
+#endif
 
 //vertex attributes have to be used for GLIDE3,
 //because q(oow), z, w, a(color alpha), w[n] (texcoords) could be sepeareted streams at any offsets (defined by vertexlayout).
@@ -466,6 +470,10 @@ class ProgramDB
         {
             return memcmp(this, &kw, sizeof(*this)) == 0;
         }
+		bool operator<(const Keywords& kw) const
+		{
+			return memcmp(this, &kw, sizeof(*this)) < 0;
+		}
 
         void LoadCurrentState()
         {
@@ -502,7 +510,7 @@ class ProgramDB
     }; //Keywords
 
     #ifdef _MSC_VER //msvc6
-    typedef std::hash_map<Keywords, GLProgram*> hashed_programs;
+    typedef std::map<Keywords, GLProgram> hashed_programs;
     #else
     struct KeywordHash
     {
@@ -1002,7 +1010,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             else
             #endif
             //LOGD(SHADER, "SU_VIEWPORT %d %d %d %d\n", Glide.State.ClipMinX, Glide.State.ClipMaxX, \
-                    Glide.State.ClipMinY, Glide.State.ClipMaxY);
+            //        Glide.State.ClipMinY, Glide.State.ClipMaxY);
             if(Glide.State.ClipMaxX != Glide.State.ClipMinX && Glide.State.ClipMaxY != Glide.State.ClipMinY)
             {
                 //the viewport is a simplified (2d) orhto matrix
@@ -1064,7 +1072,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
 #endif
         break;
         case SU_CHROMAKEY:
-            if(CurrentProgram && CurrentProgram->ChromaKeyEnabled != OpenGL.ChromaKey )
+            if(CurrentProgram && (!!CurrentProgram->ChromaKeyEnabled) != OpenGL.ChromaKey )
             {
                 LOGD(SHADER, "chroma key changed: %d\n", OpenGL.ChromaKey);
                 CurrentProgram = NULL;
@@ -1185,7 +1193,7 @@ void OGLShaders_Apply()
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
             //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
-                CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
+            //    CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
         }
     }
 }

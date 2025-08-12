@@ -28,7 +28,7 @@ public:
     static void DrawTexture(float mins, float mint, float maxs, float maxt, float invw, float invh, bool screen, bool flip, GLProgram* program)
     {
         //LOGD(LFB, "fbo draw texture s=%f,%f, t=%f,%f w=%f, h=%f screen=%d flip=%d, shader=%x vpw=%f vph=%f\n", \
-            mins, maxs, mint, maxt, 1.0f/invw, 1.0f/invh, screen, flip, program, GlideWindowWidthF, GlideWindowHeightF);
+        //    mins, maxs, mint, maxt, 1.0f/invw, 1.0f/invh, screen, flip, program, GlideWindowWidthF, GlideWindowHeightF);
             
         //Note: add half texel offset to avoid bilinear bleeding
         // mins += 0.5f; 
@@ -136,7 +136,7 @@ public:
         }
     }
 
-    inline bool MSAA_Enabled() {return m_MSAAFBO;}
+    inline bool MSAA_Enabled() {return !!m_MSAAFBO;}
 
     void Init()
     {

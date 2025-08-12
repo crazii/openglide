@@ -13,8 +13,10 @@
 #include "OpenGlide.h"
 #include "TexDB.h"
 #include "GLExtensions.h"
+#ifndef _MSC_VER
 #undef min
 #undef max
+#endif
 #include <set>
 
 using namespace std;

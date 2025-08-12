@@ -47,7 +47,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "HAVE_MMX" /YX /FD /c
-# ADD CPP /nologo /G6 /Gr /MT /W3 /vd0 /O2 /Oy /Ob2 /I "." /I "platform/windows" /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "CPPDLL" /D "HAVE_MMX" /D "NOMINMAX" /YX /FD /c
+# ADD CPP /nologo /G6 /Gr /MT /W3 /vd0 /O2 /Ob2 /I "." /I "platform/windows" /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "CPPDLL" /D "HAVE_MMX" /D "NOMINMAX" /YX /FD /c
 # SUBTRACT CPP /Fr
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o "NUL" /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o "NUL" /win32
@@ -242,6 +242,10 @@ SOURCE=.\FormatConversion.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\FXAA.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\glext.h
 # End Source File
 # Begin Source File
@@ -267,6 +271,10 @@ SOURCE=.\log.h
 # Begin Source File
 
 SOURCE=.\OGLColorAlphaTables.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\OGLShaders.h
 # End Source File
 # Begin Source File
 
@@ -323,6 +331,10 @@ SOURCE=.\sdk2_sst1vid.h
 # Begin Source File
 
 SOURCE=.\TexDB.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\platform\windows\win32_config.h
 # End Source File
 # Begin Source File
 
@@ -407,6 +419,10 @@ SOURCE=.\OGLFogTables.cpp
 # Begin Source File
 
 SOURCE=.\OGLMiscTables.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\OGLShaders.cpp
 # End Source File
 # Begin Source File
 

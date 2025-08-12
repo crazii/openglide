@@ -997,7 +997,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
     float mins, mint, maxs, maxt;
     float ooz;
     float texscale_ffp_x, texscale_ffp_y;
-    bool lfb_alpha = LFBWriteModes[LFB_CurrrentWriteMode]->HasAlpha;
+    bool lfb_alpha = !!LFBWriteModes[LFB_CurrrentWriteMode]->HasAlpha;
 
     if(LFB_UseShader)
     {

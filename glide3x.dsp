@@ -140,6 +140,10 @@ SOURCE=.\OGLColorAlphaTables.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\OGLShaders.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\OGLTables.h
 # End Source File
 # Begin Source File
@@ -193,6 +197,10 @@ SOURCE=.\sdk2_sst1vid.h
 # Begin Source File
 
 SOURCE=.\TexDB.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\platform\windows\win32_config.h
 # End Source File
 # Begin Source File
 
@@ -285,6 +293,10 @@ SOURCE=.\OGLFogTables.cpp
 # Begin Source File
 
 SOURCE=.\OGLMiscTables.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\OGLShaders.cpp
 # End Source File
 # Begin Source File
 
