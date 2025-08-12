@@ -356,9 +356,13 @@ grTexMipMapMode( GrChipID_t     tmu,
     Glide.State.MipMapMode[tmu] = mode;
     Glide.State.LodBlend[tmu] = lodBlend;
 
-    grTexFilterMode( tmu,
-                Glide.State.MinFilterMode[tmu],
-                Glide.State.MagFilterMode[tmu] );
+    GrTextureFilterMode_t min = Glide.State.MinFilterMode[tmu];
+    GrTextureFilterMode_t mag = Glide.State.MagFilterMode[tmu];
+
+    Glide.State.MinFilterMode[tmu] = -1;
+    Glide.State.MagFilterMode[tmu] = -1;
+
+    grTexFilterMode( tmu, min, mag );
 
     LOGD(GLIDE_DEBUG, "grTexMipMapMode" );
 }

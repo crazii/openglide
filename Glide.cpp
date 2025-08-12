@@ -348,10 +348,10 @@ void InitOpenGL( void )
     #endif
     {
         //grTexClampMode & grTexFilterMode updated at the same time, avoid un-inited states
-        OpenGL.MinFilterMode[i] = GL_NEAREST;
+        OpenGL.MinFilterMode[i] = GL_NEAREST; //default: GR_TEXTUREFILTER_POINT_SAMPLED: 0
         OpenGL.MagFilterMode[i] = GL_NEAREST;
-        OpenGL.SClampMode[i] = GL_CLAMP_TO_EDGE;
-        OpenGL.TClampMode[i] = GL_CLAMP_TO_EDGE;
+        OpenGL.SClampMode[i] = GL_REPEAT; //default GR_TEXTURECLAMP_WRAP:0
+        OpenGL.TClampMode[i] = GL_REPEAT;
 
         grTexClampMode( GR_TMU0+i, Glide.State.SClampMode[i], Glide.State.TClampMode[i] );
         grTexFilterMode( GR_TMU0+i, Glide.State.MinFilterMode[i], Glide.State.MagFilterMode[i] );
