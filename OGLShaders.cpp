@@ -35,7 +35,7 @@
 //will optmize shader code using constants, but may cause shader variations explode
 #define OGLSHADER_FULL_VARIATION 0
 
-#ifdef _MSC_VER
+#ifdef _MSC_VER //MSVC6 has no hashmap, std::map may have collision
 #undef OGLSHADER_FULL_VARIATION
 #define OGLSHADER_FULL_VARIATION 0
 #endif
@@ -509,14 +509,15 @@ class ProgramDB
         }
     }; //Keywords
 
-    #ifdef _MSC_VER //msvc6
-    typedef std::map<Keywords, GLProgram> hashed_programs;
-    #else
-    struct KeywordHash
+   struct KeywordHash
     {
-        std::size_t operator()(const Keywords& kw) const noexcept
+        size_t operator()(const Keywords& kw) const
+#ifdef _MSC_VER
+#else
+			noexcept
+#endif
         {
-            std::size_t hash = 0;
+            size_t hash = 0;
 #if OGLSHADER_FULL_VARIATION
             std::hash<unsigned char> h;
             #ifdef GLIDE3
@@ -554,8 +555,11 @@ class ProgramDB
 #endif
             return hash;
         }
-    };
+    };//KeywordHash
 
+    #ifdef _MSC_VER //msvc6
+    typedef std::map<Keywords, GLProgram> hashed_programs;
+	#else
     typedef std::unordered_map<Keywords, GLProgram, KeywordHash> hashed_programs;
     #endif
     
@@ -717,15 +721,13 @@ public:
 #endif            
         }
 
-#ifndef _MSC_VER
         KeywordHash h;
         prog->id = h(kw);
-#endif
 
         p_glLinkProgramARB(p);
         GLsizei len = 0;
         p_glGetInfoLogARB(p, sizeof(buff), &len, buff);
-        LOGD(INIT|SHADER, "shader program %x: %s\n", prog->id, len ? buff : "success");
+        LOGD(INIT|SHADER, "shader program %x id=%x: %s\n", prog, prog->id, len ? buff : "success");
 
         p_glDetachObjectARB(p, vs);
         p_glDetachObjectARB(p, fs);
@@ -771,6 +773,7 @@ public:
 #endif
             snprintf(buff, sizeof(buff)-1, "wh%d", j);
             prog->WH[j] = p_glGetUniformLocationARB(p, buff);
+            LOGD(SHADER, "shader %x wh%d loc: %d\n", prog->id, j, prog->WH[j]);
 #if GLIDE3
             p_glUniform4fARB(prog->WH[j], 1, 1, 0, 0);
 #endif
@@ -791,7 +794,6 @@ public:
             prog->WH[k] = -1;
         }
 
-        LOGD(SHADER, "shader %x wh%d loc: %d\n", prog->id, 0, prog->WH[0]);
         prog->Viewport = p_glGetUniformLocationARB(p, "viewport");
         prog->ChromaKey = p_glGetUniformLocationARB(p, "chromakey");
 #if !OGLSHADER_FULL_VARIATION
@@ -1192,8 +1194,8 @@ void OGLShaders_Apply()
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
-            //LOGD(SHADER, "shader %x tex wh %d: %x - %f %f %f %f\n", CurrentProgram->id, i,  \
-            //    CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
+            LOGD(SHADER, "shader %x id=%x tex wh%d: %d - %f %f %f %f\n", CurrentProgram, CurrentProgram->id, i,  \
+                CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
         }
     }
 }

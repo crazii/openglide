@@ -205,6 +205,7 @@ PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
 {
     m_tmu = tmu;
     m_db = db;
+    m_wAspect = m_hAspect = 0;
 
     m_table_dirty[GR_TEXTABLE_NCC0] = 
     m_table_dirty[GR_TEXTABLE_NCC1] = 
