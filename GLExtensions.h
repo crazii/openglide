@@ -54,6 +54,7 @@ void GLEXT_Init();
 // redeclared as different type of symbol (func->variable).
 extern PFNGLCLIENTACTIVETEXTUREARBPROC          p_glClientActiveTexture;
 extern PFNGLMULTITEXCOORD4FARBPROC              p_glMultiTexCoord4fARB;
+extern PFNGLMULTITEXCOORD3FARBPROC              p_glMultiTexCoord3fARB;
 extern PFNGLMULTITEXCOORD4FVARBPROC             p_glMultiTexCoord4fvARB;
 extern PFNGLACTIVETEXTUREARBPROC                p_glActiveTextureARB;
 extern PFNGLSECONDARYCOLOR3UBVEXTPROC           p_glSecondaryColor3ubvEXT;

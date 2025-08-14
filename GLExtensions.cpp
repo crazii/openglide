@@ -55,6 +55,7 @@ stExtensionSupport glNecessaryExt[] =
 PFNGLCLIENTACTIVETEXTUREARBPROC         p_glClientActiveTexture = NULL;
 
 PFNGLMULTITEXCOORD4FARBPROC             p_glMultiTexCoord4fARB = NULL;
+PFNGLMULTITEXCOORD3FARBPROC             p_glMultiTexCoord3fARB = NULL;
 PFNGLMULTITEXCOORD4FVARBPROC            p_glMultiTexCoord4fvARB = NULL;
 PFNGLACTIVETEXTUREARBPROC               p_glActiveTextureARB = NULL;
 
@@ -317,11 +318,13 @@ void GLEXT_LoadFunctions( void )
         p_glClientActiveTexture       = (PFNGLCLIENTACTIVETEXTUREARBPROC) OGLGetProcAddress( "glClientActiveTextureARB" );
         p_glActiveTextureARB          = (PFNGLACTIVETEXTUREARBPROC) OGLGetProcAddress( "glActiveTextureARB" );
         p_glMultiTexCoord4fARB        = (PFNGLMULTITEXCOORD4FARBPROC) OGLGetProcAddress( "glMultiTexCoord4fARB" );
+        p_glMultiTexCoord3fARB        = (PFNGLMULTITEXCOORD3FARBPROC) OGLGetProcAddress( "glMultiTexCoord3fARB" );
         p_glMultiTexCoord4fvARB       = (PFNGLMULTITEXCOORD4FVARBPROC) OGLGetProcAddress( "glMultiTexCoord4fvARB" );
 
         if ( ( p_glActiveTextureARB == NULL ) || 
              ( p_glMultiTexCoord4fARB == NULL ) || 
-             ( p_glMultiTexCoord4fvARB == NULL ) )
+             ( p_glMultiTexCoord4fvARB == NULL ) 
+            || !p_glMultiTexCoord3fARB )
         {
             LOGE(INIT, "Could not get the address of MultiTexture functions!\n" );
             GLExt._GL_ARB_multitexture = FXFALSE;

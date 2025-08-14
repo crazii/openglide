@@ -420,6 +420,13 @@ struct LFBWriteMode565 : public LFBWriteMode
         p_glActiveTextureARB(GL_TEXTURE0_ARB);
     }
 
+    virtual void WriteUnlock_End()
+    {
+        p_glActiveTextureARB(GL_TEXTURE0_ARB+1);
+        glDisable(GL_TEXTURE_2D);
+        p_glActiveTextureARB(GL_TEXTURE0_ARB);
+    }
+
     virtual bool PixelChanged(FxU32 loc, FxU32& changed_GLRGBA)
     {
         bool changed = LFB_Data[loc] != LFB_Backup[loc];
@@ -1205,8 +1212,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             glNormal3f(vtx[i].ooz, vtx[i].a, vtx[i].oow);
             if(OpenGL.ActiveTMUs > 1)
             {
-                p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB, vtx[i].tmuvtx[0].sow, vtx[i].tmuvtx[0].tow, vtx[i].tmuvtx[0].oow, 0);
-                p_glMultiTexCoord4fARB(GL_TEXTURE0_ARB+1, vtx[i].tmuvtx[1].sow, vtx[i].tmuvtx[1].tow, vtx[i].tmuvtx[1].oow, 0);
+                p_glMultiTexCoord3fARB(GL_TEXTURE0_ARB, vtx[i].tmuvtx[0].sow, vtx[i].tmuvtx[0].tow, vtx[i].tmuvtx[0].oow);
+                p_glMultiTexCoord3fARB(GL_TEXTURE0_ARB+1, vtx[i].tmuvtx[1].sow, vtx[i].tmuvtx[1].tow, vtx[i].tmuvtx[1].oow);
             }
             else
                 glTexCoord3f(vtx[i].tmuvtx[0].sow, vtx[i].tmuvtx[0].tow, vtx[i].tmuvtx[0].oow);
@@ -1235,7 +1242,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
 
         glFinish();
 
-        Sleep_millisec(300);
+        Sleep_millisec(3000);
         OGLFbo.DrawBuffer( DstBuffer.Buffer == GR_BUFFER_FRONTBUFFER
             ? GL_FRONT : GL_BACK );
 
