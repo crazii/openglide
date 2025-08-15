@@ -84,8 +84,6 @@ grFogColorValue( GrColor_t fogcolor )
 FX_ENTRY void FX_CALL
 grFogMode( GrFogMode_t mode )
 {
-    LOGD(FOG|PARTDONE, "grFogMode( %d )\n", mode );
-
     static GLfloat      ZeroColor[ 4 ] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
     GrFogMode_t modeSource, 
@@ -103,6 +101,8 @@ grFogMode( GrFogMode_t mode )
        return;
 
     RenderDrawPrimitives( );
+
+    LOGD(FOG|PARTDONE, "grFogMode( %d )\n", mode );
 
     Glide.State.FogMode = modeSource; //needed by OGLShaders_UpdateUniform
 

@@ -264,6 +264,7 @@ grAADrawTriangle( const GrVertex *a, const GrVertex *b, const GrVertex *c,
 FX_ENTRY void FX_CALL
 grGlideGetVertexLayout( void *layout )
 {
+    LOGD(GLIDE3X, "grGlideGetVertexLayout()\n");
     if(!layout) return;
     memcpy(layout, &Glide.v3.VLayout, sizeof(Glide.v3.VLayout));
 }
@@ -274,6 +275,7 @@ grGlideSetVertexLayout( const void *layout )
     if(!layout) return;
     
     //RenderDrawPrimitives( );
+    LOGD(GLIDE3X, "grGlideSetVertexLayout()\n");
 
     memcpy(&Glide.v3.VLayout, layout, sizeof(Glide.v3.VLayout));
     Glide.v3.VLayoutDirty = FXTRUE;
@@ -288,6 +290,7 @@ grVertexLayout(FxU32 param, FxI32 offset, FxU32 mode)
         return;
     }
 
+    LOGD(GLIDE3X, "grVertexLayout(%d %d %d)\n", param, offset, mode);
     //RenderDrawPrimitives( ); //called in UpdateVertexLayout
     Glide.v3.VLayoutDirty = Glide.v3.VLayoutDirty || Glide.v3.VLayout[param].offset != offset || Glide.v3.VLayout[param].enabled != mode;
 
@@ -365,6 +368,7 @@ grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count, const void *pointer, FxU32 
         RenderDrawPrimitives( );
         glFlush( );
     }
+    //LOGD(DRAW|GLIDE3X, "grDrawVertexArrayContiguous end\n");
 }
 
 FX_ENTRY void FX_CALL

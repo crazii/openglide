@@ -185,16 +185,14 @@ grColorCombine( GrCombineFunction_t function, GrCombineFactor_t factor,
         }
     }
 
-    if ( ( (function >= GR_COMBINE_FUNCTION_SCALE_OTHER && function <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA) /*other*/ &&
-            ( other == GR_COMBINE_OTHER_TEXTURE ) &&
-            ( Glide.State.TextureCombineCFunction != GR_COMBINE_FUNCTION_ZERO )
-         )
+    if ( ( (function >= GR_COMBINE_FUNCTION_SCALE_OTHER && function <= GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL_ADD_LOCAL_ALPHA) /*other*/
+            && ( other == GR_COMBINE_OTHER_TEXTURE ) )
         || ( factor == GR_COMBINE_FACTOR_TEXTURE_ALPHA )
         || ( factor == GR_COMBINE_FACTOR_ONE_MINUS_TEXTURE_ALPHA )
         || ( factor == GR_COMBINE_FACTOR_TEXTURE_RGB ) 
     )
     {
-        OpenGL.ColorTexture = true;
+        OpenGL.ColorTexture = ( Glide.State.TextureCombineCFunction[0] != GR_COMBINE_FUNCTION_ZERO );
     }
     else
     {

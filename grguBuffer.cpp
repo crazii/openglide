@@ -159,6 +159,7 @@ grRenderBuffer( GrBuffer_t dwBuffer )
 FX_ENTRY void FX_CALL 
 grFinish(void)
 {
+    LOGD(GLIDE3X, "grFinish\n");
     RenderDrawPrimitives( );
     glFinish();   
 }
@@ -166,6 +167,7 @@ grFinish(void)
 FX_ENTRY void FX_CALL 
 grFlush(void)
 {
+    LOGD(GLIDE3X, "grFlush\n");
     RenderDrawPrimitives( );
     glFlush();
 }

@@ -141,7 +141,7 @@ grGlideInit( void )
         exit(1);
     }
     
-    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i) //OpenGL.MultiTextureTMUs only available after InitWindow
+    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
         Textures[i] = new PGTexture( i, TexDB_Instance );
 
     for(int a = 0; a < sizeof(Glide.FogTableData)-64; ++a)
@@ -166,6 +166,9 @@ grGlideShutdown( void )
     {
         return;
     }
+
+    // if(OpenGL.WinOpen)
+    //     return;
 
     OpenGL.GlideInit = false;
 
@@ -199,7 +202,7 @@ grGlideShutdown( void )
     TexDB_Instance = NULL;
 
     LOGD(INIT|DONE, "grGlideShutdown done\n" );
-#if GLIDE3
+#if GLIDE3 && 0
     //dirty hack for NFS3 exit (probably WINE 10.7 only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
     if(context)
     {
@@ -415,6 +418,11 @@ grSstWinOpen(   FxU hwnd,
     const char* cfmt_str[] = {"ARGB", "ABGR", "RGBA", "BGRA"};
     LOGM(INIT, "color format=%s\n", cfmt_str[cformat]);
 
+    if(org_loc == GR_ORIGIN_ANY) org_loc = GR_ORIGIN_LOWER_LEFT;//probably not needed
+    org_loc = CLAMP(org_loc, 0, 1);
+    const char* origin_str[] = {"UPPER_LEFT", "LOWER_LEFT",};
+    LOGM(INIT, "origin=%s\n", origin_str[org_loc]);
+
     Glide.State.ColorFormat = cformat;
     Glide.NumBuffers        = num_buffers;
     Glide.AuxBuffers        = num_aux_buffers;
@@ -547,7 +555,7 @@ grSstWinClose( void )
 {
     #ifdef GLIDE3
     LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
-    if ( OpenGL.WinOpen != 1 )
+    if ( OpenGL.WinOpen > 1 )
     {
         if(OpenGL.WinOpen)
             --OpenGL.WinOpen;
@@ -556,7 +564,8 @@ grSstWinClose( void )
         if(ret)
             return ret;
     }
-    --OpenGL.WinOpen;
+    if((--OpenGL.WinOpen) < 0)
+        return FXTRUE;
     #else
     LOGD(INIT, "grSstWinClose() - %d\n", OpenGL.WinOpen);
     if(!OpenGL.WinOpen)
@@ -783,14 +792,17 @@ grSstScreenWidth( void )
 FX_ENTRY void FX_CALL
 grSstOrigin( GrOriginLocation_t  origin )
 {
-
-    LOGD(DONE, "grSstSetOrigin( %d )\n", origin );
+    if(Glide.State.OriginInformation == origin)
+        return;
 
     RenderDrawPrimitives( );
+
+    LOGD(DONE, "grSstSetOrigin( %d )\n", origin );
 
     Glide.State.OriginInformation = origin;
 
     UpdateProjectionViewport(false);
+    OGLShaders_UpdateUniform(SU_VIEWPORT);
 
     grCullMode( Glide.State.CullMode );
 

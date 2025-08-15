@@ -531,7 +531,7 @@ void RenderDrawPrimitives( )
 {
     ENSURE_GLCONTEXT(); //easy check context because other gl calls usually call this
 
-    if ( !OGLRender.VertexCount)
+    if (!OGLRender.VertexCount)
     {
         OGLState::apply_all();
         return;
@@ -1167,39 +1167,49 @@ static void Render_Internal_DrawPrimitivesShader3x()
 
     #if 0
     #define DRAW DEFAULT
-    static char buffer[1024*64];
-    static char* p = buffer;
-
-    if(buffer+sizeof(buffer)-p-1 < 64+128*OGLRender.VertexCount)
     {
+        static char buffer[1024*64];
+        static char* p = buffer;
+        #define CACHE 0
+
+        #if CACHE
+        if(buffer+sizeof(buffer)-p-1 < 64+128*OGLRender.VertexCount)
+        {
+            LOGD(DRAW|GLIDE3X, buffer);
+            p = buffer;
+        }
+        #endif
+
+        p += snprintf(p, buffer+sizeof(buffer)-p-1, "count=%d ptr=%x glmode=%x\n", OGLRender.VertexCount, OGLRender.glide3xDrawVertices, OGLRender.Mode);
+        const float* f = (const float*)OGLRender.glide3xDrawVertices;
+        for(int i = 0; i < OGLRender.VertexCount; ++i)
+        {
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "v[%d/%d]=%f %f ", i+1, OGLRender.VertexCount, f[0], f[1]);
+            if(OGLRender.VLInfo.Z.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "z=%f ", f[OGLRender.VLInfo.Z.offset/4]);
+            if(OGLRender.VLInfo.W.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "w=%f ", f[OGLRender.VLInfo.W.offset/4]);
+            if(OGLRender.VLInfo.Q.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "q=%f ", f[OGLRender.VLInfo.Q.offset/4]);
+            if(OGLRender.VLInfo.PARGB.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "pargb=%x ", f[OGLRender.VLInfo.PARGB.offset/4]);
+            if(OGLRender.VLInfo.ST0.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "st0=%f %f ", f[OGLRender.VLInfo.ST0.offset/4], f[OGLRender.VLInfo.ST0.offset/4 + 1]);
+            if(OGLRender.VLInfo.Q0.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "q0=%f ", f[OGLRender.VLInfo.Q0.offset/4]);
+            if(OGLRender.VLInfo.ST1.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "st1=%f %f ", f[OGLRender.VLInfo.ST1.offset/4], f[OGLRender.VLInfo.ST1.offset/4 + 1]);
+            if(OGLRender.VLInfo.Q1.enabled)
+                p += snprintf(p, buffer+sizeof(buffer)-p-1, "q1=%f ", f[OGLRender.VLInfo.Q1.offset/4]);
+            f += stride/4;
+            p += snprintf(p, buffer+sizeof(buffer)-p-1, "\n");
+        }
+        #if !CACHE
         LOGD(DRAW|GLIDE3X, buffer);
         p = buffer;
+        #endif
     }
-
-    p += snprintf(p, buffer+sizeof(buffer)-p-1, "count=%d ptr=%x glmode=%x\n", OGLRender.VertexCount, OGLRender.glide3xDrawVertices, OGLRender.Mode);
-    const float* f = (const float*)OGLRender.glide3xDrawVertices;
-    for(int i = 0; i < OGLRender.VertexCount; ++i)
-    {
-        p += snprintf(p, buffer+sizeof(buffer)-p-1, "v[%d/%d]=%f %f ", i+1, OGLRender.VertexCount, f[0], f[1]);
-        if(OGLRender.VLInfo.Z.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "z=%f ", f[OGLRender.VLInfo.Z.offset/4]);
-        if(OGLRender.VLInfo.W.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "w=%f ", f[OGLRender.VLInfo.W.offset/4]);
-        if(OGLRender.VLInfo.Q.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q=%f ", f[OGLRender.VLInfo.Q.offset/4]);
-        if(OGLRender.VLInfo.PARGB.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "pargb=%x ", f[OGLRender.VLInfo.PARGB.offset/4]);
-        if(OGLRender.VLInfo.ST0.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "st0=%f %f ", f[OGLRender.VLInfo.ST0.offset/4], f[OGLRender.VLInfo.ST0.offset/4 + 1]);
-        if(OGLRender.VLInfo.Q0.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q0=%f ", f[OGLRender.VLInfo.Q0.offset/4]);
-        if(OGLRender.VLInfo.ST1.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "st1=%f %f ", f[OGLRender.VLInfo.ST1.offset/4], f[OGLRender.VLInfo.ST1.offset/4 + 1]);
-        if(OGLRender.VLInfo.Q1.enabled)
-            p += snprintf(p, buffer+sizeof(buffer)-p-1, "q1=%f ", f[OGLRender.VLInfo.Q1.offset/4]);
-        f += stride/4;
-        p += snprintf(p, buffer+sizeof(buffer)-p-1, "\n");
-    }
+    #undef CACHE
     #undef DRAW
     #endif
 
@@ -1258,7 +1268,9 @@ static void Render_Internal_DrawPrimitivesShader3x()
         p_glVertexAttrib1fARB(SHADER3_ATTRIB_Q0+j, 1.0f);
     }
 
+    //LOGD(DRAW, "glDrawArrays\n");
     glDrawArrays(OGLRender.Mode, 0, OGLRender.VertexCount);
+    //LOGD(DRAW, "glDrawArrays end\n");
 }
 
 void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stride)

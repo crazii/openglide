@@ -140,6 +140,8 @@ static FxBool GlideModes[4] = {FXFALSE, FXFALSE, FXFALSE, FXTRUE,};
 FX_ENTRY FxI32 FX_CALL 
 grGet( FxU32 pname, FxU32 plength, FxI32 *params )
 {
+    LOGD(GLIDE3X, "grGet(%x %d %x)\n", pname, plength, params);
+
     if(pname >= ARRAYSIZE(get_tables) || plength == 0)
     {
         if(pname == GR_MEMTYPE && plength == 4)
@@ -232,6 +234,9 @@ grGetString( FxU32 pname )
     }
     else if(pname == GR_EXTENSION)
     {
+        //voodoo2/banshee: https://github.com/Danaozhong/3dfx-Glide-API/blob/master/glide3x/cvg/glide3/src/diget.c
+        //"CHROMARANGE TEXCHROMA TEXMIRROR PALETTE6666 FOGCOORD RESOLUTION";
+
         //https://github.com/Danaozhong/3dfx-Glide-API/blob/master/glide3x/h3/glide3/src/diget.c
         //voodoo3: " CHROMARANGE TEXCHROMA TEXMIRROR PALETTE6666 FOGCOORD SURFACE COMMAND_TRANSPORT "
 
@@ -244,7 +249,7 @@ grGetString( FxU32 pname )
                 ;
     }
     else
-        return NULL;
+        return "ERROR";
 }
 
 FX_ENTRY FxBool FX_CALL 
