@@ -64,7 +64,7 @@ public:
     static inline FxU32 TextureMemRequired( FxU32 evenOdd, GrTexInfo *info )
     {
 
-        if(evenOdd == (GR_MIPMAPLEVELMASK_EVEN|GR_MIPMAPLEVELMASK_ODD))
+        if(evenOdd == GR_MIPMAPLEVELMASK_BOTH)
         {
         #ifdef GLIDE3
             //LOGD(TEXTURE, "TextureMemRequired: l=%x s=%x a=%d, f=%x, sz=%x\n", 

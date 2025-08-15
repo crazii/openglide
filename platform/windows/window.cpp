@@ -19,7 +19,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <set>
-#include <vector>
 
 #include "OpenGlide.h"
 #include <winuser.h>
@@ -129,9 +128,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 #endif
 
 BOOL CALLBACK EnumNextWindowsProc_Init(HWND hWnd, LPARAM lParam);
-#if FOREGROUND_FIXUP
-BOOL CALLBACK EnumNextWindowsProc_Close(HWND hWnd, LPARAM lParam);
-#endif
 
 #if SETUP_WINDOWSHOOK
 static HHOOK hHookCallWndProc;
@@ -257,11 +253,11 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         #endif
         loadlibrary = TRUE;
     }
-
+#endif
     //some clients unload ICD dlls on focus switch (i.e. window minimize)
     //need hook them everytime
-    HookLibrariies();
-#endif
+    if(hwnd != testmode_wnd) //hooklibraries can be called for testmode_wnd. it's skipped just to show the first hook message
+        HookLibrariies();
 
     mode_changed = false;
     assert(GetWindowThreadProcessId(hwnd, NULL) == GetCurrentThreadId());
@@ -508,11 +504,6 @@ void FinaliseOpenGLWindow( void)
         }
         else
             LOGD(INIT, "skip restore window proc: %x, cur=%x\n", WndProcData->OldWndProc, curWndProc);
-
-        //this is a fix for full screen mode for OpenGL ICD, WIN+D doesn't hide the window after the first working call, (Alt+tab is somehow OK) - fixed in windowposchanging
-        //LOGD(INIT, "minimize window\n");
-        //WndProcData->AllowResize = TRUE;
-        //ShowWindow(hWND, SW_MINIMIZE);
     }
     else
     {
@@ -568,12 +559,6 @@ void FinaliseOpenGLWindow( void)
     hDC = NULL;
     hWND = NULL;
 
-    #if FOREGROUND_FIXUP
-    //LOGD(INIT, "list of windows: ");
-    EnumWindows(EnumNextWindowsProc_Close, (LPARAM)cpid);
-    //LOGD(INIT, "\n");
-    #endif
-
     LOGD(INIT, "FinaliseOpenGLWindow done\n");
 }
 
@@ -620,7 +605,7 @@ void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
     {
         RECT workarea = {0};
         #if defined(_MSC_VER)
-        SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0); //not working properly for wine when mode changed.
+        SystemParametersInfo(SPI_GETWORKAREA, 0, &workarea, 0); //not working properly for wine (10.0) when mode changed.
         #else
         MONITORINFO info;
         info.cbSize = sizeof(MONITORINFO);
@@ -738,7 +723,10 @@ void SwapBuffers(int swap_interval)
     if(last_interval != swap_interval)
     {
         if(p_wglSwapIntervalEXT && enablevsync)
+        {
+            LOGM(INIT, "wglSwapIntervalEXT: %d\n", max(1,swap_interval));
             p_wglSwapIntervalEXT(max(1,swap_interval));
+        }
         last_interval = swap_interval;
     }
     SwapBuffers(hDC);
@@ -1139,6 +1127,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         chain = FALSE;
     }
     #endif
+    //some clients doesn't handle WM_PAINT, it cause the system to keep sending WM_PAINT,
+    //so that PROCESS_MESSAGES() got stuck for long. 
+    //here we just validate the rect by calling BeginPaint/EndPaint to avoid that.
     else if(uMsg == WM_PAINT)
     {
         PAINTSTRUCT ps;
@@ -1147,7 +1138,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         ret = 0;
         chain = FALSE;
         //SendMessage(hwnd, WM_NCPAINT, 0, 0);
-        CallWindowProc(DefWindowProc, hwnd, WM_NCPAINT, 0, 0);
+        CallWindowProc(DefWindowProc, hwnd, WM_NCPAINT, 0, 0); //fix black NC area (caption etc.)
     }
     else if(uMsg == WM_DESTROY)
     {
@@ -1220,9 +1211,10 @@ static inline LRESULT CallNextHook(int nCode, WPARAM wParam, LPARAM lParam, HWND
 {
     if(hwnd == HookSkipHWND || hwnd == hWND)
     {
+        LOGD(INIT, "HOOK Skip msg=%x\n", msg);
         return 0;
     }
-    //LOGD(INIT, "HOOK CallWndProc CallNextHookEx\n");
+    LOGD(INIT, "HOOK CallNextHookEx\n");
     return CallNextHookEx(NULL, nCode, wParam, lParam);
 }
 
