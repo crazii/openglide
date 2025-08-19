@@ -167,9 +167,6 @@ grGlideShutdown( void )
         return;
     }
 
-    // if(OpenGL.WinOpen)
-    //     return;
-
     OpenGL.GlideInit = false;
 
     LOGD(INIT, LOG_SEPARATE);
@@ -654,7 +651,7 @@ grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
 
     const int color_buffers = 2; //double buffering
     //const int color_buffers = 3; //fake tripple buffering
-    const int aux_buffers = 1;
+    const int aux_buffers = 1; //depth or alpha buffer
 
     static const GrResolution resolution_list[] = 
     {

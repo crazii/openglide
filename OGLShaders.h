@@ -14,7 +14,6 @@
 #ifndef __OGLSHADERS_H__
 #define __OGLSHADERS_H__
 #include "GLExtensions.h"
-#include "openglide_config.h"
 
 #ifdef GLIDE3
 #define SHADER3_ATTRIB_XY 0
@@ -75,6 +74,7 @@ struct GLProgram
     GLhandleARB Handle;
     int id; //debug id
     FxBool External;
+    FxBool WindowCoords; //always use window coords
     FxBool FogEnabled;
     FxBool ChromaKeyEnabled;
 
@@ -120,6 +120,7 @@ struct OGLShader_ExtInfo
     bool fog;
     bool chromakey;
     bool fxaa;
+    bool windowcoords;
 };
 
 bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int count, int maxTexCount);

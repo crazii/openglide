@@ -282,11 +282,11 @@ enum
 
 static OGLShader_ExtInfo LFBShaderInfo[LFB_SHADER_COUNT] = 
 {
-    {2, false, false, false,},
-    {2, true, true, false,},
-    {1, false, true, false,},
-    {1, true, true, false,},
-    {1, false, false, false,},
+    {2, false, false, false, true, },
+    {2, true, true, false, true, },
+    {1, false, true, false, true, },
+    {1, true, true, false, true, },
+    {1, false, false, false, true, },
 };
 
 static GLProgram* LFB_Shaders[LFB_SHADER_COUNT];
@@ -1105,7 +1105,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
             LOGD(LFB, "lfb stencil disable shader.\n");
             OGLShaders_Disable();
             grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
-            UpdateProjectionViewport(false, true);
+            OGLFBO::SetupProjection();
 
             glStencilMask(0xFF);
             glClear(GL_STENCIL_BUFFER_BIT);
@@ -1259,7 +1259,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
         LOGD(LFB, "lfb ffp write unlock disable shader.\n");
         OGLShaders_Disable();
         grClipWindow(0, 0, Glide.WindowWidth, Glide.WindowHeight);
-        UpdateProjectionViewport(false, true); //update project matrix (for shader mode, it is not updated)
+        OGLFBO::SetupProjection(); //update project matrix (for shader mode, it is not updated, see @UpdateProjectionViewport)
         glMatrixMode(GL_TEXTURE);
         glLoadIdentity();
         glScalef(texscale_ffp_x, texscale_ffp_y, 1.0f);

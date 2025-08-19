@@ -305,6 +305,7 @@ grCoordinateSpace( GrCoordinateSpaceMode_t mode )
     LOGD(MISC|DEFAULT|GLIDE3X, "grCoordinateSpace: %s.\n", mode == 0 ? "window" : "clip");
     Glide.State.v3.CS = mode;
     UpdateProjectionViewport(false);
+    OGLShaders_UpdateUniform(SU_VIEWPORT);
     OGLShaders_UpdateUniform(SU_COORD_SPACE);
 }
 

@@ -25,6 +25,21 @@ public:
         return BSR(val-1);
     }
 
+    //setup fixed-function pipeline projection matrix
+    //this is used especially when shaders are enabled but the drawcalls are not using shaders
+    //also used when shaders are not enabled, but client uses clip space coords (clip space projection matrix) - it will overwrite the pipeline
+    //clip space projecion matrix with a normal windowed projection matrix.
+    static void SetupProjection()
+    {
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        //same flip as grClipWindow
+        if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
+            glOrtho(0.0, GlideWindowWidthD, 0.0, GlideWindowHeightD, -1.0, 1.0);
+        else
+            glOrtho(0.0, GlideWindowWidthD, GlideWindowHeightD, 0.0, -1.0, 1.0);
+    }
+
     static void DrawTexture(float mins, float mint, float maxs, float maxt, float invw, float invh, bool screen, bool flip, GLProgram* program)
     {
         //LOGD(LFB, "fbo draw texture s=%f,%f, t=%f,%f w=%f, h=%f screen=%d flip=%d, shader=%x vpw=%f vph=%f\n", \
@@ -68,6 +83,8 @@ public:
 
         if(program)
         {
+            assert(program->WindowCoords); //minx, miny, maxx, maxy are in window coords, shader should match
+            
             //set full screen viewport (shader SU_VIEWPORT)
             LOGD(LFB, "fbo draw texture using shader.\n");
 
@@ -103,16 +120,8 @@ public:
             LOGD(LFB, "fbo draw texture ffp disable shader.\n");
             OGLShaders_Disable();
 
-            if(GLExt.ShaderEnabled || !screen)
-            {
-                glMatrixMode(GL_PROJECTION);
-                glLoadIdentity();
-                //same flip as grClipWindow
-                if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
-                    glOrtho(0.0, GlideWindowWidthD, 0.0, GlideWindowHeightD, -1.0, 1.0);
-                else
-                    glOrtho(0.0, GlideWindowWidthD, GlideWindowHeightD, 0.0, -1.0, 1.0);
-            }
+            //always set custom projection matrix, ignoring the glide pipeline settings(clip or window coords)
+            SetupProjection();
 
             glMatrixMode(GL_TEXTURE);
             glLoadIdentity();

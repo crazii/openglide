@@ -323,8 +323,8 @@ void LFB_PostProcess(FxBool frameCleared);
 //OpenGL_EnableTMU should be always used.
 void EnableGLTexture(int tmu, bool enable);
 
-//GL's projection matrix (fixed function pipeline) will not be updated if shaders are enabled, unless force_projection is true.
-void UpdateProjectionViewport(bool viewport, bool force_projection = false);
+//GL's projection matrix (fixed function pipeline) will not be updated if shaders are enabled
+void UpdateProjectionViewport(bool viewport);
 
 int DetectMMX();
 

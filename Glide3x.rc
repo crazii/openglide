@@ -7,7 +7,7 @@
 //
 // Generated from the TEXTINCLUDE 2 resource.
 //
-#include "afxres.h"
+#include "winres.h"
 
 /////////////////////////////////////////////////////////////////////////////
 #undef APSTUDIO_READONLY_SYMBOLS
@@ -49,7 +49,7 @@ BEGIN
             VALUE "FileDescription", "Glide3x\0"
             VALUE "FileVersion", "2, 43, 9, 9\0"
             VALUE "InternalName", "Glide3x\0"
-            VALUE "LegalCopyright", "Copyright © 2002\0"
+            VALUE "LegalCopyright", "Copyright ï¿½ 2002\0"
             VALUE "LegalTrademarks", "\0"
             VALUE "OriginalFilename", "glide3x.dll\0"
             VALUE "PrivateBuild", "\0"

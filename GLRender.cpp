@@ -980,7 +980,12 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
                 pV->z *= D1OVER65536; //glide3 Z ranges [0,65536] while glide2x Z is 65535/z
         }
         else if(OpenGL.DepthBufferType == 2)
-            pV->z = q * pV->w;
+        {
+            if(Glide.State.v3.CS == GR_WINDOW_COORDS)
+                pV->z = q * pV->w;
+            else
+                pV->z = (-2.0f*q+1.0f) * pV->w;
+        }
 
         //LOGD(DRAW|GLIDE3X|DEFAULT, "xyzw=%f,%f,%f,%f \n", pV->x, pV->y, pV->z, pV->w);
 

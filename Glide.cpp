@@ -162,7 +162,7 @@ bool InitWindow( FxU hWnd )
         LOGW(INIT, "Diablo II detected, force TMU=1\n");
     }
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, tmus);
-    Glide.VoodooType = (GetGlideEnv() == ENV_3DFXVGL ? 1 : ((OpenGL.MultiTextureTMUs>=3 && GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine) ? 4 : 3) );
+    Glide.VoodooType = ((OpenGL.MultiTextureTMUs>=3 && GLExt._GL_EXT_texture_compression_s3tc && GLExt._GL_EXT_texture_env_combine) ? 4 : 3);
     #else
     OpenGL.MultiTextureTMUs = min(GLExt.MultiTexCount, min(GLIDE_NUM_TMU, tmus));
     Glide.VoodooType = (GetGlideEnv() == ENV_3DFXGL ? 1 : 2); //quake2 (vanilla)'s 3dfxgl doesn't recognize voodoo2
@@ -353,9 +353,23 @@ void InitOpenGL( void )
         OpenGL.SClampMode[i] = GL_REPEAT; //default GR_TEXTURECLAMP_WRAP:0
         OpenGL.TClampMode[i] = GL_REPEAT;
 
-        grTexClampMode( GR_TMU0+i, Glide.State.SClampMode[i], Glide.State.TClampMode[i] );
-        grTexFilterMode( GR_TMU0+i, Glide.State.MinFilterMode[i], Glide.State.MagFilterMode[i] );
-        grTexMipMapMode( GR_TMU0+i, Glide.State.MipMapMode[i], Glide.State.LodBlend[i] );
+        GrTextureFilterMode_t minfileter = Glide.State.MinFilterMode[i];
+        GrTextureFilterMode_t magfileter = Glide.State.MagFilterMode[i];
+        GrTextureClampMode_t sclamp = Glide.State.SClampMode[i];
+        GrTextureClampMode_t tclamp = Glide.State.TClampMode[i];
+        GrMipMapMode_t mipmapmode = Glide.State.MipMapMode[i];
+        FxBool lodblend = Glide.State.LodBlend[i];
+
+        Glide.State.SClampMode[i] = GR_TEXTURECLAMP_WRAP;
+        Glide.State.TClampMode[i] = GR_TEXTURECLAMP_WRAP;
+        Glide.State.MinFilterMode[i] = GR_TEXTUREFILTER_POINT_SAMPLED;
+        Glide.State.MagFilterMode[i] = GR_TEXTUREFILTER_POINT_SAMPLED;
+        Glide.State.MipMapMode[i] = -1;
+        Glide.State.LodBlend[i] = -1;
+
+        grTexClampMode( GR_TMU0+i, sclamp, tclamp );
+        grTexFilterMode( GR_TMU0+i, minfileter, magfileter );
+        grTexMipMapMode( GR_TMU0+i, mipmapmode, lodblend );
         grTexCombine( GR_TMU0+i, Glide.State.TextureCombineCFunction[i], Glide.State.TextureCombineCFactor[i],
                     Glide.State.TextureCombineAFunction[i], Glide.State.TextureCombineAFactor[i],
                     Glide.State.TextureCombineRGBInvert[i], Glide.State.TextureCombineAInvert[i] );
@@ -534,7 +548,7 @@ void EnableGLTexture(int tmu, bool enable)
     LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }
 
-void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
+void UpdateProjectionViewport(bool viewport)
 {
     #ifdef GLIDE3
     bool clipspace = (Glide.State.v3.CS == GR_CLIP_COORDS);
@@ -544,7 +558,7 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
 
     if ( Glide.State.OriginInformation == GR_ORIGIN_LOWER_LEFT )
     {
-        if(!GLExt.ShaderEnabled || force_projection)
+        if(!GLExt.ShaderEnabled)
         {
             bool projectionvalid = Glide.State.ClipMinX != Glide.State.ClipMaxX && Glide.State.ClipMinY != Glide.State.ClipMaxY;
             if(projectionvalid)
@@ -584,7 +598,7 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
     }
     else
     {
-        if(!GLExt.ShaderEnabled || force_projection)
+        if(!GLExt.ShaderEnabled)
         {
             bool projectionvalid = Glide.State.ClipMinX != Glide.State.ClipMaxX && Glide.State.ClipMinY != Glide.State.ClipMaxY;
             if(projectionvalid)
@@ -621,6 +635,6 @@ void UpdateProjectionViewport(bool viewport, bool force_projection/* = false*/)
         }
     }
 
-    if(!force_projection && viewport)
+    if(viewport)
         OGLShaders_UpdateUniform(SU_VIEWPORT);
 }

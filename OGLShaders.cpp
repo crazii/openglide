@@ -399,11 +399,14 @@ union float4
         x = _x; y = _y; z = _z; w = _w;
     }
     inline float& operator[](int i) {return f4[i];}
+    inline const float& operator[](int i) const {return f4[i];}
     inline operator float*() {return f4;}
+    inline operator const float*() const {return f4;}
 };
 
 static float4 STWDiff[OG_NUM_TMU];
 static float4 Viewport;
+static float4 ViewportWindow;
 static float4 TexCombFactor[14];
 static float4 TexCombCoeff[17];
 static float4 TexCombAFactor[14];
@@ -739,6 +742,7 @@ public:
         prog->FogEnabled = kw.Fog;
         prog->ChromaKeyEnabled = kw.ChromaKey;
         prog->External = FXFALSE;
+        prog->WindowCoords = FXFALSE;
 
 #if !OGLSHADER_FULL_VARIATION
         prog->UniformMask = 0xFFFFFFFF&(~(1L<<SU_GAMMA));
@@ -751,6 +755,10 @@ public:
         //     prog->UniformMask &= (~(1L<<SU_FOGTABLE));
         if(!kw.ChromaKey)
             prog->UniformMask &= (~(1L<<SU_CHROMAKEY)) & (~(1L<<SU_CHROMAKEYVALUE));
+
+        #ifdef GLIDE3
+        prog->UniformMask &= ~(1L<<SU_ST_W_DIFF);
+        #endif
 
         prog->UniformDirtyMask = prog->UniformMask;
 
@@ -974,7 +982,12 @@ void OGLShaders_Init()
 
     //some states may not be dispatched if the value not changed, initial update is needed
     for(int u = 0; u < SU_COUNT; ++u)
+    {
+        #ifdef GLIDE3
+        if(u == SU_ST_W_DIFF) continue;
+        #endif
         OGLShaders_UpdateUniform((SHADER_UNIFORMS)u);
+    }
     for(int t = 1; t < OpenGL.MultiTextureTMUs; ++t)
         OGLShaders_UpdateUniform(SU_TEXCOMBINE, t);
     LOGD(INIT, "Shader init done.\n");
@@ -1003,14 +1016,6 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
             STWDiff[0][1] = OpenGL.DepthBufferType <= 1;
         break;
         case SU_VIEWPORT:
-            #ifdef GLIDE3
-            if(Glide.State.v3.CS == GR_CLIP_COORDS)
-            {
-                Viewport[1] = Viewport[0] = 1;
-                Viewport[3] = Viewport[2] = 0;
-            }
-            else
-            #endif
             //LOGD(SHADER, "SU_VIEWPORT %d %d %d %d\n", Glide.State.ClipMinX, Glide.State.ClipMaxX, \
             //        Glide.State.ClipMinY, Glide.State.ClipMaxY);
             if(Glide.State.ClipMaxX != Glide.State.ClipMinX && Glide.State.ClipMaxY != Glide.State.ClipMinY)
@@ -1020,10 +1025,23 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 float h = 1.0f / (float)(FxI32)(Glide.State.ClipMaxY - Glide.State.ClipMinY);
                 if(Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT)
                     h *= -1.0f;
-                Viewport[0] = 2.0f * w;
-                Viewport[1] = 2.0f * h;
-                Viewport[2] = -(float)(Glide.State.ClipMaxX + Glide.State.ClipMinX) * w;
-                Viewport[3] = -(float)(Glide.State.ClipMaxY + Glide.State.ClipMinY) * h;
+                ViewportWindow[0] = 2.0f * w;
+                ViewportWindow[1] = 2.0f * h;
+                ViewportWindow[2] = -(float)(Glide.State.ClipMaxX + Glide.State.ClipMinX) * w;
+                ViewportWindow[3] = -(float)(Glide.State.ClipMaxY + Glide.State.ClipMinY) * h;
+            }
+            #ifdef GLIDE3
+            if(Glide.State.v3.CS == GR_CLIP_COORDS)
+            {
+                Viewport[1] = Viewport[0] = 1;
+                Viewport[3] = Viewport[2] = 0;
+                if(Glide.State.OriginInformation == GR_ORIGIN_UPPER_LEFT)
+                    Viewport[1] *= -1.0f;
+            }
+            else
+            #endif
+            {
+                Viewport = ViewportWindow;
             }
         break;
         case SU_FOG:
@@ -1097,6 +1115,7 @@ void OGLShaders_UpdateUniform(SHADER_UNIFORMS su, int index)
                 || memcmp(UniformStat.Layout.Qn, OGLRender.VLInfo.Qn, sizeof(UniformStat.Layout.Qn)) != 0
             )
             {
+                LOGD(SHADER, "Update vertexlayout and coords space\n");
                 UniformStat.Layout.Valid = true;
                 UniformStat.Layout.ClipCoords = (Glide.State.v3.CS == GR_CLIP_COORDS);
                 UniformStat.Layout.PackedARGB = (FxBool)(!!OGLRender.VLInfo.PARGB.enabled);
@@ -1236,8 +1255,9 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
 
     if(program->UniformDirtyMask&(1<<SU_VIEWPORT))
     {
-        p_glUniform4fvARB(program->Viewport, 1, Viewport);
-        LOGD(SHADER, "shader %x viewport: %x - %f %f %f %f\n", program->id, program->Viewport, Viewport[0], Viewport[1], Viewport[2], Viewport[3]);
+        const float4& vp = program->WindowCoords ? ViewportWindow : Viewport;
+        p_glUniform4fvARB(program->Viewport, 1, vp);
+        LOGD(SHADER, "shader %x viewport: %x - %f %f %f %f\n", program->id, program->Viewport, vp[0], vp[1], vp[2], vp[3]);
     }
 
     if(program->UniformDirtyMask&(1<<SU_FOG))
@@ -1335,7 +1355,12 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
 #ifdef GLIDE3
     if( (program->UniformDirtyMask&(1<<SU_VERTEX_LAYOUT)) || (program->UniformDirtyMask&(1<<SU_COORD_SPACE)) )
     {
-        p_glUniform4fvARB(program->STWDiffLoc[0], 1, STWDiff[0]); //packed color & clip space for non-TMU shader (ActiveTMU=0)
+        if(program->ActiveTMU == 0)
+        {
+            LOGD(SHADER, "shader3x %x stwdiff0 (force): %f %f %f %f\n", program->id, STWDiff[0][0], STWDiff[0][1], STWDiff[0][2], STWDiff[0][3]);
+            p_glUniform4fvARB(program->STWDiffLoc[0], 1, STWDiff[0]); //packed color & clip space for non-TMU shader (ActiveTMU=0)
+        }
+        
         for(int i = 0; i < program->ActiveTMU; ++i)
         {
             p_glUniform4fvARB(program->STWDiffLoc[i], 1, STWDiff[i]);
@@ -1482,6 +1507,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         ExternPrograms.push_back(GLProgram());
         ExternPrograms[index].id = 0x01FB0000 | index;
         ExternPrograms[index].External = FXTRUE;
+        ExternPrograms[index].WindowCoords = info[i].windowcoords;
 
         p_glLinkProgramARB(p);
         GLsizei len = 0;

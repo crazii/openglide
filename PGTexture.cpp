@@ -369,11 +369,12 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
     else
     {
         LOGW(TEXTURE, "DownloadMipMapPartial: previous mipmap not exist or not match: "
-            "a=%x:%x, e=%x:%x f=%x:%x, llod=%x:%x, a=%x:%x\n",
+            "a=%x:%x, e=%x:%x f=%x:%x, llod=%x:%x, (slod=%x:%x) a=%x:%x\n",
             r ? r->startAddress : 0, startAddress,
             r ? r->endAddress : 0, mip_end,
             r ? r->info.format : 0, info->format,
             r ? r->info.largeLod : 0, info->largeLod,
+            r ? r->info.smallLod : 0, info->smallLod,
             r ? r->info.aspectRatio : 0,info->aspectRatio);
         m_db->WipeRange( startAddress, mip_end, r);
     }
@@ -617,6 +618,7 @@ bool PGTexture::MakeReady( void )
     {
         if(!GLExt._GL_ARB_sampler_objects)
             ApplyClampFilterChanges();
+        //LOGD(TEXTURE, "MakeReady early done\n");
         return true;
     }
 
@@ -946,9 +948,14 @@ bool PGTexture::MakeReady( void )
 
     if(!GLExt.ShaderEnabled)
     {
-        glMatrixMode(GL_TEXTURE);
-        glLoadIdentity();
-        glScalef(m_wAspect, m_hAspect, 1.0f);
+        #ifdef GLIDE3
+        if(Glide.State.v3.CS == GR_WINDOW_COORDS)
+        #endif
+        {
+            glMatrixMode(GL_TEXTURE);
+            glLoadIdentity();
+            glScalef(m_wAspect, m_hAspect, 1.0f);
+        }
     }
 
     if(m_tmu != GR_TMU0)
