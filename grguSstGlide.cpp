@@ -653,6 +653,13 @@ grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
     //const int color_buffers = 3; //fake tripple buffering
     const int aux_buffers = 1; //depth or alpha buffer
 
+    //TODO: the reslosution list here should based on the current desktop resolution,
+    //filtering out unspported resolutions (or resolusions that are not fit for windowed mode
+    //i.e. max resolutions supports 1600x1200 but in windoweded mode, with borders and captions, it should be less).
+    //for now the 1600x1200 is disabled for commonly 1920x1080 resolutions
+    //Note: whatever the game resolution is, it is scaled anyways, this (TODO) fix should
+    //only affect the view/window sizes if they are too large.
+
     static const GrResolution resolution_list[] = 
     {
         {GR_RESOLUTION_320x240, GR_REFRESH_60Hz, color_buffers, 0,},
@@ -664,7 +671,7 @@ grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
         {GR_RESOLUTION_856x480, GR_REFRESH_60Hz, color_buffers, 0,},
         {GR_RESOLUTION_1024x768, GR_REFRESH_60Hz, color_buffers, 0,},
         {GR_RESOLUTION_1280x1024, GR_REFRESH_60Hz, color_buffers, 0,},
-        {GR_RESOLUTION_1600x1200, GR_REFRESH_60Hz, color_buffers, 0,},
+        //{GR_RESOLUTION_1600x1200, GR_REFRESH_60Hz, color_buffers, 0,},
         {GR_RESOLUTION_400x300, GR_REFRESH_60Hz, color_buffers, 0,},
         
         {GR_RESOLUTION_320x240, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
@@ -676,7 +683,7 @@ grQueryResolutions( const GrResolution *resTemplate, GrResolution *output )
         {GR_RESOLUTION_856x480, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
         {GR_RESOLUTION_1024x768, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
         {GR_RESOLUTION_1280x1024, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
-        {GR_RESOLUTION_1600x1200, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
+        //{GR_RESOLUTION_1600x1200, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
         {GR_RESOLUTION_400x300, GR_REFRESH_60Hz, color_buffers, aux_buffers,},
     };
 
