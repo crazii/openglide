@@ -27,24 +27,13 @@
 FX_ENTRY FxU32 FX_CALL
 grTexMinAddress( GrChipID_t tmu )
 {
-    static int uma = CFG_GetInt("glide.UMA");
-
-#ifdef GLIDE3
-    if(uma)
+    if ( tmu >= OpenGL.MultiTextureTMUs )
     {
         return 0;
     }
-    else
-#endif
-    {
-        if ( tmu >= OpenGL.MultiTextureTMUs )
-        {
-            return 0;
-        }
 
-        LOGD(DONE|TEXTURE, "grTexMinAddress( %d ) = %d\n", tmu, Textures[tmu]->GetTMUStartAddr());
-        return Textures[tmu]->GetTMUStartAddr();
-    }
+    LOGD(DONE|TEXTURE, "grTexMinAddress( %d ) = %d\n", tmu, Textures[tmu]->GetTMUStartAddr());
+    return Textures[tmu]->GetTMUStartAddr();
 }
 
 //*************************************************
@@ -53,27 +42,12 @@ grTexMinAddress( GrChipID_t tmu )
 FX_ENTRY FxU32 FX_CALL
 grTexMaxAddress( GrChipID_t tmu )
 {
-    static int uma = CFG_GetInt("glide.UMA");
+    if ( tmu >= OpenGL.MultiTextureTMUs )
+        return 0;
 
-#ifdef GLIDE3
-    if(uma)
-    {
-        if ( tmu >= 1 )
-            return 0;
+    LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
 
-        //return ALIGNUP(TexDB_Instance->GetMemSize() - 1, 32);
-        return Textures[tmu]->GetTMUEndAddr();
-    }
-    else
-#endif
-    {
-        if ( tmu >= OpenGL.MultiTextureTMUs )
-            return 0;
-
-        LOGD(DONE|TEXTURE, "grTexMaxAddress( %d ) = %lu\n", tmu, Textures[tmu]->GetTMUEndAddr() );
-
-        return Textures[tmu]->GetTMUEndAddr();
-    }
+    return Textures[tmu]->GetTMUEndAddr();
 }
 
 //*************************************************
