@@ -13,6 +13,7 @@
 
 #include "OpenGlide.h"
 #include <winuser.h>
+#include <tlhelp32.h>
 #include <sys/stat.h>
 #include <string.h>
 #include "win32_config.h"
@@ -49,6 +50,10 @@ typedef BOOL (WINAPI* PFN_GETWINDOWRECT)(HWND hWnd, LPRECT lpRect);
 
 typedef BOOL (WINAPI* PFN_CLIPCURSOR)(const RECT *lpRect);
 
+typedef int (WINAPI* PFN_GETSYSTEMMETRICS)(int nIndex);
+typedef int (WINAPI* PFN_GETDEVICECAPS)(HDC, int);
+typedef int (WINAPI* PFN_DESCRIBEPIXELFORMAT)(HDC, int, UINT, LPPIXELFORMATDESCRIPTOR);
+
 static PFN_CHANGEDISPLAYSETTINGSA pfnCDSA;
 static PFN_CHANGEDISPLAYSETTINGSW pfnCDSW;
 static PFN_ENUMDISPLAYSETTINGSA pfnEDSA;
@@ -57,6 +62,9 @@ static PFN_GETCLIENTRECT pfnGetClientRect;
 static PFN_CLIENTTOSCREEN pfnClientToScreen;
 static PFN_GETWINDOWRECT pfnGetWindowRect;
 static PFN_CLIPCURSOR pfnClipCursor;
+static PFN_GETSYSTEMMETRICS pfnGetSystemMetrics;
+static PFN_GETDEVICECAPS pfnGetDeviceCaps;
+static PFN_DESCRIBEPIXELFORMAT pfnDescribePixelFormat;
 
 static DEVMODEW currentModeW;
 static DEVMODEA currentModeA;
@@ -164,7 +172,7 @@ static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iM
 
 static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
 {
-    //LOGD(HOOK_LOG, "GetClientRect: hwnd=%x, gethwnd()=%x, lpfn=%x\n", hwnd, GetHWND(), pfnGetClientRect);
+    LOGD(HOOK_LOG, "GetClientRect: hwnd=%x, gethwnd()=%x, lpfn=%x\n", hwnd, GetHWND(), pfnGetClientRect);
     if(hwnd == GetHWND())
     {
         rect->left = 0;
@@ -179,7 +187,7 @@ static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
 
 static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
 {
-    //LOGD(HOOK_LOG, "ClientToScreen: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    LOGD(HOOK_LOG, "ClientToScreen: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
     //if(hwnd == GetHWND())
     if(GetHWND()) //3dfxvgl.dll created another window?
     {
@@ -191,7 +199,7 @@ static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
 
 static BOOL WINAPI _GetWindowRect(HWND hwnd, LPRECT lpRect)
 {
-    //LOGD(HOOK_LOG, "GetWindowRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    LOGD(HOOK_LOG, "GetWindowRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
     //if(hwnd == GetHWND())
     if(GetHWND())
     {
@@ -210,6 +218,41 @@ static BOOL WINAPI _ClipCursor(LPRECT rect)
     return TRUE;
 }
 
+static int WINAPI _GetSystemMetrics(int index)
+{
+    LOGD(HOOK_LOG, "GetSystemMetrics: index=%d, gethwnd()=%x\n", index, GetHWND());
+
+    if((index == SM_CXSCREEN || index == SM_CYSCREEN) && GetHWND())
+        return ( (index==SM_CXSCREEN) ? Glide.WindowWidth : Glide.WindowHeight);
+    return pfnGetSystemMetrics(index);
+}
+
+static int WINAPI _GetDeviceCaps(HDC hdc, int index)
+{
+    LOGD(HOOK_LOG, "GetDeviceCaps: hdc=%x index=%d\n", hdc, index);
+    return index == BITSPIXEL ? 16 : pfnGetDeviceCaps(hdc, index);
+}
+
+static int _DescribePixelFormat(HDC hdc, int iPixelFormat, UINT nBytes, LPPIXELFORMATDESCRIPTOR ppfd)
+{
+    LOGD(HOOK_LOG, "DescribePixelFormat: hdc=%x i=%d\n", hdc, iPixelFormat);
+
+    int ret = pfnDescribePixelFormat(hdc, iPixelFormat, nBytes, ppfd);
+    if(ret != 0)
+    {
+        ppfd->cColorBits = 16;
+        ppfd->cRedBits = 5;
+        ppfd->cRedShift = 11;
+        ppfd->cGreenBits = 6;
+        ppfd->cGreenShift = 5;
+        ppfd->cBlueBits = 5;
+        ppfd->cBlueShift = 0;
+        ppfd->cAlphaBits = ppfd->cAlphaShift = 0;
+        ppfd->cDepthBits = 16;
+    }
+    return ret;
+}
+
 static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* function, FARPROC oldfunc, FARPROC newfunc)
 {       
 	PIMAGE_DOS_HEADER MZHeader = (PIMAGE_DOS_HEADER)hModule;
@@ -225,29 +268,21 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
 	{
         const char* name = (const char*)((LONG)MZHeader + iid->Name);
 
+        //check if name is valid address
+        {
+			MEMORY_BASIC_INFORMATION mbi;
+			VirtualQuery(name, &mbi, sizeof(MEMORY_BASIC_INFORMATION));
+            if(mbi.State != MEM_COMMIT)
+            {
+                ++iid;
+                continue;
+            }
+        }
+
         if(stricmp(name, library) != 0)
         {
-            HMODULE m = GetModuleHandle(name);
-            if(!m)
-            {
-                ++iid;
-                continue;
-            }
-
-            memset(buff, 0, sizeof(buff));
-            GetModuleFileName(m, buff, sizeof(buff));
-            LOGD(HOOK_LOG, "%s => %s\n", name, buff);
-
-            {char* p = buff;
-            while(*p) {*p = tolower(*p); ++p;}}
-            
-            if(stricmp(name, glide_dllname) == 0 || strstr(buff, "\\system32\\") || strstr(buff, "\\syswow64\\")) //non-local
-            {
-                ++iid;
-                continue;
-            }
-            else
-                n += Hook_LocalLibrary(m, library, function, oldfunc, newfunc);
+            ++iid;
+            continue;
         }
 
 		PIMAGE_THUNK_DATA oriThunk = (PIMAGE_THUNK_DATA)((LONG)MZHeader + iid->OriginalFirstThunk);
@@ -323,13 +358,14 @@ struct WindowsHook
 
 struct WindowsHookList
 {
-    static const int CAP = 512;
+#define CAP 512
     int count;
     BOOL enabled;
     WindowsHook list[CAP];
     WindowsHook& operator[](int index) {return list[index];}
     int size() const {return count;}
     void push_back(const WindowsHook& h) {assert(count+1 < CAP); list[count] = h; list[count].hhook = NULL; ++count;}
+#undef CAP
 };
 
 static WindowsHookList WindowsHooks;
@@ -342,7 +378,7 @@ static PFN_UNHOOKWINDOWSHOOKEX pfnUnhookWindowsHookEx;
 static HHOOK WINAPI _SetWindowsHookExA(int idHook, HOOKPROC lpfn, HINSTANCE hmod, DWORD dwThreadId)
 {
     char modulename[512] = "";
-    #if 1
+    #ifndef _MSC_VER //not supported by msvc6
     HMODULE hm;
     GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                           (LPCSTR)lpfn,
@@ -446,12 +482,12 @@ static HookTab hooktab[] =
 {
 #if HOOK_CDS
     "user32.dll", "ChangeDisplaySettingsA", (FARPROC*)&pfnCDSA, (FARPROC)_ChangeDisplaySettingsA, 0,
-    "user32.dll", "ChangeDisplaySettingsW", (FARPROC*)&pfnCDSW, (FARPROC)_ChangeDisplaySettingsW, 0,
+    //"user32.dll", "ChangeDisplaySettingsW", (FARPROC*)&pfnCDSW, (FARPROC)_ChangeDisplaySettingsW, 0,
 #endif
 
 #if HOOK_EDS
     "user32.dll", "EnumDisplaySettingsA", (FARPROC*)&pfnEDSA, (FARPROC)_EnumDisplaySettingsA, 0,
-    "user32.dll", "ChangeDisplaySettingsW", (FARPROC*)&pfnEDSW, (FARPROC)_EnumDisplaySettingsW, 0,
+    //"user32.dll", "EnumDisplaySettingsW", (FARPROC*)&pfnEDSW, (FARPROC)_EnumDisplaySettingsW, 0,
 #endif
     "user32.dll", "GetClientRect", (FARPROC*)&pfnGetClientRect, (FARPROC)_GetClientRect, 0,
     "user32.dll", "GetWindowRect", (FARPROC*)&pfnGetWindowRect, (FARPROC)_GetWindowRect, 0,
@@ -465,17 +501,19 @@ static HookTab hooktab[] =
 #if CLIP_CURSOR
     "user32.dll", "ClipCursor", (FARPROC*)&pfnClipCursor, (FARPROC)_ClipCursor, 0,
 #endif
+
+    //untested
+    "user32.dll", "GetSystemMetrics", (FARPROC*)&pfnGetSystemMetrics, (FARPROC)_GetSystemMetrics, 0,
+
+    //untested
+    //"gdi32.dll", "GetDeviceCaps", (FARPROC*)&pfnGetDeviceCaps, (FARPROC)_GetDeviceCaps, 0,
+    //"gdi32.dll", "DescribePixelFormat", (FARPROC*)&pfnDescribePixelFormat, (FARPROC)_DescribePixelFormat, 0,
 };
 
-//dynamically loaded by clients through LoadLibrary
-const char* target_modules[] = 
-{
-    NULL, //current exe handle
-    "ref_gl.dll", //quake2
-    "hw.dll", //half-life
-    "3dfxvgl.dll", //fix GetClientRect/GetWindowRect for custom mode
-    "3dfxogl.dll", //untested, probably needed too.
-};
+#define MODULE_MAX 4096
+static HMODULE hModules[MODULE_MAX];
+static DWORD dwModuleCount;
+
 
 void SaveCurrentDisplaySettings()
 {
@@ -485,19 +523,59 @@ void SaveCurrentDisplaySettings()
 
 void HookLibrariies()
 {
+    char buff[4096];
+
+    if(dwModuleCount == 0)
+    {
+        //TODO: CreateToolhelp32Snapshot not available on legacy NT
+        //it is available on W9x/ME, (2000?), XP and later
+        HANDLE hSnap = CreateToolhelp32Snapshot( TH32CS_SNAPMODULE, GetCurrentProcessId() );
+        MODULEENTRY32 me;
+        me.dwSize = sizeof(MODULEENTRY32); 
+
+        if(!hSnap || !Module32First(hSnap, &me ))
+        {
+            LOGE(INIT, "failed to list modules.\n");
+            return;
+        }
+
+        do
+        { 
+            HMODULE hm = GetModuleHandle(me.szModule);
+
+            memset(buff, 0, sizeof(buff));
+            GetModuleFileName(hm, buff, sizeof(buff));
+
+            {char* p = buff; while(*p) {*p = tolower(*p); ++p;}}
+            
+            if(strstr(buff, glide_dllname) || strstr(buff, "\\system32\\") || strstr(buff, "\\syswow64\\")) //non-local
+                continue;
+
+            hModules[dwModuleCount++] = hm;
+            if(dwModuleCount >= MODULE_MAX)
+                break;
+
+        }  while( Module32Next( hSnap, &me ) );
+        CloseHandle(hSnap);   
+    }
+
     for(int j = 0; j < ARRAYSIZE(hooktab); ++j)
     {
         HINSTANCE curmodule = (HINSTANCE)GetModuleHandle(hooktab[j].library);
-        assert(curmodule); //should be loaded.
+        LOGD(HOOK_LOG, "lib: %s, handle %x function=%s\n", hooktab[j].library, curmodule, hooktab[j].function);
+        //assert(curmodule); //should be loaded.
         *hooktab[j].old = GetProcAddress(curmodule, hooktab[j].function);
 
-        for(int i = 0; i < ARRAYSIZE(target_modules); ++i)
+        for(DWORD i = 0; i < dwModuleCount; ++i)
         {
-            HMODULE root = GetModuleHandle(target_modules[i]);
-            if(!root) continue;
-            LOGD(HOOK_LOG, "module: %s\n", target_modules[i] ? target_modules[i] : "exe program");
-            hooktab[j].hookcount += Hook_LocalLibrary(root,  hooktab[j].library, hooktab[j].function, *hooktab[j].old, hooktab[j].hook);
-            LOGD(HOOK_LOG, "module: %s done\n", target_modules[i] ? target_modules[i] : "exe program");
+            HMODULE hm = hModules[i];
+
+            memset(buff, 0, sizeof(buff));
+            GetModuleFileName(hm, buff, sizeof(buff));
+
+            LOGD(HOOK_LOG, "module: %s\n", buff);
+            hooktab[j].hookcount += Hook_LocalLibrary(hm,  hooktab[j].library, hooktab[j].function, *hooktab[j].old, hooktab[j].hook);
+            LOGD(HOOK_LOG, "module: %s done\n", buff);
         }
         LOGD(INIT, "%s hooked count: %d\n", hooktab[j].function, hooktab[j].hookcount);
     }
@@ -519,6 +597,8 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
 
         GetGlideEnv();
 
+        //current implementation may not be safe in DllMain
+        //CreateToolhelp32Snapshot is a kernel32 function, but need to be more careful
         HookLibrariies();
         break;
 
@@ -535,11 +615,11 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
             {
                 if(hooktab[j].hookcount)
                 {
-                    for(int i = 0; i < ARRAYSIZE(target_modules); ++i)
+                    for(DWORD i = 0; i < dwModuleCount; ++i)
                     {
-                        HMODULE root = GetModuleHandle(target_modules[i]);
-                        if(!root) continue;
-                        hooktab[j].hookcount -= Hook_LocalLibrary(root, hooktab[j].library, hooktab[j].function, hooktab[j].hook, *hooktab[j].old);
+                        HMODULE hmod = hModules[i];
+                        if(!hmod) continue;
+                        hooktab[j].hookcount -= Hook_LocalLibrary(hmod, hooktab[j].library, hooktab[j].function, hooktab[j].hook, *hooktab[j].old);
                     }
                 }
                 LOGD(INIT, "%s unhook left count: %d\n", hooktab[j].function, hooktab[j].hookcount); //left count may not be 0 if the module is unloaded.
