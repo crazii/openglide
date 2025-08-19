@@ -846,7 +846,7 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
 
     if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
     {
-        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
+        LOGE(DRAW|GLIDE3X|DEFAULT, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
         return;
     }
 
@@ -854,12 +854,12 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
 
     if(!OGLRender.VLInfo.ValidXY)
     {
-        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
+        LOGE(DRAW|GLIDE3X|DEFAULT, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
         return;
     }
     if(!OGLRender.VLInfo.ValidW)
     {
-        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
+        LOGE(DRAW|GLIDE3X|DEFAULT, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
         return;
     }
 
@@ -874,7 +874,7 @@ void RenderDrawArrayFFP(FxU32 mode, FxU32 Count, const void *pointer, FxU32 stri
     if((mode == GR_TRIANGLE_STRIP_CONTINUE && OGLRender.Last.Mode != GL_TRIANGLE_STRIP) || 
         (mode == GR_TRIANGLE_FAN_CONTINUE && OGLRender.Last.Mode != GL_TRIANGLE_FAN) )
     {
-        LOGE(DRAW|GLIDE3X, "call GR_TRIANGLE_STRIP_CONTINUE/GR_TRIANGLE_FAN_CONTINUE without previous call.\n");
+        LOGE(DRAW|GLIDE3X|DEFAULT, "call GR_TRIANGLE_STRIP_CONTINUE/GR_TRIANGLE_FAN_CONTINUE without previous call.\n");
         return;   
     }
 
@@ -1282,7 +1282,7 @@ void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 s
 {
     if(mode >= ARRAYSIZE(ModeMap) || !pointer || !Count)
     {
-        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
+        LOGE(DRAW|GLIDE3X|DEFAULT, "RenderDrawArray: invalid params: mode=%d Count=%d pointer=%x\n", mode, Count, pointer);
         return;
     }
 
@@ -1290,12 +1290,12 @@ void RenderDrawArrayShader(FxU32 mode, FxU32 Count, const void *pointer, FxU32 s
 
     if(!OGLRender.VLInfo.ValidXY)
     {
-        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
+        LOGE(DRAW|GLIDE3X|DEFAULT, "RenderDrawArray: invalid vertex layut: GR_PARAM_XY not enabled or offset not 0 (%d).\n", OGLRender.VLInfo.XY.offset);
         return;
     }
     if(!OGLRender.VLInfo.ValidW)
     {
-        LOGE(DRAW|GLIDE3X, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
+        LOGE(DRAW|GLIDE3X|DEFAULT, "RenderDrawArray: invalid vertex layut: GR_PARAM_W not enabled for clip coords.\n");
         return;
     }
     if(!OGLRender.VLInfo.ValidQ)

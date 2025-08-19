@@ -308,6 +308,8 @@ grSstWinOpen(   FxU hwnd,
                 int num_buffers,
                 int num_aux_buffers )
 {
+    LOGD(DONE|INIT, "grSstWinOpen( %x, %x, %d, %d, %d, %d, %d )\n",
+        hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
     #ifdef GLIDE3
     ++OpenGL.WinOpen;
@@ -316,9 +318,6 @@ grSstWinOpen(   FxU hwnd,
         grSstWinClose( );
     OpenGL.WinOpen = 1;
     #endif
-
-    LOGD(DONE|INIT, "grSstWinOpen( %x, %x, %d, %d, %d, %d, %d )\n",
-        hwnd, res, ref, cformat, org_loc, num_buffers, num_aux_buffers );
 
     bool useCustomRes = (res&0x1000) && Glide.WindowWidth != 0 && Glide.WindowHeight != 0;
     if (!(useCustomRes || InterpretScreenResolution(res, Glide.WindowWidth, Glide.WindowHeight)))
@@ -500,7 +499,8 @@ grSstWinOpen(   FxU hwnd,
     grGammaCorrectionValue( 1.0f );
 #else
     Glide.State.v3.CS = GR_WINDOW_COORDS;
-    grReset(GR_VERTEX_PARAMETER);
+    //grReset(GR_VERTEX_PARAMETER); //- some client don't set vertex layout on repeated grSstWinOpen, keep as it is.
+    Glide.v3.VLayoutDirty = TRUE;   //just mark vertex layout dirty to update attrib bindings in new context.
     grDepthRange(0.0f, 1.0f);
     guGammaCorrectionRGB(1.0f, 1.0f, 1.0f);
 #endif
@@ -530,7 +530,7 @@ grSstWinOpen(   FxU hwnd,
         TexDB_Instance->Clear(); //clear (splash) texture records.
     }
 
-    LOGD(INIT, "grSstWinOpen done\n" );
+    LOGD(INIT, "grSstWinOpen done context=%x\n", GetContext() );
 
     LOGM(INIT, LOG_SEPARATE );
     LOGM(INIT, "** Glide Calls **\n" );

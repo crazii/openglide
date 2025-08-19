@@ -1213,8 +1213,8 @@ void OGLShaders_Apply()
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
 
-            LOGD(SHADER, "shader %x id=%x tex wh%d: %d - %f %f %f %f\n", CurrentProgram, CurrentProgram->id, i,  \
-                CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
+            //LOGD(SHADER, "shader %x id=%x tex wh%d: %d - %f %f %f %f\n", CurrentProgram, CurrentProgram->id, i,  \
+            //    CurrentProgram->WH[i], aspect_texelsize[0], aspect_texelsize[1], aspect_texelsize[2], aspect_texelsize[3]);
         }
     }
 }

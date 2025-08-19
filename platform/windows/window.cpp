@@ -38,7 +38,7 @@
 //OpenGL ICDs hooks windows events (focus/activate/show/hide/size etc.) to trigger grSstWinOpen/grSstWinClose,
 //disable them by not chaining the hooks, to avoid recursion
 //not needed by current hacks for wine, needs more tests
-#define SETUP_WINDOWSHOOK 0
+#define SETUP_WINDOWSHOOK 1
 
 #define SHARED_CONTEXT 1
 
@@ -237,7 +237,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     HDC pDC = GetDC( NULL );
     ramp_stored = GetDeviceGammaRamp( pDC, &old_ramp );
     ReleaseDC( NULL, pDC );
-    #else
+    #elif !OG_SHADER_GAMMA_CORRECTION
     ramp_stored = GetDeviceGammaRamp( hDC, &old_ramp );
     #endif
 
@@ -262,6 +262,73 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     mode_changed = false;
     assert(GetWindowThreadProcessId(hwnd, NULL) == GetCurrentThreadId());
 
+    WNDPROC OldWndProc = (WNDPROC)GetWindowLong(hwnd, GWL_WNDPROC);
+
+#if HOOK_WNDPROC
+    if(!WndProcData)
+    {
+        WndProcData = (WNDPROCDATA*)VirtualAlloc(NULL, PERSIST_WNDPROC_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        DWORD dummy;
+        VirtualProtect(WndProcData, PERSIST_WNDPROC_SIZE, PAGE_EXECUTE_READWRITE, &dummy);
+#if PERSIST_WNDPROC
+        WndProcData->WindProcHook = (WNDPROC)ALIGN(((FxU)WndProcData + sizeof(WNDPROCDATA)),64);
+        unsigned char* bytes = (unsigned char*)WndProcData->WindProcHook;
+        //abs indrect jmp to [WndProcData->Add]
+        *(bytes++) = 0xFF;
+        *(bytes++) = 0x25;
+        *(LONG*)(bytes) = (LONG)&WndProcData->Addr;
+#else
+        WndProcData->WindProcHook = WndProc;
+#endif
+    }
+
+#if PERSIST_WNDPROC
+    WndProcData->Addr = (LONG)WndProc;
+#endif
+
+    LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
+    if( OldWndProc != WndProcData->WindProcHook
+        && hwnd != testmode_wnd 
+        //&& full_screen != 1
+        //&& resolution != 0
+        )
+    {
+        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcData->WindProcHook);
+        LOGD(INIT, "old wndproc: %x\n", OldWndProc);
+        if(WndProcData->hwnd != hwnd)
+        {
+            WndProcData->OldWndProc = OldWndProc;
+            WndProcData->hwnd = hwnd;
+            OldWndProc = NULL;
+        }
+        else
+            assert(WndProcData->OldWndProc);
+    }
+    else
+        OldWndProc = NULL;
+
+    //prevent recursion
+    //TODO: the client might reset the wndproc chain, dropping the wndproc we already set
+    //need to detect whether our wndproc is active.
+    if(OldWndProc)
+    {
+        LOGD(INIT, "restore window proc %x to prevent recursion.\n", OldWndProc);
+        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)OldWndProc);
+    }
+    WndProcData->AllowResize = FALSE;
+#endif
+
+
+    //create context for window
+    WindowIniting = TRUE;
+    ENSURE_GLCONTEXT();
+    WindowIniting = FALSE;
+#if SHARED_CONTEXT
+    if(!hSharedRC)
+        hSharedRC = hTLRC;
+#endif
+
+
 #if SETUP_WINDOWSHOOK
     SetupWindowsHooks();
 #endif
@@ -270,7 +337,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 #endif
 
     //LOGD(INIT, "Window visible: %d, foreground win=%x\n", IsWindowVisible(hwnd), GetForegroundWindow());
-    WNDPROC OldWndProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)DefWindowProc);
+    OldWndProc = (WNDPROC)SetWindowLong(hwnd, GWL_WNDPROC, (LONG)DefWindowProc);
 
     if(hwnd != testmode_wnd)
     {
@@ -377,6 +444,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
         else
             LOGD(INIT, "window already in position\n");
 
+        LOGD(INIT, "set window z-order\n"); 
         SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE)&~WS_EX_TOPMOST);
         SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE|SWP_FRAMECHANGED);
         UpdateWindow(hwnd);
@@ -405,60 +473,6 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     SetWindowLong(hwnd, GWL_WNDPROC, (LONG)OldWndProc);
 
-#if HOOK_WNDPROC
-    if(!WndProcData)
-    {
-        WndProcData = (WNDPROCDATA*)VirtualAlloc(NULL, PERSIST_WNDPROC_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-        DWORD dummy;
-        VirtualProtect(WndProcData, PERSIST_WNDPROC_SIZE, PAGE_EXECUTE_READWRITE, &dummy);
-#if PERSIST_WNDPROC
-        WndProcData->WindProcHook = (WNDPROC)ALIGN(((FxU)WndProcData + sizeof(WNDPROCDATA)),64);
-        unsigned char* bytes = (unsigned char*)WndProcData->WindProcHook;
-        //abs indrect jmp to [WndProcData->Add]
-        *(bytes++) = 0xFF;
-        *(bytes++) = 0x25;
-        *(LONG*)(bytes) = (LONG)&WndProcData->Addr;
-#else
-        WndProcData->WindProcHook = WndProc;
-#endif
-    }
-
-#if PERSIST_WNDPROC
-    WndProcData->Addr = (LONG)WndProc;
-#endif
-
-    LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
-    if( OldWndProc != WndProcData->WindProcHook
-        && hwnd != testmode_wnd 
-        //&& full_screen != 1
-        //&& resolution != 0
-        )
-    {
-        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)WndProcData->WindProcHook);
-        LOGD(INIT, "old wndproc: %x\n", OldWndProc);
-        if(WndProcData->hwnd != hwnd)
-        {
-            WndProcData->OldWndProc = OldWndProc;
-            WndProcData->hwnd = hwnd;
-            OldWndProc = NULL;
-        }
-        else
-            assert(WndProcData->OldWndProc);
-    }
-    else
-        OldWndProc = NULL;
-
-    //prevent recursion
-    //TODO: the client might reset the wndproc chain, dropping the wndproc we already set
-    //need to detect whether our wndproc is active.
-    if(OldWndProc)
-    {
-        LOGD(INIT, "restore window proc %x to prevent recursion.\n", OldWndProc);
-        SetWindowLong(hwnd, GWL_WNDPROC, (LONG)OldWndProc);
-    }
-    WndProcData->AllowResize = FALSE;
-#endif
-
 #if SETUP_WINDOWSHOOK
     //FIXME: enable hooks after initing window will crash 3dfxvgl on Alt+Tab without holding Alt, or Alt+Tab cycling to client itself
     //or cause grSstWinOpen recursion on WIN+D, (caused by EnumWindows with EnumNextWindowsProc_Init which messed up Alt+Tab list in X11)
@@ -468,15 +482,6 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 #endif
 #if HOOK_WINDOWSHOOKS
     EnableWindowsHooks(TRUE);
-#endif
-
-    //create context for window
-    WindowIniting = TRUE;
-    ENSURE_GLCONTEXT();
-    WindowIniting = FALSE;
-#if SHARED_CONTEXT
-    if(!hSharedRC)
-        hSharedRC = hTLRC;
 #endif
 
     if(hwnd != testmode_wnd)
@@ -942,7 +947,7 @@ FxBool MakeCurrent()
 #if !HOOK_WNDPROC || 1  //still needs this for some clients to keep to window style (caption/borders)
                         //i.e. NFS2SE use ddraw fullscreen instead of ChangeDisplaySettings.
     //client may resize window after grSstWinOpen, check it
-    if((!full_screen || full_screen == 2) && !IsIconic(hWND) && hWND != testmode_wnd)
+    if((!full_screen || full_screen == 2) && !IsIconic(hWND) && !WindowIniting)
     {
         static unsigned int tick = 0;
         static unsigned int lasttick = 0;
@@ -1079,8 +1084,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     if(uMsg == WM_WINDOWPOSCHANGING)
     {
-        LOGD(INIT, "WM_WINDOWPOSCHANGING %d\n", WndProcData->AllowResize);
         WINDOWPOS* wps = (WINDOWPOS*)lParam;
+        LOGD(INIT, "WM_WINDOWPOSCHANGING %d, flags=%x\n", WndProcData->AllowResize, wps->flags);
         if(WndProcData->AllowResize)
         {
         }
