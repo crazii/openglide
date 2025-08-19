@@ -199,7 +199,7 @@ grGlideShutdown( void )
     TexDB_Instance = NULL;
 
     LOGD(INIT|DONE, "grGlideShutdown done\n" );
-#if GLIDE3 && 0
+#if GLIDE3
     //dirty hack for NFS3 exit (probably WINE 10.7 only). exit will dect static C/C++ objects so CFG_Close() may not save configs properly
     if(context)
     {

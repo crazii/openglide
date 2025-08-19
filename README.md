@@ -44,7 +44,7 @@ The config file is OpenGlide.ini, on windows, it should be generated at ``C:\Use
 An installation program and a GUI config tool is planned so that you do not need to modify the ini file directly.
 
 ## OpenGL ICD
-* 3dfxgl.dll (MiniGL): tested with Counter-Strike (HL), Quake2, on WINE
+* 3dfxgl.dll (MiniGL): tested with Counter-Strike 1.5 (Half-Life), Quake2, on WINE
 * 3dfxvgl.dll (Voodoo2): works with this one (https://www.zeus-software.com/forum/viewtopic.php?t=846&start=20), or the download links in https://www.zeus-software.com/downloads/nglide/compatibility on WINE
 * 3dfxogl.dll (Voovoo3): not tested yet. (Voodoo Banshee Win2K 1.02.02 (Beta) drver's 3dfxogl.dll renamed to 3dfxvgl.dll is tested working)
 
@@ -53,7 +53,7 @@ Napalm emulation (Voodoo 4/5) have advanced features, i.e. up to 2048x2048 textu
 To enable Napam, the ``glide.TMUs`` in openglide.ini needs to be set to 3 or 4. (3 is recommended, as 4 is not recognized for some games and cause them to use 1 TMU).  
 The Napalm emulation may have problems and needs more testing.
 
-## Diablo II Hi-resolution
+## Diablo II Hi-resolution (1.14d only)
 Although Openglide is not a D2 dedicated wrapper, it supports high-res for Diablo II. Unlike D2DX, the hi-res feature is not builtin, so to enable hi-res, you need:  
 * PlugY (http://plugy.free.fr/en/index.html)
 * SGD2FreeRes (https://github.com/mir-diablo-ii-tools/SlashGaming-Diablo-II-Free-Resolution/releases)
@@ -64,3 +64,9 @@ Although Openglide is not a D2 dedicated wrapper, it supports high-res for Diabl
 
 Note that the resolution is treated as game resolution, and Openglide may still changes display modes with proper scales, i.e. windowed/full screen modes, based on OpenGlide.ini.  
 Diablo II is known for its bugs with 2 TMUs, however, you don't need change ``glide.TMUs=1``, it is internally handled.
+
+
+## Known Issues
+* When using 3dfxvgl (0508) for Counter-Strike 1.5, the vertex color of scene objects are not properly set. there may be a bug in openglide or the ICD is not compatible with Counter-strike.
+* Alt+Tab or WIN+D switch may not work for Some games (especially on WINE), there might be a black screen after switching. This is related to windows messages and some games may init glide window (grSstWinOpen) on some windows events (WM_SHOWWINDOW/WM_ACTIVATE etc.) in an infinite message loop.
+* The extensions (Voodoo2/3 and Napalm) are not implemented.

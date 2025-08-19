@@ -217,6 +217,7 @@ void GLEXT_Init(void)
     LOGM(INIT, "Renderer:    %s\n", glGetString( GL_RENDERER ) );
     LOGM(INIT, "Version:     %s\n", glGetString( GL_VERSION ) );
     LOGM(INIT, "Extensions:  %s\n", glGetString( GL_EXTENSIONS ) );
+    LOGM(INIT, "GLSL version:%s\n", glGetString( GL_SHADING_LANGUAGE_VERSION));
 
     LOGM(INIT, LOG_SEPARATE );
 

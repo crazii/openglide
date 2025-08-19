@@ -40,6 +40,11 @@
 #define OGLSHADER_FULL_VARIATION 0
 #endif
 
+//some tiny 1 texels (black/colored texture borders) are not visible in original resolution,
+//but them may be visible after scaled to fullscreen resolution (seen in mouse cursor textures in some clients),
+//this will fix the texcoords by applying half texel offsets to keep them invisible.
+#define TEXCOORD_FIX 1
+
 //vertex attributes have to be used for GLIDE3,
 //because q(oow), z, w, a(color alpha), w[n] (texcoords) could be sepeareted streams at any offsets (defined by vertexlayout).
 //if vertex attributes not used, gl_Normal, gl_SecondaryColor, gl_FogCoord could be used for q, w, a, z, and
@@ -633,7 +638,7 @@ public:
 #else
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs2x);
 #endif
-        if(MSAA_Fix)
+        if(MSAA_Fix || TEXCOORD_FIX)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs_msaa_fix);
 
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", vs_end);
@@ -1191,7 +1196,7 @@ void OGLShaders_Apply()
     bool updatetexcoords = true;
 #endif
 
-    if(updatetexcoords || MSAA_Fix)
+    if(updatetexcoords || MSAA_Fix || TEXCOORD_FIX)
     {
         float4 aspect_texelsize = float4(0,0,0,0);
         if(!updatetexcoords)
@@ -1201,14 +1206,17 @@ void OGLShaders_Apply()
         {
             if(updatetexcoords)
                 Textures[i]->GetAspect(&aspect_texelsize[1], &aspect_texelsize[0]); //H,W
-            if(MSAA_Fix)
+            if(MSAA_Fix || TEXCOORD_FIX)
             {
                 Textures[i]->GetTexelSize(&aspect_texelsize[2], &aspect_texelsize[3]);
                 
-                //FogOption.w used as msaa alpha fix switch
-                FogOption[3] = !OpenGL.Blend && !OpenGL_IsAlphaTest_Enable() || OpenGL.ChromaKey;
-                p_glUniform4fvARB(CurrentProgram->FogOption, 1, FogOption);
-                //LOGD(SHADER, "shader msaa alpha fix: %f\n", FogOption[3]);
+                if(!TEXCOORD_FIX)
+                {
+                    //FogOption.w used as msaa alpha fix switch
+                    FogOption[3] = !OpenGL.Blend && !OpenGL_IsAlphaTest_Enable() || OpenGL.ChromaKey;
+                    p_glUniform4fvARB(CurrentProgram->FogOption, 1, FogOption);
+                    //LOGD(SHADER, "shader msaa alpha fix: %f\n", FogOption[3]);
+                }
             }
 
             p_glUniform4fvARB(CurrentProgram->WH[i], 1, aspect_texelsize);
