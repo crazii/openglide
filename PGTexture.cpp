@@ -249,6 +249,11 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     #if OG_TEX_MIP0ONLY
     info->smallLod = info->largeLod;
     #endif
+
+    //skip for MiniGL as it uses different address caclulation
+    //maybe not correct for all voodoo1, but only for MiniGL
+    if(Glide.VoodooType != 1)
+        startAddress += m_tmu_startaddr;
     
     FxU32 size = TextureMemRequired( evenOdd, info );
     FxU32 end = startAddress+size;
@@ -346,6 +351,9 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
     if(info->smallLod != info->largeLod)
         return;
     #endif
+
+    if(Glide.VoodooType != 1)
+        startAddress += m_tmu_startaddr;
 
     FxU32 mip_size = MipMapMemRequired( info->smallLod, 
                                         info->aspectRatio, 
@@ -486,6 +494,9 @@ void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
     //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
     FxU32 addr = (Glide.VoodooType == 1 ? 0 : m_tmu_startaddr) + startAddress;
+
+    if(Glide.VoodooType != 1)
+        startAddress += m_tmu_startaddr;
 
     if(m_valid && m_startAddress == addr && m_evenOdd == evenOdd && memcmp(&m_info, info, sizeof(m_info)) == 0)
         return;
