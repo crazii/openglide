@@ -651,7 +651,7 @@ bool GetLocalPath(char* buf, unsigned int size)
 //Note: this only works for native usage (windows/wine), not working for emulators
 GlideEnv  GetGlideEnv()
 {
-    static GlideEnv env = (GlideEnv)-1;
+    static int env = -1;
 
     if(env == -1)
     {
@@ -676,7 +676,7 @@ GlideEnv  GetGlideEnv()
         else
             env = ENV_DEFAULT;
     }
-    return env;
+    return (GlideEnv)env;
 }
 
 #endif // WIN32

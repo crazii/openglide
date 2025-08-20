@@ -1017,7 +1017,7 @@ FxBool MakeCurrent()
     if( !result )
     {
         char error[64];
-        snprintf(error, sizeof(error)-1, "error %x", GetLastError());
+        snprintf(error, sizeof(error)-1, "error %lx", GetLastError());
         LOGE(INIT, "wglMakeCurrent failed. %s\n", error);
 
         #if 1

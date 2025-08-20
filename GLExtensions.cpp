@@ -361,7 +361,7 @@ void GLEXT_LoadFunctions( void )
     {
         p_glFogCoordfEXT = (PFNGLFOGCOORDFEXTPROC) OGLGetProcAddress( "glFogCoordfEXT" );
         p_glFogCoordPointerEXT = (PFNGLFOGCOORDPOINTEREXTPROC) OGLGetProcAddress( "glFogCoordPointerEXT" );
-        if ( ( p_glFogCoordfEXT == NULL ) )
+        if ( p_glFogCoordfEXT == NULL )
         {
             LOGE(INIT, "Could not get address of function glFogCoordEXT.\n" );
             GLExt._GL_EXT_fog_coord = FXFALSE;
