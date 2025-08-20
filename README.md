@@ -17,7 +17,7 @@ This repo is based from https://github.com/voyageur/openglide, with changes incl
         - LFB improvements (testing)
         - Napalm (WIP)
         - Shaders
-        - FXAA (code from: https://github.com/mattdesl/glsl-fxaa/blob/master/fxaa.glsl) or MSAA. MSAA alpha to coverage may not work for a pixel aligned 2D game (like Diablo II), default setting is FXAA.
+        - FXAA (code from: https://github.com/mattdesl/glsl-fxaa/blob/master/fxaa.glsl) or MSAA. MSAA alpha to coverage may not work for a 2D game (like Diablo II), default setting is FXAA.
 
 Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects multisamples etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, it stil can be built using vc6, to generate a win9x compatible dll.  
 However, the recommended way to build win32 dll is:
@@ -26,7 +26,7 @@ However, the recommended way to build win32 dll is:
 ./configure --host=i686-w64-mingw32
 ``  
 
-The minimal platform of mingw32 build is not tested yet.  
+The minimal platform of the mingw32 build is not tested yet.  
 
 To build the linux library, just use  
 ``
@@ -67,6 +67,7 @@ Diablo II is known for its bugs with 2 TMUs, however, you don't need change ``gl
 
 
 ## Known Issues
-* When using 3dfxvgl (0508) for Counter-Strike 1.5, the vertex color of scene objects are not properly set. there may be a bug in openglide or the ICD is not compatible with Counter-strike.
-* Alt+Tab or WIN+D switch may not work for Some games (especially on WINE), there might be a black screen after switching. This is related to windows messages and some games may init glide window (grSstWinOpen) on some windows events (WM_SHOWWINDOW/WM_ACTIVATE etc.) in an infinite message loop.
+* When using 3dfxvgl (0508) for Counter-Strike 1.5, the vertex color of scene objects are not properly set. There may be a bug in openglide or the ICD is not compatible with Counter-strike, which needs more investigation.
+* Alt+Tab or WIN+D switch may not work for some games (especially on WINE), there might be a black screen after switching. This is related to windows messages and some games may init/terminate glide window (grSstWinOpen/grSstWinClose) on some windows events (WM_SHOWWINDOW/WM_ACTIVATE etc.) in an infinite loop.
 * The extensions (Voodoo2/3 and Napalm) are not implemented.
+* The texture combine, color and alpha combine functions are not fully emulated by fixed-function pipeline, so if your (legacy) GPU doesn't support shader, the rendering result may be incorrect.
