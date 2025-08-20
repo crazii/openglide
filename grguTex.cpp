@@ -282,7 +282,7 @@ grTexFilterMode( GrChipID_t tmu,
     case GR_TEXTUREFILTER_BILINEAR:
         if ( ( Glide.State.MipMapMode[tmu] != GR_MIPMAP_DISABLE )  && use_mipmaps )
         {
-            if ( Glide.State.LodBlend )
+            if ( Glide.State.LodBlend[tmu] )
             {
                 OpenGL.MinFilterMode[tmu] = GL_LINEAR_MIPMAP_LINEAR;
             }

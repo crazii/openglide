@@ -252,7 +252,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
 
     //skip for MiniGL as it uses different address caclulation
     //maybe not correct for all voodoo1, but only for MiniGL
-    if(Glide.VoodooType != 1 && ((FxI32)startAddress < 0 && m_tmu > 0))
+    if(Glide.VoodooType != 1 && ((FxI32)startAddress < (FxI32)m_tmu_startaddr && m_tmu > 0))
         startAddress += m_tmu_startaddr;
     
     FxU32 size = TextureMemRequired( evenOdd, info );
@@ -286,7 +286,7 @@ void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *in
     {
         if(r)
         {
-            LOGW(TEXTURE, "wipe unmatched mipmap: a=%x, e=%x:%x, f=%x:%x, llod=%x:%x, aspect=%x:%x w=%d h=%d\n", startAddress,
+            LOGW(TEXTURE, "wipe unmatched mipmap: a=%x, e=%x:%x, f=%x:%x, llod=%x:%x, aspect=%d:%d w=%d h=%d\n", startAddress,
                 r->endAddress, end, r->info.format, info->format, r->info.largeLod, info->largeLod, r->info.aspectRatio, info->aspectRatio,
                 texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].width, texInfo[ASPECT2INDEX(info->aspectRatio)][LOD2INDEX(info->largeLod)].height);
                 
@@ -352,7 +352,7 @@ void PGTexture::DownloadMipMapPartial( FxU32 startAddress, FxU32 evenOdd, GrTexI
         return;
     #endif
 
-    if(Glide.VoodooType != 1 && ((FxI32)startAddress < 0 && m_tmu > 0))
+    if(Glide.VoodooType != 1 && ((FxI32)startAddress < (FxI32)m_tmu_startaddr && m_tmu > 0))
         startAddress += m_tmu_startaddr;
 
     FxU32 mip_size = MipMapMemRequired( info->smallLod, 
@@ -493,8 +493,9 @@ void PGTexture::UpdateSamplerImpl()
 void PGTexture::Source( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )
 {
     //why startAddress is negative for tmu 1? a local address needs add m_tmu_startaddr
-    //some clients use nagative address for tmu 1 but some not, need to check.
-    if(Glide.VoodooType != 1 && ((FxI32)startAddress < 0 && m_tmu > 0))
+    //some clients use local addresses (whether negative or positive)
+    //but some clients already added the tmu start addr, check if startAddress is larger than m_tmu_startaddr (already added)
+    if(Glide.VoodooType != 1 && ((FxI32)startAddress < (FxI32)m_tmu_startaddr && m_tmu > 0))
         startAddress += m_tmu_startaddr;
 
     if(m_valid && m_startAddress == startAddress && m_evenOdd == evenOdd && memcmp(&m_info, info, sizeof(m_info)) == 0)
