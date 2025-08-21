@@ -62,8 +62,8 @@ struct VertexLayout
 class OGLState //needs POD data to work with memset/ZeroMemory, and no bultin link lists pointers (vector/list are OK)
 {
 public:
-    OGLState() { mState = mNew = 0;}
-    ~OGLState() { /*remove_from_list(this); not needed for current circumstances */ }
+    //OGLState() { mState = mNew = 0;} //there's a warning on ZeroMemory (memset on non-trivial), it's OK to ignore that warning, or comment this line out
+    //~OGLState() { /*remove_from_list(this); not needed for current circumstances */ }
     inline bool changed() const {return mState != mNew;}
     inline void apply_change() { mState = mNew; }
 
@@ -90,7 +90,7 @@ template <typename T>
 class OGLStateT : public OGLState
 {
 public:
-    OGLStateT()  {}
+    //OGLStateT()  {}
 
     //the state is cached and it could be confusing that when s = XX; but (s==XX) is false,
     //it will take effect after apply_change() or apply_all(), which will be called
