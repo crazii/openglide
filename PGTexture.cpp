@@ -103,6 +103,7 @@ struct PaletteCache
 {
     GLuint gl_tex;
     FxU32  chromakey;
+    FxU32 used_count;
     GLenum gl_sclamp;
     GLenum gl_tclamp;
     GLenum gl_minfilter;
@@ -112,7 +113,20 @@ struct PaletteCache
     PaletteCache() {gl_tex = 0;}
 };
 
+//limit cache entries to avoid video memory explosion
+#define MAX_PALETTE_CACHE 8
+
 typedef std::map<FxU32, PaletteCache> PaletteMap; //hash to gl tex
+
+static void cleanPaletteCacheEntries(PaletteMap* pm, const TexDB::Record* r)
+{
+    for(PaletteMap::iterator i = pm->begin(); i != pm->end(); ++i)
+    {
+        if(i->second.gl_tex != r->texNum)
+            glDeleteTextures(1, &i->second.gl_tex);
+    }
+    pm->clear();
+}
 
 static void cleanPaletteCache(const TexDB::Record* r)
 {
@@ -120,11 +134,7 @@ static void cleanPaletteCache(const TexDB::Record* r)
     assert(r->userdata_cleanup_fn == cleanPaletteCache);
 
     PaletteMap* pm = (PaletteMap*)r->userdata;
-    for(PaletteMap::iterator i = pm->begin(); i != pm->end(); ++i)
-    {
-        if(i->second.gl_tex != r->texNum)
-            glDeleteTextures(1, &i->second.gl_tex);
-    }
+    cleanPaletteCacheEntries(pm, r);
     pm->~PaletteMap();
 }
 
@@ -147,11 +157,61 @@ static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, bool dirty_ha
 {
     assert(r->userdata_cleanup_fn == cleanPaletteCache);
     PaletteMap* pm = (PaletteMap*)r->userdata;
-    PaletteCache& cache = (*pm)[hash];
-    if(!cache.gl_tex)
+
+    PaletteCache* pcache = NULL;
+    //texture content modified, invalidate all caches
+    if(!dirty_hash_only)
+    {
+        cleanPaletteCacheEntries(pm, r);
+        //active entry left, reuse
+        if(pm->size())
+        {
+            assert(pm->size()==1);
+            PaletteCache last_active = pm->begin()->second; //copy
+            pm->clear();
+            //invalidate texture states on reuse
+            if(!GLExt._GL_ARB_sampler_objects)
+            {
+                last_active.gl_sclamp = -1;
+                last_active.gl_tclamp = -1;
+                last_active.gl_minfilter = -1;
+                last_active.gl_magfilter = -1;
+            }
+            last_active.used_count = 0;
+            pcache = &(pm->insert(std::make_pair(hash, last_active)).first->second);
+        }
+    }
+    //cache entries exceeded limit
+    else if(pm->size() >= MAX_PALETTE_CACHE)
+    {
+        //find the least frequently used and reuse
+        PaletteMap::iterator least_used = pm->begin();
+        for(PaletteMap::iterator i = ++pm->begin(); i != pm->end(); ++i)
+        {
+            if(least_used->second.used_count > i->second.used_count)
+                least_used = i;
+        }
+        PaletteCache tmpval = least_used->second; //copy object
+        if(!GLExt._GL_ARB_sampler_objects)
+        {
+            tmpval.gl_sclamp = -1;
+            tmpval.gl_tclamp = -1;
+            tmpval.gl_minfilter = -1;
+            tmpval.gl_magfilter = -1;
+        }
+        tmpval.used_count = 0;
+        pm->erase(least_used);
+        pcache = &(pm->insert(std::make_pair(hash, tmpval)).first->second);
+    }
+    else
+        pcache = &(*pm)[hash]; //insert new or find existing
+
+    PaletteCache& cache = *pcache;
+    if(!cache.gl_tex) //inserted new
     {
         glGenTextures(1, &cache.gl_tex);
         cache.chromakey = chromakey_argb;
+        cache.used_count = 0;
         LOGD(TEXTURE, "texture: create palette cache tex %d\n", cache.gl_tex);
 
         if(!GLExt._GL_ARB_sampler_objects)
@@ -184,6 +244,7 @@ static void updatePaletteCache(const TexDB::Record* r, FxU32 hash, bool dirty_ha
             r->gl_minfilter = cache.gl_minfilter;
             r->gl_magfilter = cache.gl_magfilter;
         }
+        ++cache.used_count; //TODO: handle overflow
 
         //still update if chromakey changes.
         //the chromakey can be used as an additional key to hash,
