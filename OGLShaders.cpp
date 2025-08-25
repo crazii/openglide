@@ -1393,6 +1393,12 @@ void OGLShaders_UpdateUniforms(GLProgram* program)
 //**************************************************************
 // LFB Functions
 //**************************************************************
+const char lfb_constant_dither[] =
+"mat4 bayermat = mat4( \n"
+"    vec4(00.0/16.0, 12.0/16.0, 03.0/16.0, 15.0/16.0), \n"
+"    vec4(08.0/16.0, 04.0/16.0, 11.0/16.0, 07.0/16.0), \n"
+"    vec4(02.0/16.0, 14.0/16.0, 01.0/16.0, 13.0/16.0), \n"
+"    vec4(10.0/16.0, 06.0/16.0, 09.0/16.0, 05.0/16.0)); \n";
 
 const char lfb_vs[] =
 "//#version 110 \n"
@@ -1439,10 +1445,14 @@ const char lfb_fs_chromakey[] =
 "   float diff2 = mix(1.0, dot(abs(oColor.rgb-chromakey.rgb), vec3(1.0,1.0,1.0)), chromakey.a); \n"
 "   if(diff2 <= 0.0001) discard; \n";
 
-const char lfb_fs_end_gamma[] =
-"   oColor.rgb = pow(oColor.rgb, 1.0/gamma.rgb); \n"
-"   gl_FragColor = oColor; \n"
-"}\n";
+const char lfb_fs_gamma[] =
+"   oColor.rgb = pow(oColor.rgb, 1.0/gamma.rgb); \n";
+
+const char lfb_fs_dither[]=
+"#line 10001 \n"
+"    vec2 screen_pos = texcoord0.xy / wh0.xy; \n"
+"    float bayer = bayermat[int(mod(screen_pos.x, 4.0))][int(mod(screen_pos.y, 4.0))]; \n"
+"    oColor.rgb = mix(oColor.rgb*0.8, oColor.rgb, step(vec3(bayer), oColor.rgb)); \n";
 
 bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int count, int maxTexCount)
 {
@@ -1485,6 +1495,8 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texture_count);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FXAA %d \n", info[i].fxaa);
+        if(Glide.ColorBits < 32)
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_constant_dither);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
         if(info[i].fxaa)
@@ -1508,10 +1520,13 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         }
 
         if(OG_SHADER_GAMMA_CORRECTION)
-            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_end_gamma);
-        else
-            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_gamma);
+
+        if(Glide.ColorBits < 32)
+            sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_dither);
         
+        sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
+
         //LOGD(INIT, "%s\n", buff);
         GLhandleARB fs = p_glCreateShaderObjectARB(GL_FRAGMENT_SHADER_ARB);
         int fslen = strlen(buff);

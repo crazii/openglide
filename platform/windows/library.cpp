@@ -548,7 +548,11 @@ void HookLibrariies()
 
             {char* p = buff; while(*p) {*p = tolower(*p); ++p;}}
             
-            if(strstr(buff, glide_dllname) || strstr(buff, "\\system32\\") || strstr(buff, "\\system\\") || strstr(buff, "\\syswow64\\")) //non-local
+            if(strstr(buff, glide_dllname) 
+                || strstr(buff, "\\windows\\") 
+                || strstr(buff, "\\system32\\") 
+                || strstr(buff, "\\system\\") 
+                || strstr(buff, "\\syswow64\\")) //non-local
                 continue;
 
             hModules[dwModuleCount++] = hm;
