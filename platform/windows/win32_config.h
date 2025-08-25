@@ -42,7 +42,8 @@ extern void EnableWindowsHooks(BOOL enable);
 extern void SaveCurrentDisplaySettings();
 extern void HookLibrariies();
 
-//windows functions
-HWND GetHWND();
+//window function
+extern HWND hWND;
+static inline HWND GetHWND() {return hWND;}
 
 #endif

@@ -85,6 +85,7 @@ static struct
 } old_ramp;
 
 ThreadLocal HGLRC hTLRC;
+
 static HGLRC hCurrentRC;
 static HGLRC hSharedRC;
 typedef std::set<HGLRC> ContextList;
@@ -92,8 +93,8 @@ static ContextList context_list;
 static BOOL WindowIniting;
 static BOOL TransientContext;
 
+HWND  hWND;
 static HDC   hDC;
-static HWND  hWND;
 #if SET_CAPTURE
 static HWND  hWndOldCapture;
 #endif
@@ -139,11 +140,6 @@ inline void SkipWindowsHooks(HWND hwnd) {HookSkipHWND = hwnd;}
 void SetupWindowsHooks();
 void FreeWindowsHooks();
 #endif
-
-HWND GetHWND() //used for library
-{
-    return hWND;
-}
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 {

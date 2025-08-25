@@ -88,18 +88,21 @@ bool CFG_Init(const char* fn, const char* infoheader)
         }
 
         #ifdef __WIN32__
-        const char* user = getenv("USERNAME");
         const char* userprofile = getenv("USERPROFILE");
         //defulat location
         snprintf( buff, sizeof(buff)-1, "%s\\AppData\\Local" /*\\" OG_LIBNAME*/, userprofile); //change: don't use subfolder
         //4.x
-        if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
-            snprintf( buff, sizeof(buff)-1, "C:\\Windows\\Profiles\\%s" /*\\" OG_LIBNAME*/, user);
-        if(!(GetFileAttributes(buff)&FILE_ATTRIBUTE_DIRECTORY))
+        DWORD attrib = GetFileAttributes(buff);
+        if( attrib == INVALID_FILE_ATTRIBUTES || !(attrib&FILE_ATTRIBUTE_DIRECTORY))
         {
-            LOGE(INIT, "cannot determine use profile path.\n");
-            ReportError("cannot determine use profile path.\n");
-            exit(1);
+            snprintf( buff, sizeof(buff)-1, "C:\\Windows" /*\\" OG_LIBNAME*/);
+            DWORD attrib = GetFileAttributes(buff);
+            if(attrib == INVALID_FILE_ATTRIBUTES || !(attrib&FILE_ATTRIBUTE_DIRECTORY))
+            {
+                LOGE(INIT, "cannot determine user profile path.\n");
+                ReportError("cannot determine user profile path.\n");
+                exit(1);
+            }
         }
         #else
         snprintf( buff, sizeof(buff)-1, "/home/%s/.config" /*"/" OG_LIBNAME*/, getenv("$HOME")); //change: don't use subfolder
