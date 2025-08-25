@@ -84,7 +84,8 @@ static struct
     FxU16 blue[ 256 ];
 } old_ramp;
 
-ThreadLocal HGLRC hTLRC;
+//ThreadLocal HGLRC hTLRC;
+TLS_Handle<HGLRC> hTLRC;
 
 static HGLRC hCurrentRC;
 static HGLRC hSharedRC;

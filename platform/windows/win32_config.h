@@ -46,4 +46,29 @@ extern void HookLibrariies();
 extern HWND hWND;
 static inline HWND GetHWND() {return hWND;}
 
+//TLS calls to replace __thread or __declspec(thread), to work around a bug that TLS may not inited when
+//the DLL is dynamically loaded through LoadLibrary, after thread creates, on Old OS.
+//here is a ref of a similar bug:
+// https://developercommunity.visualstudio.com/t/thread-local-variables-fail-to-be-initialized-when/124121
+//the fix is calling ThreadInit to init the tls storage to NULL for each thread attach.
+
+//the instane (object) of this struct should be unique and set a real whole data struct for all tls data,
+//but for openglide and for now, it is only a context pointer
+
+template <typename T>
+struct TLS_Handle
+{
+    DWORD tls_index;
+    TLS_Handle() {tls_index = TLS_OUT_OF_INDEXES;}
+
+    //should be called in process_attach
+    void ProcessInit() { if(tls_index==TLS_OUT_OF_INDEXES) tls_index = TlsAlloc();}
+    void ThreadInit() {if(tls_index!=TLS_OUT_OF_INDEXES) TlsSetValue(tls_index,NULL);}
+    void Free() { if(tls_index!=TLS_OUT_OF_INDEXES) {TlsFree(tls_index); tls_index = TLS_OUT_OF_INDEXES;}}
+    operator T() const { return tls_index!=TLS_OUT_OF_INDEXES ? (T)TlsGetValue(tls_index) : NULL;}
+    T operator=(const T val) {return tls_index!=TLS_OUT_OF_INDEXES && TlsSetValue(tls_index, val) ? val : NULL;}
+};
+
+extern TLS_Handle<HGLRC> hTLRC;
+
 #endif

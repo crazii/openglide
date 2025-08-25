@@ -548,7 +548,7 @@ void HookLibrariies()
 
             {char* p = buff; while(*p) {*p = tolower(*p); ++p;}}
             
-            if(strstr(buff, glide_dllname) || strstr(buff, "\\system32\\") || strstr(buff, "\\syswow64\\")) //non-local
+            if(strstr(buff, glide_dllname) || strstr(buff, "\\system32\\") || strstr(buff, "\\system\\") || strstr(buff, "\\syswow64\\")) //non-local
                 continue;
 
             hModules[dwModuleCount++] = hm;
@@ -586,6 +586,7 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
     switch ( dwReason )
     {
     case DLL_THREAD_ATTACH:
+        hTLRC.ThreadInit();
         break;
 
     case DLL_PROCESS_ATTACH:
@@ -600,11 +601,13 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         //current implementation may not be safe in DllMain
         //CreateToolhelp32Snapshot is a kernel32 function, but need to be more careful
         HookLibrariies();
+
+        hTLRC.ProcessInit();
         break;
 
     case DLL_THREAD_DETACH:
         //LOGD(INIT, "thread detach %x\n", GetCurrentThreadId());
-        DeleteContext();
+        //DeleteContext(); //commented out - TLS not available anymore, at least one some legacy Windows (win98)
         //LOGD(INIT, "thread detach %x done\n", GetCurrentThreadId());
         break;
 
@@ -629,6 +632,7 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         grGlideShutdown();
         CFG_Close();
         LOG_Close();
+        hTLRC.Free();
         LOGD(INIT, "process detach %x done\n", GetCurrentProcessId());
         break;
     }
