@@ -19,6 +19,12 @@
 #include "platform/openglext.h"
 #include "platform/error.h"
 
+//for some applications, the glGetString() result is truncated on Windows,
+//(driver level workaround for application string buffer bugs, for Quake 2/3 etc.), 
+//so some GL extensions becomes un-available.
+//enable this to force detecting some extensions
+#define GLEXT_FORCE_DETECT_EXTENSIONS 1
+
 enum EExtensionType
 {
     OGL_EXT_UNUSED = 0,
@@ -265,7 +271,7 @@ void GLEXT_Init(void)
                 if(enable && !*glNecessaryExt[index].val)
                 {
                     char szError[ 256 ];
-                    sprintf( szError, "Note: desired OpenGL %s extension is supported but disabled by user\n", 
+                    sprintf( szError, "Note: desired OpenGL %s extension is supported but disabled by config\n", 
                         glNecessaryExt[ index ].name );
                     LOGW(INIT, szError );
                 }
@@ -312,7 +318,7 @@ void GLEXT_LoadFunctions( void )
     GLExt.MultiTexCount = 1;
     if ( GLExt._GL_ARB_multitexture )
     {
-        glGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &GLExt.MultiTexCount );
+        glGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &GLExt.MultiTexCount ); //max texture for fixed-function pipeline
         LOGM(INIT, "MultiTexture Textures Units = %x\n", GLExt.MultiTexCount );
 
         //Note: the code is pretty old, but for max compatibility, we don't change it to higher core functions
@@ -403,16 +409,23 @@ void GLEXT_LoadFunctions( void )
         #endif
     }
 
+    p_glDebugMessageCallbackARB = (PFNDEBUGMESSAGECALLBACKARB)OGLGetProcAddress("glDebugMessageCallbackARB");
+    p_glDebugMessageControlARB = (PFNDEBUGMESSAGECONTROLARB)OGLGetProcAddress("glDebugMessageControlARB");
     if(GLExt._GL_ARB_debug_output)
     {
-        p_glDebugMessageCallbackARB = (PFNDEBUGMESSAGECALLBACKARB)OGLGetProcAddress("glDebugMessageCallbackARB");
-        p_glDebugMessageControlARB = (PFNDEBUGMESSAGECONTROLARB)OGLGetProcAddress("glDebugMessageControlARB");
         if(!p_glDebugMessageCallbackARB || !p_glDebugMessageControlARB)
         {
             LOGE(INIT, "GL_ARB_debug_output is supported, but cannot get glDebugMessageCallbackARB/glDebugMessageControlARB.\n");
             GLExt._GL_ARB_debug_output = FXFALSE;
         }
     }
+#if GLEXT_FORCE_DETECT_EXTENSIONS
+    else if(p_glDebugMessageCallbackARB && p_glDebugMessageControlARB)
+    {
+        GLExt._GL_ARB_debug_output = FXTRUE;
+        LOGM(INIT, "GL_ARB_debug_output present, enabling it.\n");
+    }
+#endif
 
     if(GLExt._GL_ARB_texture_compression)
     {
@@ -510,6 +523,15 @@ void GLEXT_LoadFunctions( void )
     }
     if(!GLExt.ShaderEnabled)
         LOGW(INIT, "shader not supported, texture & color & alpha combine may not work properly.\n");
+    else
+    {
+        //max texture for programmable pipeline, used by GL_ARB_fragment_program (assembly)
+        //but should also be available for GL_ARB_fragment_shader (GLSL)
+        GLint ShaderTexCount = 0;
+        glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &ShaderTexCount);
+        LOGM(INIT, "MultiTexture Textures Units (Shader) = %x\n", ShaderTexCount);
+        GLExt.MultiTexCount = max(GLExt.MultiTexCount, ShaderTexCount);
+    }
 
     if(GLExt._GL_EXT_framebuffer_object)
     {
@@ -539,18 +561,26 @@ void GLEXT_LoadFunctions( void )
         }
     }
 
+    p_glGenSamplers = (PFNGLGENSAMPLERSPROC)OGLGetProcAddress("glGenSamplers");
+    p_glDeleteSamplers = (PFNGLDELETESAMPLERSPROC)OGLGetProcAddress("glDeleteSamplers");
+    p_glBindSampler = (PFNGLBINDSAMPLERPROC)OGLGetProcAddress("glBindSampler");
+    p_glSamplerParameteri = (PFNGLSAMPLERPARAMETERIPROC)OGLGetProcAddress("glSamplerParameteri");
+
     if(GLExt._GL_ARB_sampler_objects)
     {
-        p_glGenSamplers = (PFNGLGENSAMPLERSPROC)OGLGetProcAddress("glGenSamplers");
-        p_glDeleteSamplers = (PFNGLDELETESAMPLERSPROC)OGLGetProcAddress("glDeleteSamplers");
-        p_glBindSampler = (PFNGLBINDSAMPLERPROC)OGLGetProcAddress("glBindSampler");
-        p_glSamplerParameteri = (PFNGLSAMPLERPARAMETERIPROC)OGLGetProcAddress("glSamplerParameteri");
         if(!p_glGenSamplers || !p_glDeleteSamplers || !p_glBindSampler || !p_glSamplerParameteri)
         {
             LOGE(INIT, "cannot get proc addr for sampler functions.\n");
             GLExt._GL_ARB_sampler_objects = FXFALSE;
         }
     }
+#if GLEXT_FORCE_DETECT_EXTENSIONS
+    else if(p_glGenSamplers && p_glDeleteSamplers && p_glBindSampler && p_glSamplerParameteri)
+    {
+        GLExt._GL_ARB_sampler_objects = FXTRUE;
+        LOGM(INIT, "GL_ARB_sampler_objects present, enabling it.\n");
+    }
+#endif
 
     if(GLExt._GL_EXT_framebuffer_multisample)
     {

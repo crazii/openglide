@@ -110,27 +110,18 @@ grGlideInit( void )
     Glide.State.v3.depth_range[1] = 1.0f;
 #endif
 
-    static bool FristTimeTest = true; //only call once
-    //init window (testing mode) to fully init glext related values, i.e. OpenGL.MultiTextureTMUs
-    //this is because glGetString() only works when a window&context is present.
-    //this also added the related config entry to config file
-    if(FristTimeTest)
-    {
-        LOGD(INIT, "firs time testing mode for GL extensions.\n");
-        int mask = LOG_EnableChannel(INIT, false); //silent
-        OpenGL.WindowWidth = OpenGL.WindowHeight = 1;
-        InitWindow(CREATE_WINDOW_TESTINGMODE);
-        FinaliseOpenGLWindow();
-        LOG_EnableChannel(INIT, !!(mask&INIT));
-        LOGD(INIT, "firs time testing mode done.\n");
-        FristTimeTest = false;
-    }
+    //creating a window will cause wglMakeCurrent deadlock,
+    //on Windows 11 24H2 26100.4946, nVidia Driver 581.08
+    //RTX2060, RTCW (GOG edition).
+    //probably calling grGlideInit in DllMain?
+    // (win98se tested fine, but it may depend on the opengl driver)
+    DetectOpenGL();
 
     OGLTables_InitCombine();
     OGLTables_InitTexture();
     RenderInitialize( );
 
-    Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * OpenGL.MultiTextureTMUs * 1024 * 1024;
+    Glide.TexMemBytes = CFG_GetInt("glide.tmumemMB") * 1024 * 1024;
     Glide.FBMemBytes = CFG_GetInt("glide.fbmemMB") * 1024 * 1024;
 
     TexDB_Instance = new TexDB(Glide.TexMemBytes);
@@ -141,7 +132,7 @@ grGlideInit( void )
         exit(1);
     }
     
-    for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+    for(int i = 0; i < OG_NUM_TMU; ++i)
         Textures[i] = new PGTexture( i, TexDB_Instance );
 
     for(int a = 0; a < sizeof(Glide.FogTableData)-64; ++a)
@@ -514,7 +505,7 @@ grSstWinOpen(   FxU hwnd,
 
     // Show the splash screen? (code copied from the linux driver src)
     const char* env;
-    static int SkipSplash = CFG_GetInt("glide.SkipSplash", 0) || ((env=getenv("FX_GLIDE_NO_SPLASH")) != NULL && atoi(env));
+    static bool SkipSplash = CFG_GetInt("glide.SkipSplash", 0) || ((env=getenv("FX_GLIDE_NO_SPLASH")) != NULL && atoi(env));
     if (!SkipSplash)
     {
         LOGD(INIT, "grSplash\n" );
@@ -525,7 +516,7 @@ grSstWinOpen(   FxU hwnd,
         // The splash screen is displayed once, and because the
         // internal config is reinitialised each time grWinOpen()
         // is called, the value must be reset in the user config
-        SkipSplash = 1;
+        SkipSplash = true;
         LOGD(INIT, "grSplash done\n" );
         TexDB_Instance->Clear(); //clear (splash) texture records.
     }
@@ -610,7 +601,7 @@ grSstWinClose( void )
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
 
-    //ENSURE_GLCONTEXT(); //any context is OK. need more test (especially diferent WINE version).
+    ENSURE_GLCONTEXT(); //any context is OK. need more test (especially diferent WINE version).
     glBindTexture(GL_TEXTURE_2D, 0);
     TexDB_Instance->Clear( );
     LFB_Close();

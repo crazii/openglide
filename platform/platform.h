@@ -15,7 +15,13 @@
 
 #ifdef _MSC_VER //MSVC6
 #pragma warning(disable:4244) //double to float
+
+#define  _CRT_SECURE_NO_WARNINGS //for MSVC6+
+
+#if _MSC_VER <= 1200
 #define snprintf _snprintf //note: always use size-1 for legacy vc6 compatibility
+#endif
+
 #define ThreadLocal __declspec(thread)
 #define RDTSC(v)    __asm _emit 0x0f                \
                     __asm _emit 0x31                \
@@ -33,7 +39,9 @@ static inline int BSR(int v)
 }
 #pragma warning(default:4035)
 
+#if _MSC_VER < 1944
 #define static_assert(exp) extern char neg_index[(exp)?1:-1]
+#endif
 
 #define DATA_ALIGN(n) //__declspec(align(n)) //not supported by VC6
 
@@ -65,7 +73,8 @@ static inline int BSR(int v)
 #include <io.h>
 #include <stddef.h>
 
-//NOMINMAX should be defined in mingw or vc6 cmdline options
+#undef min
+#undef max
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define max(a, b) ((a) > (b) ? (a) : (b))
 

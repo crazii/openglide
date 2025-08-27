@@ -101,7 +101,7 @@ void InitLib( void )
         "Disabling it may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
     //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
     CFG_AddInt("texture.Wrap565to5551", "Use 5551 texture format if your HW doesn't support RGB565 (legacy support).", 1);
-    snprintf(buff, sizeof(buff)-1, "Texture memory size (MB) for each TMU, range [%d-%d], recommended: %d.",OG_MIN_TMU_BUFFER, OG_MAX_TMU_BUFFER, OG_DEF_TMU_BUFFER);
+    snprintf(buff, sizeof(buff)-1, "Texture memory size (MB) for ALL TMUs, range [%d-%d], recommended: %d.",OG_MIN_TMU_BUFFER, OG_MAX_TMU_BUFFER, OG_DEF_TMU_BUFFER);
     CFG_AddInt("glide.tmumemMB", buff, OG_DEF_TMU_BUFFER);
     snprintf(buff, sizeof(buff)-1, "Framebuffer memory size (MB), range [%d-%d], recommended: %d.", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER, OG_DEF_FRAME_BUFFER);
     CFG_AddInt("glide.fbmemMB", buff, OG_DEF_FRAME_BUFFER);
@@ -547,6 +547,8 @@ void EnableGLTexture(int tmu, bool enable)
     }
     LOGD(TEXTURE, "active TMUs: %d\n", OpenGL.ActiveTMUs);
 }
+
+//#define GLIDE_DEBUG DEFAULT
 
 void UpdateProjectionViewport(bool viewport)
 {

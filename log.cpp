@@ -148,7 +148,7 @@ int LOG_EnableChannel(int mask, bool enable)
 bool LOG_EnablePrefix(char prefix, bool enable)
 {
     bool old_enable = false;
-    if(prefix < sizeof(prefix_mask))
+    if(prefix - 'A' < sizeof(prefix_mask))
     {
         old_enable = !!prefix_mask[prefix-'A'];
         prefix_mask[prefix-'A'] = enable ? 1 : 0;

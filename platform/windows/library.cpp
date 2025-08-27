@@ -77,15 +77,29 @@ static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
     LOGD(HOOK_LOG, "CDS called %x %x app=%d, lpfn=%x.\n", lpDevMode, dwFlags, app_controlled, pfnCDSA);
     if(!app_controlled)
     {
+        if (!pfnEDSA)
+        {
+            HMODULE huser32 = GetModuleHandle("user32.dll");
+            if (huser32)
+                pfnEDSA = (PFN_ENUMDISPLAYSETTINGSA)GetProcAddress(huser32, "EnumDisplaySettingsA");
+        }
+
         if(lpDevMode != NULL)
         {
-            currentModeA = *lpDevMode; //don't convert currentModeA to currentModeW, clients are not likely to use 2 versions at the same time.
+            memset(&currentModeA, 0, sizeof(currentModeA));
+            currentModeA.dmSize = sizeof(currentModeA);
+            if (pfnEDSA)
+                pfnEDSA(NULL, ENUM_REGISTRY_SETTINGS, &currentModeA);                
+
+            //currentModeA = *lpDevMode; //don't convert currentModeA to currentModeW, clients are not likely to use 2 versions at the same time.
+            currentModeA.dmPelsWidth = lpDevMode->dmPelsWidth;
+            currentModeA.dmPelsHeight = lpDevMode->dmPelsHeight;
+            currentModeA.dmBitsPerPel = lpDevMode->dmBitsPerPel;
         }
         else
         {
-            if(!pfnEDSA)
-                pfnEDSA = (PFN_ENUMDISPLAYSETTINGSA)GetProcAddress(GetModuleHandle("user32.dll"), "EnumDisplaySettingsA");
-            pfnEDSA(NULL, ENUM_REGISTRY_SETTINGS, &currentModeA);
+            if(pfnEDSA)
+                pfnEDSA(NULL, ENUM_REGISTRY_SETTINGS, &currentModeA);
         }
         currentModeAValid = TRUE;
         return DISP_CHANGE_SUCCESSFUL;
@@ -98,16 +112,7 @@ static void InitEnumDisplaySettingsW()
 {
     if(!pfnEDSW)
     {
-        BOOL win9x = FALSE;
-        OSVERSIONINFOEX osvi;
-        ZeroMemory(&osvi, sizeof(OSVERSIONINFOEX));
-        osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEX);
-        if(GetVersionEx((LPOSVERSIONINFO)&osvi))
-        {
-            win9x = osvi.dwMajorVersion <= 4 && osvi.dwPlatformId != VER_PLATFORM_WIN32_NT;
-        }
-
-        HMODULE module = win9x ? GetModuleHandle("unicows.dll") : GetModuleHandle("user32.dll");
+        HMODULE module = IsWin9x ? GetModuleHandle("unicows.dll") : GetModuleHandle("user32.dll");
         if(module)
             pfnEDSW = (PFN_ENUMDISPLAYSETTINGSW)GetProcAddress(module, "EnumDisplaySettingsW");
     }
@@ -136,16 +141,23 @@ static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
 
 static BOOL WINAPI _EnumDisplaySettingsA(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode)
 {
+    LOGD(HOOK_LOG, "EDSA called %s %x %d lpfn=%x.\n", lpszDeviceName, lpDevMode, iModeNum, pfnCDSA);
     if(iModeNum == ENUM_CURRENT_SETTINGS)
     {
         if(!currentModeAValid)
         {
-            if(!pfnEDSA)
-                pfnEDSA = (PFN_ENUMDISPLAYSETTINGSA)GetProcAddress(GetModuleHandle("user32.dll"), "EnumDisplaySettingsA");
-            pfnEDSA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
+            if (!pfnEDSA)
+            {
+                HMODULE huser32 = GetModuleHandle("user32.dll");
+                if(huser32)
+                    pfnEDSA = (PFN_ENUMDISPLAYSETTINGSA)GetProcAddress(huser32, "EnumDisplaySettingsA");
+            }
+            if(pfnEDSA)
+                pfnEDSA(NULL, ENUM_CURRENT_SETTINGS, &currentModeA);
             currentModeAValid = TRUE;
         }
-        *lpDevMode = currentModeA;
+        //*lpDevMode = currentModeA;
+        memcpy(lpDevMode, &currentModeA, lpDevMode->dmSize);
         return TRUE;
     }
     else
@@ -299,7 +311,7 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
 
 			const PIMAGE_IMPORT_BY_NAME imp = (PIMAGE_IMPORT_BY_NAME)((DWORD)MZHeader + (DWORD)oriThunk->u1.AddressOfData);
 
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && _MSC_VER <= 1200
 			if (Thunk->u1.Function == (ULONG*)oldfunc)
 #else
 			if (Thunk->u1.Function == (ULONG)oldfunc)
@@ -317,7 +329,7 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
                 }
 
 				void* oriFunc = (void*)Thunk->u1.Function;
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && _MSC_VER <= 1200
 				Thunk->u1.Function = (ULONG*)newfunc;
 #else
 				Thunk->u1.Function = (ULONG)newfunc;
@@ -513,7 +525,7 @@ static HookTab hooktab[] =
 #define MODULE_MAX 4096
 static HMODULE hModules[MODULE_MAX];
 static DWORD dwModuleCount;
-
+BOOL IsWin9x;
 
 void SaveCurrentDisplaySettings()
 {
@@ -543,6 +555,9 @@ void HookLibrariies()
         { 
             HMODULE hm = GetModuleHandle(me.szModule);
 
+            if(!hm)
+                continue;
+
             memset(buff, 0, sizeof(buff));
             GetModuleFileName(hm, buff, sizeof(buff));
 
@@ -568,6 +583,9 @@ void HookLibrariies()
         HINSTANCE curmodule = (HINSTANCE)GetModuleHandle(hooktab[j].library);
         LOGD(HOOK_LOG, "lib: %s, handle %x function=%s\n", hooktab[j].library, curmodule, hooktab[j].function);
         //assert(curmodule); //should be loaded.
+        if (!curmodule)
+            continue;
+
         *hooktab[j].old = GetProcAddress(curmodule, hooktab[j].function);
 
         for(DWORD i = 0; i < dwModuleCount; ++i)
@@ -607,6 +625,19 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
         HookLibrariies();
 
         hTLRC.ProcessInit();
+
+        {
+            OSVERSIONINFOEX osvi;
+            ZeroMemory(&osvi, sizeof(OSVERSIONINFOEX));
+            osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEX);
+            if (GetVersionEx((LPOSVERSIONINFO)&osvi))
+            {
+                IsWin9x = osvi.dwMajorVersion == 4 && osvi.dwPlatformId != VER_PLATFORM_WIN32_NT;
+                //GetVersionEx is deprecated and the version returned may be not precise, but it doesn't matter
+                //LOGM(INIT, "OS version: %d.%d %s\n", osvi.dwMajorVersion, osvi.dwMinorVersion,
+                //    osvi.dwPlatformId == VER_PLATFORM_WIN32_NT ? "(NT)" : "");
+            }
+        }
         break;
 
     case DLL_THREAD_DETACH:
@@ -626,6 +657,9 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, LONG dwReason, void* lpvreserved )
                     {
                         HMODULE hmod = hModules[i];
                         if(!hmod) continue;
+                        MEMORY_BASIC_INFORMATION mbi;
+                        if(!VirtualQuery(hmod, &mbi, sizeof(MEMORY_BASIC_INFORMATION)) || mbi.State != MEM_COMMIT)
+                            continue;
                         hooktab[j].hookcount -= Hook_LocalLibrary(hmod, hooktab[j].library, hooktab[j].function, hooktab[j].hook, *hooktab[j].old);
                     }
                 }

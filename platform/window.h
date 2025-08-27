@@ -32,9 +32,8 @@
 #include <GL/glu.h>
 #endif
 
-//magic to create a window for testing, usually it's safe (no collision to real handle) because it's not aligned to 4 bytes, but
-//it actually depends on the windows system implementation, which might utilize the last 2 bits.
-#define CREATE_WINDOW_TESTINGMODE 0xbeaf2333
+//pre-init gl to init/check extensions
+void DetectOpenGL();
 
 bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height);
 void FinaliseOpenGLWindow( void);
@@ -69,7 +68,6 @@ FxBool MakeCurrent();
         if( !CreateContext() )\
             LOGE(DEFAULT, "create context failed: %s:%d\n", __FILE__, __LINE__);\
     } \
-    MakeCurrent(); \
 }\
 
 enum GlideEnv

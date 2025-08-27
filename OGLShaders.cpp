@@ -1458,6 +1458,8 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
 {
     if(maxTexCount > GLExt.MultiTexCount) //use GL texcount, ignore config
         return false;
+    if(!GLExt.ShaderEnabled)
+        return false;
     
     char buff[8192];
     const char* pb[1] = {buff};
