@@ -100,7 +100,7 @@ struct GlideGetTable
     { {sizeof(Glide.v3.VLayout), 0, 0, 0,}, 1, VAL, }, //0x7 GR_GLIDE_VERTEXLAYOUT_SIZE
     { {(FxI)&grSstIsBusy, 0, 0, 0,},        1, FUNC,}, //0x8 GR_IS_BUSY. safe to cast: stdcall no parameters, caller treat it as cdecl (int)
     { {OG_LFB_PIXELPIPELINE, 0, 0, 0,},     1, VAL, }, //0x9 GR_LFB_PIXEL_PIPE
-    { {(FxI)&GetMaxTextureSize, 0, 0, 0,},  1, VAL, }, //0xa GR_MAX_TEXTURE_SIZE.
+    { {(FxI)&GetMaxTextureSize, 0, 0, 0,},  1, FUNC, }, //0xa GR_MAX_TEXTURE_SIZE.
     { {3, 0, 0, 0,},                        1, VAL, }, //0xb GR_MAX_TEXTURE_ASPECT_RATIO
     { {(FxI)&GetMemoryFB, 0, 0, 0,},        1, FUNC, }, //0xc GR_MEMORY_FB
     { {(FxI)&GetMemoryTMU, 0, 0, 0,},       1, FUNC, }, //0xd GR_MEMORY_TMU

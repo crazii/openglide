@@ -30,9 +30,9 @@
 #define OG_MIN_FRAME_BUFFER     2
 #define OG_MAX_FRAME_BUFFER     16
 #define OG_DEF_FRAME_BUFFER     4
-//per-tmu texmem in megas
+//all-tmu texmem in megas
 #define OG_MIN_TMU_BUFFER       2
-#define OG_MAX_TMU_BUFFER       32
+#define OG_MAX_TMU_BUFFER       64
 #define OG_DEF_TMU_BUFFER       8
 
 #ifdef GLIDE3

@@ -275,7 +275,7 @@ PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
     m_valid = false;
     m_chromakey_mask = 0;
     m_ncc_select = GR_NCCTABLE_NCC0;
-    FxU32 size = db->GetMemSize()/OpenGL.MultiTextureTMUs;
+    FxU32 size = db->GetMemSize() / OpenGL.MultiTextureTMUs;
     m_tmu_startaddr = tmu*size - (tmu ? 16 : 0); //this is a temp fix for RTCW (glide2x), dunno why it bias the address when using TMU1
     m_tmu_endaddr = ALIGNUP((tmu+1)*size-1, 32); //as the Glide guide says: "aligned" address. 32 works for RTCW.
     memset(&m_info, 0, sizeof(m_info));

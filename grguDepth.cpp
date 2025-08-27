@@ -74,7 +74,7 @@ grDepthBufferMode( GrDepthBufferMode_t mode )
     {
         FxI16 dbl = Glide.State.DepthBiasLevel;
         Glide.State.DepthBiasLevel = 0;
-        OpenGL.DepthBiasLevel = 0;
+        OpenGL.DepthBiasLevel = dbl ? (float)-dbl : 0.0f;
         OpenGL.DepthBiasLevel.apply_change();
         grDepthBiasLevel(dbl);
     }

@@ -129,9 +129,6 @@ RenderStruct OGLRender;
 // Initializes the render and allocates memory
 void RenderInitialize( void )
 {
-    OGLRender.PrimitiveCount = 0;
-    OGLRender.VertexCount = 0;
-
     if(LOG_ENABLED(GLIDE_DEBUG, 'D'))
     {
         OGLRender.FrameTriangles = 0;
@@ -146,18 +143,10 @@ void RenderInitialize( void )
         OGLRender.MaxR = OGLRender.MaxG = OGLRender.MaxB = OGLRender.MaxA = -99999999.0f;
     }
 
-    OGLRender.Mode = -1;
-#ifdef GLIDE3
-    OGLRender.Last.Mode = -1;
-#endif
-
     const char error_msg[] = "GLRenderer: failed to allocate rendering data.";
-    if(GLExt.ShaderEnabled)
+    //if(GLExt.ShaderEnabled) //not avialable.
     {
-#if GLIDE3
-        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
-        RenderDrawArray = RenderDrawArrayShader;
-
+#ifdef GLIDE3
         #if RENDER_SHADER_BUFFER
         FxU32 maxstride = 0;
         for(int i = 0; i < ARRAYSIZE(PARAM_SIZE); ++i)
@@ -183,11 +172,7 @@ void RenderInitialize( void )
             ReportError(error_msg);
             exit(1);
         }
-        #endif
-        
-        RenderAddPrimitives = RenderAddPrimitivesShader;
-        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader;
-        RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesShader;
+        #endif        
 
         LOGD(INIT, "GrVertex offset: [%d %d %d] [%d %d %d] [%d %d %d] [%d %d]\n", offsetof(GrVertex, x), offsetof(GrVertex, y), offsetof(GrVertex, z),
             offsetof(GrVertex, r), offsetof(GrVertex, g), offsetof(GrVertex, b), 
@@ -195,7 +180,7 @@ void RenderInitialize( void )
             offsetof(GrVertex, tmuvtx[0]), offsetof(GrVertex, tmuvtx[1]));
 #endif
     }
-    else
+    //else
     {
         OGLRender.Positions = new Position[RENDER_MAX_VERTCIES];
         OGLRender.Color1 = new Color[RENDER_MAX_VERTCIES];
@@ -203,25 +188,17 @@ void RenderInitialize( void )
         OGLRender.PColor1 = new PackedColor[RENDER_MAX_VERTCIES];
         OGLRender.PColor2 = new PackedColor[RENDER_MAX_VERTCIES];
         memset(OGLRender.TexCoords, 0, sizeof(OGLRender.TexCoords));
-        for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
+        for(int i = 0; i < OG_NUM_TMU; ++i)
             OGLRender.TexCoords[i] = new TexStrq[RENDER_MAX_VERTCIES];
         OGLRender.Fogs = new float[RENDER_MAX_VERTCIES];
 
         if(!OGLRender.Positions || !OGLRender.Color1 || !OGLRender.Color2 ||
-            !OGLRender.PColor1 || !OGLRender.PColor2 || !OGLRender.TexCoords[OpenGL.MultiTextureTMUs-1] || !OGLRender.Fogs)
+            !OGLRender.PColor1 || !OGLRender.PColor2 || !OGLRender.TexCoords[OG_NUM_TMU -1] || !OGLRender.Fogs)
         {
             LOGE(INIT, "%s", error_msg);
             ReportError(error_msg);
             exit(1);
         }
-#if GLIDE3
-        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
-        RenderDrawArray = RenderDrawArrayFFP;
-#else
-        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
-        RenderAddPrimitives = RenderAddPrimitivesFFP;
-        RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesFFP;
-#endif
     }
 }
 
@@ -251,8 +228,39 @@ void RenderFree( void )
 
 void RenderReset()
 {
+    //Note: since the testing-mode in grGlideInit not always works,
+    //the shader/ffp path is inited here.
+    if (GLExt.ShaderEnabled)
+    {
+#ifdef GLIDE3
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader3x;
+        RenderDrawArray = RenderDrawArrayShader;
+#else
+        RenderAddPrimitives = RenderAddPrimitivesShader;
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesShader;
+        RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesShader;
+#endif
+    }
+    else
+    {
+#ifdef GLIDE3
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
+        RenderDrawArray = RenderDrawArrayFFP;
+#else
+        Render_Internal_DrawPrimitives = Render_Internal_DrawPrimitivesFFP;
+        RenderAddPrimitives = RenderAddPrimitivesFFP;
+        RenderDrawIndexedPrimitives = RenderDrawIndexedPrimitivesFFP;
+#endif
+    }
+
     OGLRender.VertexCount = 0;
     OGLRender.PrimitiveCount = 0;
+
+    OGLRender.Mode = -1;
+#ifdef GLIDE3
+    OGLRender.Last.Mode = -1;
+    OGLRender.Last.Count = 0;
+#endif
     OGLState::apply_all();
 }
 

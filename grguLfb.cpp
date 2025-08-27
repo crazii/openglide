@@ -478,13 +478,13 @@ struct LFBWriteMode8888 : public LFBWriteMode
             Type, Data);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 
-        if(GLExt._GL_ARB_texture_swizzle)
+        if(GLExt._GL_EXT_texture_swizzle)
             glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, LFB_RGBASwizzle[Glide.State.ColorFormat]);
     }
 
     virtual void WriteUnlock_End()
     {
-        if(GLExt._GL_ARB_texture_swizzle) //restore swizzle if the texture is shared for other use.
+        if(GLExt._GL_EXT_texture_swizzle) //restore swizzle if the texture is shared for other use.
             glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, LFB_RGBASwizzle[GR_COLORFORMAT_ABGR]);
     }
 
@@ -596,7 +596,7 @@ struct LFBWriteMode5551 : public LFBWriteMode
             glGenTextures(1, &Tex);
             glBindTexture( GL_TEXTURE_2D, Tex );
             glTexImage2D(GL_TEXTURE_2D, 0, InternalFmt, OGLFbo.ReadTexWidth, OGLFbo.ReadTexHeight, 0, Fmt, Type, NULL);
-            if(GLExt._GL_ARB_texture_swizzle)
+            if(GLExt._GL_EXT_texture_swizzle)
                 glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, Swizzle[Glide.State.ColorFormat]);
         }
 
@@ -661,8 +661,8 @@ void LFB_Open()
     memset(LFB_Data, BLUE_SCREEN, LFB_Size*sizeof(FxU16));
     memset(LFB_Backup, BLUE_SCREEN, LFB_Size*sizeof(FxU16));
 
-    if(!GLExt._GL_ARB_texture_swizzle)
-        LOGE(INIT, "GL_ARB_texture_swizzle not supported, LFB functions may not work properly.\n");
+    if(!GLExt._GL_EXT_texture_swizzle)
+        LOGE(INIT, "GL_EXT_texture_swizzle not supported, LFB functions may not work properly.\n");
 
     LFB_CurrrentWriteMode = GR_LFBWRITEMODE_565;
 
