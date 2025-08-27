@@ -54,4 +54,6 @@
 
 #define OG_TEX_PALETTE_CACHE    1
 
+#define OG_DITHER_16BIT         1
+
 #endif

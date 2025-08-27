@@ -214,7 +214,9 @@ public:
         GLenum FmtDepth = GLExt._GL_EXT_packed_depth_stencil ? GL_DEPTH_STENCIL_EXT : GL_DEPTH_COMPONENT;
         GLenum typeDepth = GLExt._GL_EXT_packed_depth_stencil ? GL_UNSIGNED_INT_24_8_EXT : GL_UNSIGNED_INT;
         
-        //TODO: always use 32bit color for alpha buffering
+        //always use 32bit color for alpha buffering
+        //also need to keep original color for dither
+        #if !OG_DITHER_16BIT
         if(Glide.ColorBits != 32)
         {
             FmtColor = internalFmtColor = GL_RGB;
@@ -223,6 +225,7 @@ public:
             FmtDepth = GL_DEPTH_COMPONENT;
             typeDepth = GL_UNSIGNED_SHORT;
         }
+        #endif
 
         glGenTextures(1, &ColorTexture);
         glBindTexture(GL_TEXTURE_2D, ColorTexture);

@@ -39,23 +39,23 @@ Only a very limit number of games are tested, including:
 * Serious Sam TFE (glide3x, with 3dfxvgl 0508, see "OpenGL ICDs" section below)
 
 ## Install and Configs
-For 32bit windows, copy the ``glide2x.dll`` and ``glide3x.dll`` to ``C:\Windows\System32\``, for 64bit windows, the folder is ``C:\Windows\SysWOW64``.
+For 32bit windows, copy the ``glide2x.dll`` and ``glide3x.dll`` to ``C:\Windows\System32\``, for 64bit windows, the folder is ``C:\Windows\SysWOW64``, for Win9x, it is ``C:\Windows\System``.
 The config file is OpenGlide.ini, on windows, it should be generated at ``C:\Users\%USERNAME%\AppData\Local\OpenGlide.ini``, after the first time you use Openglide to run 3dfx games. Please read the comments in the ini file before modify it, by default it is optimal and any changes are not recommended.  
 An installation program and a GUI config tool is planned so that you do not need to modify the ini file directly.  
 
 ### Resolution and display modes  
-The resolutions for games are recommended to set to 800x600, or 640x480, as openglide with scale it anyways. The low res settings in game helps with their GUI (HUD), the GUIs are scaled along with game resolutions, but if with high-res settings in games, they may become smaller.  
+The resolutions for games are recommended to set to 640x480, or 800x600, as openglide with scale it (with default config). The low res settings in game helps with their GUI (HUD), the GUIs are scaled along with game resolutions, but if with high-res settings in games, they may become smaller.  
   
 Openglide supports 3 display modes
 * windowed mode, no mode switch
 * desktop mode (windowed-fullscreen), no mode switch 
-* application controlled, mode switch, use the display mode being set by games
+* application controlled, mode switch, display mode set by games
 
-Windowed and desktop mode can disable mode switches, but still some game may have initial mode swtiches before loading glide dll, so a black screen still might be seen on games startup.  
+Windowed and desktop mode can disable mode switches, but still some game may have initial mode swtiches before loading glide dll, so a flash of black screen still might be seen on games startup.  
 
 Besides the display modes, openglide support 2 resolutions, which only work for non-application controlled mode.
-* original - just use original game resolution. for windowed mode, it could be a 800x600 sized & centered window, based on game settings, for desktop mode, it is a black full sreen with deskopt resolution, with game images (i.e.800x600) in the center
-* desktop - scale the game resolution to desktop resolution, with 3 resolution options: streched, integer scale, or fitted. also works for windowed mode.
+* original - use original game resolution. for windowed mode, it could be a fixed sized & centered window; for desktop mode, it is a black full sreen in desktop resolution, with game images (i.e.800x600) in the center
+* desktop - scale the game resolution to desktop resolution, with 3 resolution options: streched, integer scale, or fitted. this resolution mode also works for windowed mode (i.e. game windows are scaled with its contents).
 
 ## OpenGL ICDs
 * 3dfxgl.dll (MiniGL): tested with Counter-Strike 1.5 (Half-Life), Quake2
@@ -85,7 +85,7 @@ Diablo II is known for its bugs with 2 TMUs, however, you don't need change ``gl
 * When 3dfxvgl (0508) with glide3x used for Counter-Strike 1.5, the vertex color of scene objects are not properly set. There may be a bug in openglide or the ICD is not compatible with Counter-strike, which needs more investigation.
 * Alt+Tab or WIN+D switch may not work for some games (especially on WINE), there might be a black screen after switching. This is related to windows messages and some games may init/terminate glide window (grSstWinOpen/grSstWinClose) on some windows events (WM_SHOWWINDOW/WM_ACTIVATE etc.) in an infinite loop.
 * The extensions (Voodoo2/3 and Napalm) are not implemented.
-* LFB (Linear Frame Buffer) depth readback: 16 bit single channel (GL_RED+GL_UNSIGNED_SHORT) texture used; it may not work for legacy GPUs.
+* LFB (Linear Frame Buffer) depth readback: 16 bit single channel (GL_RED+GL_UNSIGNED_SHORT) texture used; it may not work for legacy GPUs. W buffer format readback not implemented.
 * Not all LFB lock formats are supported, currently RGB565 and RGBA8888 are tested, 1555 not tested, others not implemented.
 
 ## Build

@@ -1452,7 +1452,7 @@ const char lfb_fs_dither[]=
 "#line 10001 \n"
 "    vec2 screen_pos = texcoord0.xy / wh0.xy; \n"
 "    float bayer = bayermat[int(mod(screen_pos.x, 4.0))][int(mod(screen_pos.y, 4.0))]; \n"
-"    oColor.rgb = mix(oColor.rgb*0.8, oColor.rgb, step(vec3(bayer), oColor.rgb)); \n";
+"    oColor.rgb = oColor.rgb + 0.2*(vec3(bayer) - 0.5); \n";
 
 bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int count, int maxTexCount)
 {
@@ -1495,7 +1495,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texture_count);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FXAA %d \n", info[i].fxaa);
-        if(Glide.ColorBits < 32)
+        if(Glide.ColorBits < 32 && OG_DITHER_16BIT && GLExt._GL_EXT_framebuffer_object)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_constant_dither);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
@@ -1522,7 +1522,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         if(OG_SHADER_GAMMA_CORRECTION)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_gamma);
 
-        if(Glide.ColorBits < 32)
+        if(Glide.ColorBits < 32 && OG_DITHER_16BIT && GLExt._GL_EXT_framebuffer_object)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_dither);
         
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
