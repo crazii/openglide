@@ -1495,7 +1495,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#version 110 \n");
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define TMU %d \n", texture_count);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "#define FXAA %d \n", info[i].fxaa);
-        if(Glide.ColorBits < 32 && OG_DITHER_16BIT && GLExt._GL_EXT_framebuffer_object)
+        if(Glide.ColorBits < 32 && OG_DITHER_16BIT /*&& GLExt._GL_EXT_framebuffer_object*/) //without FBO the bandings can still be partially eliminiated
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_constant_dither);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", uniforms);
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", varyings);
@@ -1522,7 +1522,7 @@ bool OGLShader_GenPrograms(GLProgram* programs[], OGLShader_ExtInfo* info, int c
         if(OG_SHADER_GAMMA_CORRECTION)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_gamma);
 
-        if(Glide.ColorBits < 32 && OG_DITHER_16BIT && GLExt._GL_EXT_framebuffer_object)
+        if(Glide.ColorBits < 32 && OG_DITHER_16BIT /*&& GLExt._GL_EXT_framebuffer_object*/)
             sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", lfb_fs_dither);
         
         sp += snprintf(sp, buff+sizeof(buff)-sp-1, "%s\n", fs_end);
