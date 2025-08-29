@@ -39,9 +39,6 @@ static inline int BSR(int v)
 }
 #pragma warning(default:4035)
 
-#if _MSC_VER < 1944
-#define static_assert(exp) extern char neg_index[(exp)?1:-1]
-#endif
 
 #define DATA_ALIGN(n) //__declspec(align(n)) //not supported by VC6
 
@@ -61,7 +58,7 @@ static inline int BSR(int v)
 #define BSR __builtin_clzll
 #endif
 
-#define DATA_ALIGN(n) alignas(16) //C++11
+#define DATA_ALIGN(n) __attribute__((aligned(n)))
 
 #endif//__GNUC__
 
@@ -144,5 +141,10 @@ typedef void (*ExtFn)();
 
 //get path of current dll/so
 bool GetLocalPath(char* buf, unsigned int size);
+
+
+#if __cplusplus < 201103L
+#define static_assert(exp) extern char neg_index[(exp)?1:-1]
+#endif
 
 #endif //__PLATFORM_H__

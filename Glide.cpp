@@ -205,6 +205,9 @@ GLvoid APIENTRY OpenGlide_GLDebug(GLenum source, GLenum type,
 //*************************************************
 void InitOpenGL( void )
 {
+    //sync glide states to GL
+    LOGD(INIT, "start syncing glide states to GL\n");
+
     static bool debugGL = GLExt._GL_ARB_debug_output && CFG_GetInt("debug.debugOpenGL");
     if(debugGL)
     {
@@ -270,9 +273,6 @@ void InitOpenGL( void )
     int aux = -1;
     glGetIntegerv(GL_AUX_BUFFERS, &aux);
     LOGD(INIT, "GL_AUX_BUFFERS=%d\n",aux);
-
-    //sync glide states to GL
-    LOGD(INIT, "start syncing glide states to GL\n");
 
     //set states use gl functions
     OpenGL.AlphaReferenceValue = Glide.State.AlphaReferenceValue * D1OVER255;

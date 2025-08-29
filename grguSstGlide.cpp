@@ -179,7 +179,6 @@ grGlideShutdown( void )
     #else
     grSstWinClose( );
     #endif
-    DeleteAllContexts();
 
     for(int i = 0; i < OpenGL.MultiTextureTMUs; ++i)
     {
@@ -188,6 +187,8 @@ grGlideShutdown( void )
     }
     delete TexDB_Instance;
     TexDB_Instance = NULL;
+
+    DeleteAllContexts();
 
     LOGD(INIT|DONE, "grGlideShutdown done\n" );
 #if GLIDE3

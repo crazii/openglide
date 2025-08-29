@@ -166,7 +166,16 @@ void TexDB::WipeRange(FxU32 startAddress, FxU32 endAddress, const Record* ref)
                                 p_glActiveTextureARB(GL_TEXTURE0_ARB);
                         }
                     }
+
+                    #if (__cplusplus >= 201103L) || defined(_MSC_VER)
                     it = d.erase(it);
+                    #else
+                    Iter ti = it;
+                    ++ti;
+                    d.erase(it);
+                    it = ti;
+                    #endif
+
                     delete r;
                 }
                 else

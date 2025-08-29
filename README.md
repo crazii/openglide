@@ -89,7 +89,7 @@ Diablo II is known for its bugs with 2 TMUs, however, you don't need change ``gl
 * Not all LFB lock formats are supported, currently RGB565 and RGBA8888 are tested, 1555 not tested, others not implemented.
 
 ## Build
-Toolchain: mingw-w64, or llvm-mingw-msvcrt (https://github.com/mstorsjo/llvm-mingw) with pdb support, or msvc6  
+Toolchain: mingw-w64-mingw32 (msvcrt), or llvm-mingw-msvcrt (https://github.com/mstorsjo/llvm-mingw) with pdb support, or msvc6  
 
 Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects, multisamples etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, which allows to build & debug locally on Win9x.  
 For mingw, the way to build win32 dll is:

@@ -20,7 +20,7 @@
 #include <vector>
 
 #include <stdio.h>
-#ifdef _MSC_VER
+#if (__cplusplus < 201103L)
 #include <map>
 #else
 #include <unordered_map>
@@ -522,8 +522,7 @@ class ProgramDB
    struct KeywordHash
     {
         size_t operator()(const Keywords& kw) const
-#ifdef _MSC_VER
-#else
+#if (__cplusplus >= 201103L)
 			noexcept
 #endif
         {
@@ -567,7 +566,7 @@ class ProgramDB
         }
     };//KeywordHash
 
-    #ifdef _MSC_VER //msvc6
+    #if (__cplusplus < 201103L)
     typedef std::map<Keywords, GLProgram> hashed_programs;
 	#else
     typedef std::unordered_map<Keywords, GLProgram, KeywordHash> hashed_programs;

@@ -849,14 +849,13 @@ void* GetContext()
     }
 #endif
 
-
     HGLRC hrc = (HGLRC)hTLRC;
     DWORD tid;
 
     if(hrc && ((tid = GetCurrentThreadId()) != ActiveTID))
     {
         ActiveTID = tid;
-        InitOpenGL(); //sync states on threads switch
+        InitOpenGL(); //sync glide states on threads switch
     }
     return (void*)hrc;
 }
@@ -1074,8 +1073,11 @@ FxBool MakeCurrent()
     }
     LOGD(OPENGL_DEBUG|INIT, "success.\n");
 
+    ActiveTID = GetCurrentThreadId();
     if(!TransientContext && !WindowIniting)
+    {
         InitOpenGL(); //sync glide states to GL
+    }
 
     return result;
 }
