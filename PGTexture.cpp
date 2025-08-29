@@ -300,7 +300,7 @@ PGTexture::PGTexture( GrChipID_t tmu, TexDB* db )
 
 PGTexture::~PGTexture( void )
 {
-    assert(m_sampler.glsampler == 0);
+    //assert(m_sampler.glsampler == 0);
 }
 
 void PGTexture::DownloadMipMap( FxU32 startAddress, FxU32 evenOdd, GrTexInfo *info )

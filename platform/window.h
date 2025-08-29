@@ -67,6 +67,8 @@ FxBool MakeCurrent();
     { \
         if( !CreateContext() )\
             LOGE(DEFAULT, "create context failed: %s:%d\n", __FILE__, __LINE__);\
+        else \
+            MakeCurrent(); \
     } \
 }\
 

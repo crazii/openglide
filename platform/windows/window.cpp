@@ -98,6 +98,7 @@ static struct
 
 //ThreadLocal HGLRC hTLRC;
 TLS_Handle<HGLRC> hTLRC;
+static DWORD ActiveTID;
 
 static HGLRC hSharedRC;
 typedef std::set<HGLRC> ContextList;
@@ -848,7 +849,16 @@ void* GetContext()
     }
 #endif
 
-    return (void*)(HGLRC)hTLRC;
+
+    HGLRC hrc = (HGLRC)hTLRC;
+    DWORD tid;
+
+    if(hrc && ((tid = GetCurrentThreadId()) != ActiveTID))
+    {
+        ActiveTID = tid;
+        InitOpenGL(); //sync states on threads switch
+    }
+    return (void*)hrc;
 }
 
 void* CreateContext()
@@ -878,6 +888,7 @@ void* CreateContext()
             LOGD(INIT, "create debug GL context.\n");
 
         TransientContext = TRUE;
+        hTLRC = hrc;
         MakeCurrent();
         TransientContext = FALSE;
         
@@ -910,7 +921,7 @@ void* CreateContext()
     LOGD(INIT, "context %x created for tid: %x, total contexts: %u\n", hrc, GetCurrentThreadId(), context_list.size());
 
     hTLRC = hrc;
-    MakeCurrent();
+    //MakeCurrent(); //do it in ENSURE_GLCONTEXT, which is more readable.
     return (void*)hrc;
 }
 
@@ -969,12 +980,12 @@ bool DeleteContext(GrContext_t context)
             hTLRC = NULL;
 
 #if SHARED_CONTEXT
-    if(hSharedRC == hGLRC)
-    {
-        LOGD(INIT, "clear shared context %x, ", hSharedRC);
-        hSharedRC = context_list.size() ? *context_list.begin() : NULL; //all contexts are shared, any one is OK.
-        LOGD(INIT, "new shared context %x\n", hSharedRC);
-    }
+        if(hSharedRC == hGLRC)
+        {
+            LOGD(INIT, "clear shared context %x, ", hSharedRC);
+            hSharedRC = context_list.size() ? *context_list.begin() : NULL; //all contexts are shared, any one is OK.
+            LOGD(INIT, "new shared context %x\n", hSharedRC);
+        }
 #endif
 
         ret = true;
@@ -1040,9 +1051,11 @@ FxBool MakeCurrent()
     if(hrc == NULL || hDC == NULL)
     {
         LOGE(INIT, "MakeCurrent with current context/HDC NULL.\n");
-        Sleep_millisec(50); //same some CPU if frequently called
-        return 0;
+        Sleep_millisec(50); //save some CPU if frequently called
+        return FXFALSE;
     }
+    //if(wglGetCurrentContext() == hrc)
+    //    return FXTRUE;
 
     LOGD(OPENGL_DEBUG|INIT, "make current tid=%x: %x: ", GetCurrentThreadId(), hrc);
 

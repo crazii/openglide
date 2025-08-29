@@ -542,6 +542,9 @@ grSstWinClose( void )
 #endif
 {
     #ifdef GLIDE3
+    #ifdef WIN32
+    LOGD(INIT, "tid=%x ", GetCurrentThreadId());
+    #endif
     LOGD(INIT, "grSstWinClose( %x ) %d\n", context, OpenGL.WinOpen );
     if ( OpenGL.WinOpen > 1 )
     {
@@ -601,7 +604,7 @@ grSstWinClose( void )
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
     LOGD(GLIDE_DEBUG, LOG_SEPARATE );
 
-    ENSURE_GLCONTEXT(); //any context is OK. need more test (especially diferent WINE version).
+    ENSURE_GLCONTEXT();
     glBindTexture(GL_TEXTURE_2D, 0);
     TexDB_Instance->Clear( );
     LFB_Close();
