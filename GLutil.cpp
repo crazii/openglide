@@ -197,9 +197,25 @@ FxU32 GetTexSize( const int Lod, const int aspectRatio, const int format )
     return nSquareLod[ (GrTextureFormat_t)(char)format + 1 ][ ASPECT2INDEX(aspectRatio) ][ LOD2INDEX(Lod) ];
 }
 
-FX_ENTRY void FX_CALL setConfig(const char* name, const char*val)
+FX_ENTRY int FX_CALL getConfigCount(void)
 {
-    //CFG_SetInt("GL_SGIS_generate_mipmap", (flags & WRAPPER_FLAG_MIPMAPS) != 0);
+    return CFG_GetCount();
+}
+
+FX_ENTRY ConfigMeta* FX_CALL getConfig(int index)
+{
+    const char* name = NULL;
+    const char* val = NULL;
+    if( CFG_GetEntry(index, &name, &val) )
+        return CFG_GetMetadata(name);
+
+    static ConfigMeta s;
+    return &s;
+}
+
+FX_ENTRY void FX_CALL setConfig(const char* name, int val)
+{
+    CFG_SetInt(name, val);
 }
 
 //SGD2FreeRes support

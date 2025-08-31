@@ -1,0 +1,182 @@
+#include <wx/wx.h>
+#include <wx/xrc/xmlres.h>
+#include <wx/xrc/xh_all.h>
+
+#ifdef WIN32
+#include <windows.h>
+static HMODULE hGlide;
+#else
+#include <dlfcn.h>
+static void* libGlide3x;
+#endif
+
+#include "openglide_config.h"
+#include "wrapper_config.h"
+
+PFN_GLIDE_GET_VERSION pfn_grGlideGetVersion;
+FPN_GET_CONFIG_COUNT pfnGetConfigCount;
+FPN_GET_CONFIG pfnGetConfig;
+FPN_SET_CONFIG pfnSetConfig;
+
+extern void InitXmlResource();
+
+class ConfigDialog : public wxDialog
+{
+public:
+    ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& title);
+
+private:
+    wxTextCtrl* m_textCtrl;
+
+    void OnOk(wxCommandEvent& event);
+    void OnCancel(wxCommandEvent& event);
+
+    DECLARE_EVENT_TABLE()
+};
+
+BEGIN_EVENT_TABLE(ConfigDialog, wxDialog)
+    EVT_BUTTON(wxID_OK, ConfigDialog::OnOk)
+    EVT_BUTTON(wxID_CANCEL, ConfigDialog::OnCancel)
+END_EVENT_TABLE()
+
+ConfigDialog::ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& title)
+    : wxDialog(parent, id, title, wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
+{
+    char buff[256];
+    pfn_grGlideGetVersion(buff);
+    //the static build using 'OG_LIBNAME' may be mismatch if the source of dll is changed, but that of the configurator is not.
+    //this way of parsing depends on the implementation of grGlideGetVersion anyways.
+    const char* ver = strstr(buff, OG_LIBNAME);
+    if(ver)
+    {
+        ver += sizeof(OG_LIBNAME);
+        this->SetTitle( this->GetTitle() + " (wrapper version " + ver + ")");
+    }
+
+    const int BORDER = 2;
+
+    wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);
+    //banner
+    wxBitmap bmp = wxXmlResource::Get()->LoadBitmap("banner"); //embeded png in openglide-settings_rc.cpp
+    wxStaticBitmap* staticbmp = new wxStaticBitmap(this, wxID_ANY, bmp);
+    staticbmp->SetWindowStyleFlag(staticbmp->GetWindowStyleFlag()|wxBORDER_SUNKEN);
+    sizer->Add(staticbmp, 0, wxALIGN_LEFT | wxALL, BORDER);
+
+    wxGridSizer* gridsizer = new wxGridSizer(2, 0, 0); //cols, vgap, hgap
+    sizer->Add(gridsizer, 0, wxALIGN_LEFT | wxALL, BORDER);
+
+    int count = pfnGetConfigCount();
+    for(int i = 0; i < count; ++i)
+    {
+        ConfigMeta* metadata = pfnGetConfig(i);
+        if(!metadata->visible)
+            continue;
+
+        gridsizer->Add(new wxStaticText(this, wxID_ANY, metadata->display_name), 0, wxALL | wxEXPAND, BORDER);
+
+        if(metadata->boolean)
+        {
+            wxCheckBox* check = new wxCheckBox(this, i, "", wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, metadata->name);
+            check->SetValue( metadata->current_value != 0);
+            gridsizer->Add(check, 0, wxALL | wxEXPAND, BORDER);
+        }
+        else
+        {
+            wxComboBox* cb = new wxComboBox(this, i, "", wxDefaultPosition, wxDefaultSize, 0, NULL, wxCB_READONLY, wxDefaultValidator, metadata->name);
+            gridsizer->Add(cb, 0, wxALL | wxEXPAND, BORDER);
+
+            for(int j = 0; j < metadata->opt_count; ++j)
+                cb->Append(metadata->opts[j].display_name);
+
+            int choice = 0;
+            for(; choice < metadata->opt_count; ++choice)
+            {
+                if( *metadata->current_value == metadata->opts[choice].val)
+                    break;
+            }
+            cb->SetSelection(choice);
+        }
+    }
+
+    wxStdDialogButtonSizer* buttonSizer = new wxStdDialogButtonSizer();
+    buttonSizer->AddButton(new wxButton(this, wxID_OK));
+    buttonSizer->AddButton(new wxButton(this, wxID_CANCEL));
+    buttonSizer->Realize();
+    sizer->Add(buttonSizer, 0, wxALIGN_RIGHT | wxALL, 10);
+
+    SetSizerAndFit(sizer);
+    CentreOnParent(); // Center the dialog relative to its parent
+}
+
+void ConfigDialog::OnOk(wxCommandEvent& WXUNUSED(event))
+{
+    
+    wxApp::GetInstance()->Exit();
+}
+
+void ConfigDialog::OnCancel(wxCommandEvent& WXUNUSED(event))
+{
+    wxApp::GetInstance()->Exit();
+}
+
+
+class ConfigApp: public wxApp
+{
+public:
+	virtual bool OnInit();
+};
+
+IMPLEMENT_APP(ConfigApp)
+
+bool ConfigApp::OnInit()
+{
+#ifdef WIN32
+    hGlide = LoadLibrary("glide3x.dll");
+    if(!hGlide)
+    {
+        //MessageBox(NULL, "Failed to load glide3x.dll", "Error", MB_OK|MB_ICONEXCLAMATION);
+        wxMessageBox("Failed to load glide3x.dll", "Error", wxOK | wxICON_EXCLAMATION);
+        return false;
+    }
+
+    pfn_grGlideGetVersion = (PFN_GLIDE_GET_VERSION)GetProcAddress(hGlide, "_grGlideGetVersion@4");
+    pfnGetConfigCount = (FPN_GET_CONFIG_COUNT)GetProcAddress(hGlide, "_getConfigCount@0");
+    pfnGetConfig = (FPN_GET_CONFIG)GetProcAddress(hGlide, "_getConfig@4");
+    pfnSetConfig = (FPN_SET_CONFIG)GetProcAddress(hGlide, "_setConfig@8");
+#else
+    libGlide3x = dlopen("libglide3x.so", RTLD_NOW|RTLD_GLOBAL);
+    if(!libGlide3x)
+    {
+        fprintf(stderr, "Failed to load libglide3x.so");
+        wxMessageBox("Failed to load libglide3x.so", "Error", wxOK | wxICON_EXCLAMATION);
+        return false;
+    }
+
+    pfn_grGlideGetVersion = (PFN_GLIDE_GET_VERSION)dlsym(libGlide3x, "_grGlideGetVersion@4");
+    pfnGetConfigCount = (FPN_GET_CONFIG_COUNT)dlsym(libGlide3x, "_getConfigCount@0");
+    pfnGetConfig = (FPN_GET_CONFIG)dlsym(libGlide3x, "_getConfig@4");
+    pfnSetConfig = (FPN_SET_CONFIG)dlsym(libGlide3x, "_setConfig@8");
+#endif
+    if(!pfn_grGlideGetVersion || !pfnGetConfigCount || !pfnGetConfig || !pfnSetConfig)
+    {
+        fprintf(stderr, "failed to load symbol from openglide library: %x %x %x %x.\n",
+            pfn_grGlideGetVersion, pfnGetConfigCount, pfnGetConfig, pfnSetConfig);
+
+        wxMessageBox("Failed to load symbol from openglide library", "Error", wxOK | wxICON_EXCLAMATION);
+        return false;
+    }
+
+    #if 0
+    wxXmlResource::Get()->InitAllHandlers();
+    wxInitAllImageHandlers();
+    #else
+    wxXmlResource::Get()->AddHandler(new wxBitmapXmlHandler);
+    wxImage::AddHandler(new wxPNGHandler);
+    #endif
+    InitXmlResource();
+
+    ConfigDialog* dlg = new ConfigDialog(NULL, wxID_ANY, "OpenGlide settings");
+    dlg->Show(TRUE);
+    SetTopWindow(dlg);
+	return true;
+}

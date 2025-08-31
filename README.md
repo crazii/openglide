@@ -89,7 +89,12 @@ Diablo II is known for its bugs with 2 TMUs, however, you don't need change ``gl
 * Not all LFB lock formats are supported, currently RGB565 and RGBA8888 are tested, 1555 not tested, others not implemented.
 
 ## Build
-Toolchain: mingw-w64-mingw32 (msvcrt), or llvm-mingw-msvcrt (https://github.com/mstorsjo/llvm-mingw) with pdb support, or msvc6  
+Toolchain: 
+* mingw-w64-mingw32 (msvcrt), the msvcrt packages are available in Arch Linux, AUR: ``mingw-w64-headers-msvcrt`` and ``mingw-w64-crt-msvcrt`` 
+* or llvm-mingw-msvcrt (https://github.com/mstorsjo/llvm-mingw) with pdb support (non-win9x target)
+* or msvc6, free and works on WINE.
+
+Libraries: wxWidgets 2.8.10 (https://github.com/wxWidgets/wxWidgets/releases?page=4) for win32 GUI configurator. There is a pre-built wxWidget using i686-w64-mingw32 (GCC 15.1.0), you may need to build your own to avoid ABI issues if a different gcc version is used. You can use ``CPPFLAGS="-std=gnu++98 -D_mkdir=mkdir -D_rmdir=rmdir" LDFLAGS="-static-libgcc -static-libstdc++" ./configure --with-msw --enable-monolithic --host=i686-w64-mingw32 --enable-shared=no --enable-stl=no --enable-std_iostreams=no `` to configure wxWidgets.
 
 Like the orignal openglide, the code still uses OpenGL 1.1 with optional extensions (shader programs, framebuffer objects, sampler objects, multisamples etc.) to support legacy platforms (retro PCs), and the code changes mantain compatibility with VC6, which allows to build & debug locally on Win9x.  
 For mingw, the way to build win32 dll is:

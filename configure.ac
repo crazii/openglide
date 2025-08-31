@@ -49,7 +49,10 @@ AM_CONDITIONAL([BUILD_WIN32DLL], [test x"${host}" == xi686-w64-mingw32])
 
 AC_ARG_ENABLE(glide3x,AC_HELP_STRING([--enable-glide3x],[build glide3x.dll(.so)]),enable_3x=yes,enable_3x=no)
 
+AC_ARG_ENABLE(config_utility,AC_HELP_STRING([--enable-config-utility],[build config utility]),build_configurator=yes,build_configurator=no)
+
 AM_CONDITIONAL([BUILD_GLIDE3X], [test x"${enable_3x}" == xyes])
+AM_CONDITIONAL([BUILD_CONFIGURATOR], [test x"${build_configurator}" == xyes])
 
 if test x$enable_3x = xyes ; then
     CXXFLAGS="$CXXFLAGS -DGLIDE3"

@@ -332,8 +332,7 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
 
     if( OldWndProc != WndProcData->WindProcHook
         && hwnd != testmode_wnd 
-        //&& full_screen != 1
-        //&& resolution != 0
+        //&& full_screen != MODE_APP
         )
     {
         LOGD(INIT, "Set wndproc: %x\n", WndProcData->WindProcHook);
@@ -375,10 +374,9 @@ bool InitialiseOpenGLWindow(FxU wnd, int x, int y, int width, int height)
     if(hwnd != testmode_wnd)
     {
         full_screen = CFG_GetInt("mode.FullScreen");
-        int resolution = CFG_GetInt("mode.Resolution");
-        if ((full_screen == 2 || full_screen == 1 && appfullscreen))
+        if ((full_screen == MODE_DESKTOP || full_screen == MODE_APP && appfullscreen))
         {
-            if(full_screen == 2) //desktop
+            if(full_screen == MODE_DESKTOP) //desktop
             {
                 x = y = 0;
                 width = OpenGL.DesktopWidth;
@@ -615,7 +613,7 @@ void ChangeDesktopResolution(FxU32& w, FxU32& h, int fullscreen)
 {
     InitDesktopResolution();
 
-    if(full_screen == 0 || full_screen == 2) //windowed, or force desktop
+    if(full_screen == MODE_WINDOWED || full_screen == MODE_DESKTOP) //windowed, or force desktop
     {
         //check if client is in window mode (resolution not changed), if yes, don't call ResetScreenMode to avoid screen blink.
         DEVMODE m;
@@ -788,8 +786,8 @@ void* GetContext()
 
 #if !HOOK_WNDPROC || 1  //still needs this for some clients to keep to window style (caption/borders)
     //i.e. NFS2SE use ddraw fullscreen instead of ChangeDisplaySettings.
-//client may resize window after grSstWinOpen, check it
-    if ((!full_screen || full_screen == 2) && IsWindow(hWND) && !IsIconic(hWND) && !WindowIniting)
+    //client may resize window after grSstWinOpen, check it
+    if ((full_screen == MODE_WINDOWED || full_screen == MODE_DESKTOP) && IsWindow(hWND) && !IsIconic(hWND) && !WindowIniting)
     {
         static unsigned int tick = 0;
         static unsigned int lasttick = 0;

@@ -19,6 +19,7 @@
 #include "OGLShaders.h"
 #include "OGLFBO.h"
 
+#include "wrapper_config.h"
 #include "platform/clock.h"
 #include "platform/error.h"
 
@@ -69,8 +70,32 @@ void InitLib( void )
 
     CFG_Init(OG_CFGFILE, buff);
 
-    if(!LOG_Init(OG_LOGFILE))
-        exit(1);
+    //skip log (or set an alternative path) for configurator utility, as the utility may be 
+    //in a location where logs should not be written, i.e. '/usr/bin' or 'C:\Windows\System32'.
+    bool SkipLog = false;
+    if(GetGlideEnv() == ENV_CONFIGURATOR)
+    {
+        SkipLog = true;
+        #ifdef WIN32
+        GetTempPath(sizeof(buff)-1, buff);
+        int len = strlen(buff);
+        snprintf(buff+len, sizeof(buff)-1-len, "\\%s", OG_LOGFILE);
+        #else
+        snprintf(buff, sizeof(buff)-1, "/var/log/%s", OG_LOGFILE);
+        #endif
+        //printf("logpath=%s", buff);
+    }
+
+    if(SkipLog)
+    {
+        //LOG_Init(buff);
+        LOG_EnableChannel(0xFFFFFFFF, false); //disable all
+    }
+    else
+    {
+        if(!LOG_Init(OG_LOGFILE)) //log location in client directory
+            exit(1);
+    }
 
     #ifdef GLIDE3
     const char* glide_verison = "glide3x";
@@ -89,30 +114,83 @@ void InitLib( void )
 
     //NOTE: the cfg use std::set to sort the config entry alphabetically,
     //we need either: save a copy of names in cfg in adding order, or add a prefix to group them together.
-    CFG_AddInt("mode.FullScreen", "0: windowed, 1: app controlled, 2: force desktop.", 0);
-    CFG_AddInt("mode.Resolution", "0: original, 1: desktop.", 1);
-	CFG_AddInt("mode.Scale",  "scale method when Resolution=1.\n"
-        "0: don't keep aspect, just use desktop resolution, will be stretched for wide screen.\n"
-        "1: fit either desktop width or height, but not pixel perfect for wide screen, maybe 1 pixel bias.\n"
-        "2: integer scale, no precision loss", 1);
+    CFG_AddInt("mode.FullScreen", "0: windowed, 1: app controlled, 2: force desktop.", MODE_DESKTOP);
+    BEGIN_CFG_METADATA("mode.FullScreen", "Display Mode")
+        0, "Windowed",
+        1, "Application controlled",
+        2, "Fullscreen (desktop)",
+    END_CFG_METADATA();
+
+	CFG_AddInt("mode.Scale",  "scale method when mode.FullScreen is not 1.\n"
+        "0: use original resolution of app.\n"
+        "1: don't keep aspect, just use desktop resolution, will be stretched for wide screen.\n"
+        "2: fit either desktop width or height, but not pixel perfect for wide screen, maybe 1 pixel bias.\n"
+        "3: integer scale, no precision loss", SCALE_FITASPECT);
+    BEGIN_CFG_METADATA("mode.Scale", "Resolution Scale")
+        0, "None (original)",
+        1, "Streched to fullscreen",
+        2, "Keep Aspect ratio",
+        3, "Integer scale",
+    END_CFG_METADATA();
+
     CFG_AddInt("render.PrecisionFix", "Fix depth precision for 16 bit depth buffer.\n"
         "Only needed if your desktop color is 16 bit.", 1);
+
     CFG_AddInt("texture.GenMipMaps", "Generate mipmaps if games don't provide them (legacy support).\n"
-        "Disabling it may not work properly for legacy HW (2000 era) which doesn't support texture lod.", 1);
+        "Disabling it may not work properly for legacy HW (2000 era) which doesn't support texture lod.\n"
+        "Not always needed, i.e. 2D textures (2D games or game HUDs).", 0);
+    CFG_METADATA_BOOL("texture.GenMipMaps", "Generate Full Mipmaps");
+
     //CFG_AddInt("texture.IgnorePaletteChange", "", 0);
     CFG_AddInt("texture.Wrap565to5551", "Use 5551 texture format if your HW doesn't support RGB565 (legacy support).", 1);
+
     snprintf(buff, sizeof(buff)-1, "Texture memory size (MB) for ALL TMUs, range [%d-%d], recommended: %d.",OG_MIN_TMU_BUFFER, OG_MAX_TMU_BUFFER, OG_DEF_TMU_BUFFER);
     CFG_AddInt("glide.tmumemMB", buff, OG_DEF_TMU_BUFFER);
+    BEGIN_CFG_METADATA("glide.tmumemMB", "Texture Memory")
+        2, "2 MB",
+        4, "4 MB",
+        8, "8 MB",
+        16, "16 MB",
+        32, "32 MB",
+        64, "64 MB",
+    END_CFG_METADATA();
+
     snprintf(buff, sizeof(buff)-1, "Framebuffer memory size (MB), range [%d-%d], recommended: %d.", OG_MIN_FRAME_BUFFER, OG_MAX_FRAME_BUFFER, OG_DEF_FRAME_BUFFER);
     CFG_AddInt("glide.fbmemMB", buff, OG_DEF_FRAME_BUFFER);
+    BEGIN_CFG_METADATA("glide.fbmemMB", "Framebuffer Memory")
+        2, "2 MB",
+        4, "4 MB",
+        8, "8 MB",
+        16, "16 MB",
+    END_CFG_METADATA();
+
     CFG_AddInt("glide.SkipSplash", "Skip 3DFX logo on startup", 0);
+    CFG_METADATA_BOOL("glide.SkipSplash", "Skip Splash Logo");
+
     snprintf(buff, sizeof(buff)-1, "Number of TMUs, [1-%d], recommended: %d. (4 may not be recognized by games).", OG_NUM_TMU, OG_DEF_TMU);
     CFG_AddInt("glide.TMUs", buff, OG_DEF_TMU);
+    BEGIN_CFG_METADATA("glide.TMUs", "TMU Count")
+        1, "1",
+        2, "2 (recommended)",
+        3, "3",
+        4, "4 (not working for games)",
+    END_CFG_METADATA();
+
     CFG_AddInt("glide.UMA", "Enable UMA configuration, framebuffer/TMUs memory are in a unified space (glide3x only) .", 1);
+
     CFG_AddInt("debug.debugOpenGL", "Debug OpenGL by adding debug message callbacks.", 0);
+
     CFG_AddInt("render.VSync", "Enable VSync.", 1);
+    CFG_METADATA_BOOL("render.VSync", "Enable VSync");
+
     CFG_AddInt("render.AA", "Enable Anti-Aliasing. 0: disable, 1: FXAA 2: 2xMSAA 4: 4xMSAA.\n"
         "MSAA may not work well for alpha blending or 2D games.", 1);
+    BEGIN_CFG_METADATA("render.AA", "Anti-Aliasing")
+        0, "Disabled",
+        1, "FXAA",
+        2, "2x MSAA",
+        4, "4x MSAA",
+    END_CFG_METADATA();
 
     //verify existed config
     int texmem = CFG_GetInt("glide.tmumemMB", OG_DEF_TMU_BUFFER);

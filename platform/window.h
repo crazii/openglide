@@ -79,6 +79,7 @@ enum GlideEnv
     ENV_3DFXOGL,
     ENV_3DFXVGL,
     ENV_DIABLO_II,
+    ENV_CONFIGURATOR, //utility
 };
 
 GlideEnv GetGlideEnv();

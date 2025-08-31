@@ -16,6 +16,14 @@
 
 #define OG_LIBNAME              "OpenGlide"
 #define OG_LIBVERSION           "0.09"
+
+//this should be the same in makefile.am: needs unique define
+#ifdef WIN32
+#define OG_CONFIGURATOR         "openglide-settings.exe"
+#else
+#define OG_CONFIGURATOR         "openglide-settings"
+#endif
+
 #define OG_LOGFILE              OG_LIBNAME ".log"
 #define OG_CFGFILE              OG_LIBNAME ".ini"
 

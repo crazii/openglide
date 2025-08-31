@@ -73,7 +73,7 @@ static BOOL currentModeWValid;
 
 static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 {
-    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == MODE_APP);
     LOGD(HOOK_LOG, "CDS called %x %x app=%d, lpfn=%x.\n", lpDevMode, dwFlags, app_controlled, pfnCDSA);
     if(!app_controlled)
     {
@@ -120,7 +120,7 @@ static void InitEnumDisplaySettingsW()
 
 static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
 {
-    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == 1);
+    static bool app_controlled = (CFG_GetInt("mode.FullScreen") == MODE_APP);
     if(!app_controlled)
     {
         if(lpDevMode != NULL)
@@ -535,6 +535,10 @@ void SaveCurrentDisplaySettings()
 
 void HookLibrariies()
 {
+    GlideEnv env = GetGlideEnv();
+    if(env == ENV_CONFIGURATOR)
+        return;
+
     char buff[4096];
 
     if(dwModuleCount == 0)
@@ -690,6 +694,21 @@ bool GetLocalPath(char* buf, unsigned int size)
 	return true;
 }
 
+bool GetExePath(char* buf, unsigned int size)
+{
+    HMODULE hModule = NULL;
+    if (!(hModule=GetModuleHandle(NULL))) {
+        LOGD(INIT, "gmh=%x\n", GetModuleHandle(NULL));
+        return false;
+    }
+    
+    memset(buf, 0, size);
+    DWORD dwSize = GetModuleFileName(hModule, buf, size); 
+    bool result = buf[0] != '\0' && GetLastError() != ERROR_INSUFFICIENT_BUFFER && dwSize != 0 && dwSize < size;
+    buf[dwSize] = '\0';
+	return true;
+}
+
 //Note: this only works for native usage (windows/wine), not working for emulators
 GlideEnv  GetGlideEnv()
 {
@@ -716,7 +735,18 @@ GlideEnv  GetGlideEnv()
         else if(stat("Diablo II.exe", &st) == 0)
             env = ENV_DIABLO_II;
         else
+        {
             env = ENV_DEFAULT;
+            char buff[4096];
+            if(GetExePath(buff, sizeof(buff)))
+            {
+                char* p = buff + max((int)(strlen(buff)-(sizeof(OG_CONFIGURATOR)-1)), 0);
+                if(stricmp(p, OG_CONFIGURATOR) == 0)
+                {
+                    env = ENV_CONFIGURATOR;
+                }
+            }
+        }
     }
     return (GlideEnv)env;
 }

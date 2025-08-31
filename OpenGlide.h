@@ -28,6 +28,15 @@
 #define VERTEX_LAYOUT_NUM       96
 #define OGL_VER_1_1             101
 
+//readable configs
+#define MODE_WINDOWED   0 //windowed
+#define MODE_APP        1 //app-controlled
+#define MODE_DESKTOP    2 //(windowed) full screen
+#define SCALE_NONE      0
+#define SCALE_STRETCH   1
+#define SCALE_FITASPECT 2
+#define SCALE_INTEGER   3
+
 #ifdef GLIDE3
 #define GR_FOG_WITH_TABLE GR_FOG_WITH_TABLE_ON_Q
 #define GR_FOG_WITH_ITERATED_ALPHA GR_FOG_WITH_ITERATED_ALPHA_EXT

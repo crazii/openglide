@@ -9,6 +9,25 @@ else
 lib_LTLIBRARIES = libglide2x.la
 endif
 
+if BUILD_CONFIGURATOR
+
+bin_PROGRAMS = openglide-settings
+
+openglide_settings_SOURCES = openglide-settings.cpp openglide-settings_rc.cpp
+
+openglide_settings_CXXFLAGS = -I$(top_srcdir)/wx/include -I$(top_srcdir)/wx/lib_mingw_15.1.0/wx/include/msw-ansi-release-static-2.8
+
+openglide_settings_LDFLAGS = -L$(top_srcdir)/wx/lib_mingw_15.1.0
+
+openglide_settings_LDADD = -lwx_msw-2.8 -lwxexpat-2.8 -lwxpng-2.8 -lwxzlib-2.8 -lwxtiff-2.8 -lwxjpeg-2.8 -lcomdlg32 -lcomctl32 -lole32 -luuid -loleaut32
+
+#hack again, as autotools moves '-lwinpthread' out of '-static' and '-dynamic' pair.
+openglide-settings.exe:
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(openglide_settings_LDFLAGS) $(openglide_settings_LDADD) -static -lstdc++ -lwinpthread -dynamic $(LIBS) \
+		-Wl,--subsystem,windows:4.0
+
+endif #BUILD_CONFIGURATOR
+
 #############################################################################################
 # this a hack for libtool, it re-arranges LDFLAGS so we don't use it 
 if BUILD_WIN32DLL
@@ -77,8 +96,8 @@ glide3x.dll: grguDepth.o grguMisc.o grgu3df.o grguDraw.o \
 
 CLEANFILES = glide2x.dll glide3x.dll
 
-.o.cpp:
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+#.cpp.o:
+#	$(CXX) $(CXXFLAGS) -c $< -o $@
 endif
 #############################################################################################
 
@@ -125,6 +144,11 @@ PGUTexture.h \
 TexDB.h \
 OGLShaders.h \
 OGLFBO.h
+
+
+libglide3xincludedir = $(libglide2xincludedir)
+libglide3xinclude_HEADERS = $(libglide2xinclude_HEADERS)
+libglide3x_la_SOURCES = $(libglide2x_la_SOURCES) glide3x.cpp commonpb.cpp
 
 # We substitute the libtool-specific library version in configure.in.
 libglide2x_la_LDFLAGS = -no-undefined -version-info $(LIBVERSION) $(DLLFLAGS)

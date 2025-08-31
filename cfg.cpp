@@ -13,6 +13,7 @@
 
 #include "OpenGlide.h"
 #include "platform/error.h"
+#include "wrapper_config.h"
 #undef min
 #undef max
 #include <string>
@@ -39,6 +40,8 @@ struct cfg_opt
     {
         return name < rhs.name;
     }
+
+    mutable ConfigMeta metadata;
 };
 
 typedef set<cfg_opt> ConfigSet;
@@ -317,4 +320,40 @@ bool CFG_Close()
     }
     fclose(file);
     return true;
+}
+
+//**************************************************************
+//wrapper_config.h
+//**************************************************************
+
+bool CFG_SetMetadata(const char* name, const char* display_name, int count, int boolean, const ConfigMeta::ConfigValue* options)
+{
+    cfg_opt dummy;
+    dummy.name = name;
+    ConfigIter it = configs.find(dummy);
+    if(it == configs.end())
+        return false;
+
+    //store raw pointers instead of string objects
+    //this is safe if: 1.string literals are passed as paramters, and 2. the library doesn't unload when the string literal is used.
+    it->metadata.name = it->name.c_str();
+    it->metadata.display_name = display_name;
+    it->metadata.description = it->desc.c_str();
+    it->metadata.current_value = &it->ival;
+
+    it->metadata.opt_count = count;
+    memcpy(it->metadata.opts, options, sizeof(ConfigMeta::ConfigValue)*count);
+    it->metadata.visible = true;
+    it->metadata.boolean = boolean;
+    return true;
+}
+
+ConfigMeta* CFG_GetMetadata(const char* name)
+{
+    cfg_opt dummy;
+    dummy.name = name;
+    ConfigIter it = configs.find(dummy);
+    if(it == configs.end())
+        return NULL;
+    return &it->metadata;
 }

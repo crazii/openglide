@@ -142,6 +142,9 @@ typedef void (*ExtFn)();
 //get path of current dll/so
 bool GetLocalPath(char* buf, unsigned int size);
 
+//get path of current program
+bool GetExePath(char* buf, unsigned int size);
+
 
 #if __cplusplus < 201103L
 #define static_assert(exp) extern char neg_index[(exp)?1:-1]

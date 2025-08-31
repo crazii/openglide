@@ -325,7 +325,7 @@ grSstWinOpen(   FxU hwnd,
     }
 
     int cfg_fullscreen = CFG_GetInt("mode.FullScreen");
-    int resolution = CFG_GetInt("mode.Resolution");
+    int scalemode = CFG_GetInt("mode.Scale");
 
     // Initing OpenGL Window
     OpenGL.WindowWidth = Glide.WindowWidth;
@@ -340,17 +340,17 @@ grSstWinOpen(   FxU hwnd,
 	OpenGL.ScaleX = OpenGL.ScaleY = 1;
 	OpenGL.ViewOffsetX = OpenGL.ViewOffsetY = 0;
     //TODO: numbers are not readable in code, change to string?
-    if((cfg_fullscreen == 2 || cfg_fullscreen == 0) && resolution != 0) //also scale for windowed mode
+    if((cfg_fullscreen == MODE_DESKTOP || cfg_fullscreen == MODE_WINDOWED) && scalemode != SCALE_NONE) //also scale for windowed mode
     {
-        int scalemode = CFG_GetInt("mode.Scale");
         //LOGD(INIT, "scalemode=%d\n", scalemode);
 
-        if(scalemode == 0) //don't keep aspect ratio, fit whole screen
+        if(scalemode == SCALE_STRETCH) //don't keep aspect ratio, fit whole screen
         {
-            OpenGL.WindowWidth = OpenGL.DesktopWidth;   //taskbar and window borders
-            OpenGL.WindowHeight = OpenGL.DesktopHeight; //will be adjusted in GetDesktopResolution.
+            //taskbar and window borders will be adjusted in GetDesktopResolution.
+            OpenGL.WindowWidth = OpenGL.DesktopWidth;
+            OpenGL.WindowHeight = OpenGL.DesktopHeight;
         }
-        else if(scalemode == 1) //fit w or h
+        else if(scalemode == SCALE_FITASPECT) //fit w or h
         {
             FxU32 h = (float)OpenGL.DesktopWidth * (float)Glide.WindowHeight / (float)Glide.WindowWidth;
             FxU32 w = (float)OpenGL.DesktopHeight * (float)Glide.WindowWidth / (float)Glide.WindowHeight;
@@ -365,7 +365,7 @@ grSstWinOpen(   FxU hwnd,
                 OpenGL.WindowHeight = OpenGL.DesktopHeight;
             }
         }
-        else //if(scalemode == 2) //integer scale
+        else //if(scalemode == SCALE_INTEGER) //integer scale
         {
             FxU32 scale = 2;
             while(Glide.WindowWidth*scale <= OpenGL.DesktopWidth && Glide.WindowHeight*scale <= OpenGL.DesktopHeight) ++scale;
@@ -379,7 +379,7 @@ grSstWinOpen(   FxU hwnd,
     }
     OpenGL.ViewWidth = OpenGL.WindowWidth;
     OpenGL.ViewHeight = OpenGL.WindowHeight;
-    if(cfg_fullscreen == 2)
+    if(cfg_fullscreen == MODE_DESKTOP)
     {
         OpenGL.ViewOffsetX = (OpenGL.DesktopWidth-OpenGL.WindowWidth)/2;
         OpenGL.ViewOffsetY = (OpenGL.DesktopHeight-OpenGL.WindowHeight)/2;
