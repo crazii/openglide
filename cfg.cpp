@@ -293,7 +293,7 @@ const char* CFG_GetFullPath()
     return filename.c_str();
 }
 
-bool CFG_Close()
+bool CFG_Save()
 {
     FILE* file = fopen(filename.c_str(), "w");
     if(!file)
@@ -320,6 +320,11 @@ bool CFG_Close()
     }
     fclose(file);
     return true;
+}
+
+bool CFG_Close()
+{
+    return CFG_Save();
 }
 
 //**************************************************************

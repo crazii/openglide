@@ -17,6 +17,7 @@ PFN_GLIDE_GET_VERSION pfn_grGlideGetVersion;
 FPN_GET_CONFIG_COUNT pfnGetConfigCount;
 FPN_GET_CONFIG pfnGetConfig;
 FPN_SET_CONFIG pfnSetConfig;
+PFN_SAVE_CONFIG pfnSaveConfig;
 
 extern void InitXmlResource();
 
@@ -30,6 +31,7 @@ private:
 
     void OnOk(wxCommandEvent& event);
     void OnCancel(wxCommandEvent& event);
+    void Apply(wxCommandEvent& event); //parameter not used, maybe another button
 
     DECLARE_EVENT_TABLE()
 };
@@ -77,7 +79,7 @@ ConfigDialog::ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& titl
         if(metadata->boolean)
         {
             wxCheckBox* check = new wxCheckBox(this, i, "", wxDefaultPosition, wxDefaultSize, 0, wxDefaultValidator, metadata->name);
-            check->SetValue( metadata->current_value != 0);
+            check->SetValue( *metadata->current_value != 0);
             gridsizer->Add(check, 0, wxALL | wxEXPAND, BORDER);
         }
         else
@@ -108,9 +110,41 @@ ConfigDialog::ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& titl
     CentreOnParent(); // Center the dialog relative to its parent
 }
 
-void ConfigDialog::OnOk(wxCommandEvent& WXUNUSED(event))
+void ConfigDialog::Apply(wxCommandEvent& WXUNUSED(event))
 {
-    
+    int count = pfnGetConfigCount();
+    for(int i = 0; i < count; ++i)
+    {
+        ConfigMeta* metadata = pfnGetConfig(i);
+        if(!metadata->visible)
+            continue;
+        wxWindow* child = this->FindWindow(metadata->name);
+
+        if(!child) continue;
+
+        //dirty casts
+        if(metadata->boolean)
+        {
+            wxCheckBox* check = static_cast<wxCheckBox*>(child);
+            //printf("%s=%d\n", metadata->name, check->GetValue());
+            pfnSetConfig(metadata->name, check->GetValue() ? 1 : 0);
+        }
+        else
+        {
+            wxComboBox* cb = static_cast<wxComboBox*>(child);
+            int sel = cb->GetSelection();
+            int val = metadata->opts[sel].val;
+            //printf("%s=%d\n", metadata->name, val);
+            pfnSetConfig(metadata->name, val);
+        }
+    }
+    //do a explicit save incase wxApp::Exit() calls exit to destruct static objects before DLL_PROCESS_DETACH
+    pfnSaveConfig();
+}
+
+void ConfigDialog::OnOk(wxCommandEvent& event)
+{
+    this->Apply(event);
     wxApp::GetInstance()->Exit();
 }
 
@@ -143,6 +177,7 @@ bool ConfigApp::OnInit()
     pfnGetConfigCount = (FPN_GET_CONFIG_COUNT)GetProcAddress(hGlide, "_getConfigCount@0");
     pfnGetConfig = (FPN_GET_CONFIG)GetProcAddress(hGlide, "_getConfig@4");
     pfnSetConfig = (FPN_SET_CONFIG)GetProcAddress(hGlide, "_setConfig@8");
+    pfnSaveConfig = (PFN_SAVE_CONFIG)GetProcAddress(hGlide, "_saveConfig@0");
 #else
     libGlide3x = dlopen("libglide3x.so", RTLD_NOW|RTLD_GLOBAL);
     if(!libGlide3x)
@@ -156,8 +191,9 @@ bool ConfigApp::OnInit()
     pfnGetConfigCount = (FPN_GET_CONFIG_COUNT)dlsym(libGlide3x, "_getConfigCount@0");
     pfnGetConfig = (FPN_GET_CONFIG)dlsym(libGlide3x, "_getConfig@4");
     pfnSetConfig = (FPN_SET_CONFIG)dlsym(libGlide3x, "_setConfig@8");
+    pfnSaveConfig = (PFN_SAVE_CONFIG)dlsym(libGlide3x, "_saveConfig@0");
 #endif
-    if(!pfn_grGlideGetVersion || !pfnGetConfigCount || !pfnGetConfig || !pfnSetConfig)
+    if(!pfn_grGlideGetVersion || !pfnGetConfigCount || !pfnGetConfig || !pfnSetConfig || !pfnSaveConfig)
     {
         fprintf(stderr, "failed to load symbol from openglide library: %x %x %x %x.\n",
             pfn_grGlideGetVersion, pfnGetConfigCount, pfnGetConfig, pfnSetConfig);

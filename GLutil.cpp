@@ -218,6 +218,11 @@ FX_ENTRY void FX_CALL setConfig(const char* name, int val)
     CFG_SetInt(name, val);
 }
 
+FX_ENTRY void FX_CALL saveConfig()
+{
+    CFG_Save();
+}
+
 //SGD2FreeRes support
 FX_ENTRY void FX_CALL setCustomScreenSize(FxU32 width, FxU32 height)
 {

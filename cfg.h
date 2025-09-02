@@ -34,6 +34,8 @@ bool CFG_GetEntry(int index, const char** name, const char** val);
 
 const char* CFG_GetFullPath();
 
+bool CFG_Save();
+
 bool CFG_Close();
 
 #endif

@@ -42,9 +42,12 @@ FX_ENTRY ConfigMeta* FX_CALL getConfig(int index);
 
 FX_ENTRY void FX_CALL setConfig(const char* name, int val);
 
+FX_ENTRY void FX_CALL saveConfig();
+
 typedef int (FX_CALL *FPN_GET_CONFIG_COUNT)(void);
 typedef ConfigMeta* (FX_CALL *FPN_GET_CONFIG)(int);
 typedef void (FX_CALL *FPN_SET_CONFIG)(const char*, int);
+typedef void (FX_CALL *PFN_SAVE_CONFIG)(void);
 
 typedef void (FX_CALL *PFN_GLIDE_GET_VERSION)(char*); //grGlideGetVersion
 

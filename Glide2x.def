@@ -129,4 +129,5 @@ _guTexSource@4			=	guTexSource@4
 _setConfig@8			=	setConfig@8
 _getConfigCount@0       =   getConfigCount@0
 _getConfig@4            =   getConfig@4
+_saveConfig@0           =   saveConfig@0
 _setCustomScreenSize@8  =   setCustomScreenSize@8
