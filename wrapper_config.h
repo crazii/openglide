@@ -36,6 +36,10 @@ struct ConfigMeta
     }
 };
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 FX_ENTRY int FX_CALL getConfigCount(void);
 
 FX_ENTRY ConfigMeta* FX_CALL getConfig(int index);
@@ -50,6 +54,10 @@ typedef void (FX_CALL *FPN_SET_CONFIG)(const char*, int);
 typedef void (FX_CALL *PFN_SAVE_CONFIG)(void);
 
 typedef void (FX_CALL *PFN_GLIDE_GET_VERSION)(char*); //grGlideGetVersion
+
+#ifdef __cplusplus
+}
+#endif
 
 //internally used
 bool CFG_SetMetadata(const char* name, const char* display_name, int count, int boolean, const ConfigMeta::ConfigValue* options);

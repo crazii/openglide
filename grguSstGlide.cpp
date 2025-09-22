@@ -492,7 +492,7 @@ grSstWinOpen(   FxU hwnd,
 #else
     Glide.State.v3.CS = GR_WINDOW_COORDS;
     //grReset(GR_VERTEX_PARAMETER); //- some client don't set vertex layout on repeated grSstWinOpen, keep as it is.
-    Glide.v3.VLayoutDirty = TRUE;   //just mark vertex layout dirty to update attrib bindings in new context.
+    Glide.v3.VLayoutDirty = FXTRUE;   //just mark vertex layout dirty to update attrib bindings in new context.
     grDepthRange(0.0f, 1.0f);
     guGammaCorrectionRGB(1.0f, 1.0f, 1.0f);
 #endif

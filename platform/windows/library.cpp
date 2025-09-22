@@ -291,7 +291,7 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
             }
         }
 
-        if(stricmp(name, library) != 0)
+        if(strcasecmp(name, library) != 0)
         {
             ++iid;
             continue;
@@ -741,7 +741,7 @@ GlideEnv  GetGlideEnv()
             if(GetExePath(buff, sizeof(buff)))
             {
                 char* p = buff + max((int)(strlen(buff)-(sizeof(OG_CONFIGURATOR)-1)), 0);
-                if(stricmp(p, OG_CONFIGURATOR) == 0)
+                if(strcasecmp(p, OG_CONFIGURATOR) == 0)
                 {
                     env = ENV_CONFIGURATOR;
                 }

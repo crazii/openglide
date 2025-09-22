@@ -46,7 +46,7 @@ ConfigDialog::ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& titl
 {
     char buff[256];
     pfn_grGlideGetVersion(buff);
-    //the static build using 'OG_LIBNAME' may be mismatch if the source of dll is changed, but that of the configurator is not.
+    //the static build using 'OG_LIBNAME' may be mismatch if the source of dll/so is changed, but that of the configurator is not.
     //this way of parsing depends on the implementation of grGlideGetVersion anyways.
     const char* ver = strstr(buff, OG_LIBNAME);
     if(ver)
@@ -61,11 +61,15 @@ ConfigDialog::ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& titl
     //banner
     wxBitmap bmp = wxXmlResource::Get()->LoadBitmap("banner"); //embeded png in openglide-settings_rc.cpp
     wxStaticBitmap* staticbmp = new wxStaticBitmap(this, wxID_ANY, bmp);
-    staticbmp->SetWindowStyleFlag(staticbmp->GetWindowStyleFlag()|wxBORDER_SUNKEN);
-    sizer->Add(staticbmp, 0, wxALIGN_LEFT | wxALL, BORDER);
+    #ifdef __linux__
+    staticbmp->SetScaleMode(wxStaticBitmap::Scale_Fill);
+    #endif
+
+    //staticbmp->SetWindowStyleFlag(staticbmp->GetWindowStyleFlag()|wxBORDER_SUNKEN);
+    sizer->Add(staticbmp, 1, wxALL | wxEXPAND, BORDER);
 
     wxGridSizer* gridsizer = new wxGridSizer(2, 0, 0); //cols, vgap, hgap
-    sizer->Add(gridsizer, 0, wxALIGN_LEFT | wxALL, BORDER);
+    sizer->Add(gridsizer, 0, wxEXPAND | wxALL, BORDER);
 
     int count = pfnGetConfigCount();
     for(int i = 0; i < count; ++i)
@@ -106,6 +110,7 @@ ConfigDialog::ConfigDialog(wxWindow* parent, wxWindowID id, const wxString& titl
     buttonSizer->Realize();
     sizer->Add(buttonSizer, 0, wxALIGN_RIGHT | wxALL, 10);
 
+    sizer->Layout();
     SetSizerAndFit(sizer);
     CentreOnParent(); // Center the dialog relative to its parent
 }
@@ -179,19 +184,21 @@ bool ConfigApp::OnInit()
     pfnSetConfig = (FPN_SET_CONFIG)GetProcAddress(hGlide, "_setConfig@8");
     pfnSaveConfig = (PFN_SAVE_CONFIG)GetProcAddress(hGlide, "_saveConfig@0");
 #else
-    libGlide3x = dlopen("libglide3x.so", RTLD_NOW|RTLD_GLOBAL);
+    libGlide3x = dlopen("./libglide3x.so", RTLD_LAZY|RTLD_LOCAL);
+    if(!libGlide3x)
+        libGlide3x = dlopen("libglide3x.so", RTLD_LAZY|RTLD_LOCAL);
     if(!libGlide3x)
     {
-        fprintf(stderr, "Failed to load libglide3x.so");
+        fprintf(stderr, "Failed to load libglide3x.so: %s\n", dlerror());
         wxMessageBox("Failed to load libglide3x.so", "Error", wxOK | wxICON_EXCLAMATION);
         return false;
     }
 
-    pfn_grGlideGetVersion = (PFN_GLIDE_GET_VERSION)dlsym(libGlide3x, "_grGlideGetVersion@4");
-    pfnGetConfigCount = (FPN_GET_CONFIG_COUNT)dlsym(libGlide3x, "_getConfigCount@0");
-    pfnGetConfig = (FPN_GET_CONFIG)dlsym(libGlide3x, "_getConfig@4");
-    pfnSetConfig = (FPN_SET_CONFIG)dlsym(libGlide3x, "_setConfig@8");
-    pfnSaveConfig = (PFN_SAVE_CONFIG)dlsym(libGlide3x, "_saveConfig@0");
+    pfn_grGlideGetVersion = (PFN_GLIDE_GET_VERSION)dlsym(libGlide3x, "grGlideGetVersion");
+    pfnGetConfigCount = (FPN_GET_CONFIG_COUNT)dlsym(libGlide3x, "getConfigCount");
+    pfnGetConfig = (FPN_GET_CONFIG)dlsym(libGlide3x, "getConfig");
+    pfnSetConfig = (FPN_SET_CONFIG)dlsym(libGlide3x, "setConfig");
+    pfnSaveConfig = (PFN_SAVE_CONFIG)dlsym(libGlide3x, "saveConfig");
 #endif
     if(!pfn_grGlideGetVersion || !pfnGetConfigCount || !pfnGetConfig || !pfnSetConfig || !pfnSaveConfig)
     {

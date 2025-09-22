@@ -38,11 +38,12 @@ GlideEnv GetGlideEnv()
     if(env == -1)
     {
         env = ENV_DEFAULT;
+        char buff[4096];
 
         if(GetExePath(buff, sizeof(buff)))
         {
             char* p = buff + max((int)(strlen(buff)-(sizeof(OG_CONFIGURATOR)-1)), 0);
-            if(stricmp(p, OG_CONFIGURATOR) == 0)
+            if(strcasecmp(p, OG_CONFIGURATOR) == 0)
             {
                 env = ENV_CONFIGURATOR;
             }

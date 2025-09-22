@@ -2,6 +2,7 @@ dnl Setup library CURRENT, REVISION and AGE
 m4_define([LIBCUR],0)
 m4_define([LIBREV],0)
 m4_define([LIBAGE],0)
+m4_include(wxwin.m4)
 
 dnl Process this file with autoconf to produce a configure script.
 AC_INIT(libglide2x,2.LIBCUR.LIBREV)
@@ -56,6 +57,36 @@ AM_CONDITIONAL([BUILD_CONFIGURATOR], [test x"${build_configurator}" == xyes])
 
 if test x$enable_3x = xyes ; then
     CXXFLAGS="$CXXFLAGS -DGLIDE3"
+fi
+
+if test x$build_configurator = xyes ; then
+
+case "$host" in
+    *mingw32*) 
+        ;;
+    *)
+        dnl Check for WxWidgets
+        AM_OPTIONS_WXCONFIG
+        reqwx=2.8.0
+        AM_PATH_WXCONFIG($reqwx, wxWin=1)
+        if test "$wxWin" != 1; then
+            AC_MSG_ERROR([
+                wxWidgets must be installed on your system.
+
+                Please check that wx-config is in path, the directory
+                where wxWidgets libraries are installed (returned by
+                'wx-config --libs' or 'wx-config --static --libs' command)
+                is in LD_LIBRARY_PATH or equivalent variable and
+                wxWidgets version is $reqwx or above.
+                ])
+        fi
+        CPPFLAGS="$CPPFLAGS $WX_CPPFLAGS"
+        CXXFLAGS="$CXXFLAGS $WX_CXXFLAGS_ONLY"
+        CFLAGS="$CFLAGS $WX_CFLAGS_ONLY"
+        LIBS="$LIBS $WX_LIBS"
+        ;;
+esac
+
 fi
 
 AH_TEMPLATE(C_USE_SDL,[Define to use SDL library])

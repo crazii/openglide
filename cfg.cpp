@@ -55,7 +55,8 @@ static string header;
 static const char* from_int(int v)
 {
     static char buff[16];
-    itoa(v, buff, 10);
+    //itoa(v, buff, 10);
+    snprintf(buff, sizeof(buff-1), "%d", v);
     return buff;
 }
 
