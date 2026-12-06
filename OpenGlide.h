@@ -82,8 +82,8 @@ public:
             states[i]->apply_change();
         state_count = 0;
     }
-    FxU mState;
-    FxU mNew;
+    FxU32 mState;
+    FxU32 mNew;
 protected:
     static inline void add_to_list(OGLState* s)
     {
