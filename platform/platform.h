@@ -78,13 +78,13 @@ static inline int BSR(int v)
 #define FASTCALL __fastcall
 
 #define VARARGDECL(t) t _cdecl
-typedef int (__stdcall *ExtFn)();
+typedef INT_PTR (__stdcall *ExtFn)();
 
 #ifdef _MSC_VER
 typedef __int64  FxI64;
 typedef unsigned __int64 FxU64;
 typedef int FxI;
-typedef unsigned int FxU;
+typedef UINT_PTR FxU;
 #endif
 
 #define Sleep_millisec(x) Sleep(x)

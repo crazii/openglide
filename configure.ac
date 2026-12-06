@@ -46,7 +46,7 @@ AC_SUBST(SIZEOF_INT_P,$ac_cv_sizeof_int_p)
 dnl Check for the X11 library
 AC_PATH_XTRA
 
-AM_CONDITIONAL([BUILD_WIN32DLL], [test x"${host}" == xi686-w64-mingw32])
+AM_CONDITIONAL([BUILD_WIN32DLL], [test x"${host}" == xi686-w64-mingw32 -o x"${host}" == xx86_64-w64-mingw32])
 
 AC_ARG_ENABLE(glide3x,AC_HELP_STRING([--enable-glide3x],[build glide3x.dll(.so)]),enable_3x=yes,enable_3x=no)
 
