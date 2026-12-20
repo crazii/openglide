@@ -74,7 +74,7 @@ static BOOL currentModeWValid;
 static LONG WINAPI _ChangeDisplaySettingsA(DEVMODEA *lpDevMode, DWORD dwFlags)
 {
     static bool app_controlled = (CFG_GetInt("mode.FullScreen") == MODE_APP);
-    LOGD(HOOK_LOG, "CDS called %x %x app=%d, lpfn=%x.\n", lpDevMode, dwFlags, app_controlled, pfnCDSA);
+    LOGD(HOOK_LOG, "CDS called %x %x app=%d, lpfn=%p.\n", lpDevMode, dwFlags, app_controlled, pfnCDSA);
     if(!app_controlled)
     {
         if (!pfnEDSA)
@@ -141,7 +141,7 @@ static LONG WINAPI _ChangeDisplaySettingsW(DEVMODEW *lpDevMode, DWORD dwFlags)
 
 static BOOL WINAPI _EnumDisplaySettingsA(const char* lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode)
 {
-    LOGD(HOOK_LOG, "EDSA called %s %x %d lpfn=%x.\n", lpszDeviceName, lpDevMode, iModeNum, pfnCDSA);
+    LOGD(HOOK_LOG, "EDSA called %s %x %d lpfn=%p.\n", lpszDeviceName, lpDevMode, iModeNum, pfnCDSA);
     if(iModeNum == ENUM_CURRENT_SETTINGS)
     {
         if(!currentModeAValid)
@@ -184,7 +184,7 @@ static BOOL WINAPI _EnumDisplaySettingsW(const wchar_t* lpszDeviceName, DWORD iM
 
 static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
 {
-    LOGD(HOOK_LOG, "GetClientRect: hwnd=%x, gethwnd()=%x, lpfn=%x\n", hwnd, GetHWND(), pfnGetClientRect);
+    LOGD(HOOK_LOG, "GetClientRect: hwnd=%p, gethwnd()=%p, lpfn=%p\n", hwnd, GetHWND(), pfnGetClientRect);
     if(hwnd == GetHWND())
     {
         rect->left = 0;
@@ -199,7 +199,7 @@ static BOOL WINAPI _GetClientRect(HWND hwnd, RECT* rect)
 
 static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
 {
-    LOGD(HOOK_LOG, "ClientToScreen: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    LOGD(HOOK_LOG, "ClientToScreen: hwnd=%p, gethwnd()=%p\n", hwnd, GetHWND());
     //if(hwnd == GetHWND())
     if(GetHWND()) //3dfxvgl.dll created another window?
     {
@@ -211,7 +211,7 @@ static BOOL WINAPI _ClientToScreen(HWND hwnd, LPPOINT lpPoint)
 
 static BOOL WINAPI _GetWindowRect(HWND hwnd, LPRECT lpRect)
 {
-    LOGD(HOOK_LOG, "GetWindowRect: hwnd=%x, gethwnd()=%x\n", hwnd, GetHWND());
+    LOGD(HOOK_LOG, "GetWindowRect: hwnd=%p, gethwnd()=%p\n", hwnd, GetHWND());
     //if(hwnd == GetHWND())
     if(GetHWND())
     {
@@ -232,7 +232,7 @@ static BOOL WINAPI _ClipCursor(LPRECT rect)
 
 static int WINAPI _GetSystemMetrics(int index)
 {
-    LOGD(HOOK_LOG, "GetSystemMetrics: index=%d, gethwnd()=%x\n", index, GetHWND());
+    LOGD(HOOK_LOG, "GetSystemMetrics: index=%d, gethwnd()=%p\n", index, GetHWND());
 
     if((index == SM_CXSCREEN || index == SM_CYSCREEN) && GetHWND())
         return ( (index==SM_CXSCREEN) ? Glide.WindowWidth : Glide.WindowHeight);
@@ -241,13 +241,13 @@ static int WINAPI _GetSystemMetrics(int index)
 
 static int WINAPI _GetDeviceCaps(HDC hdc, int index)
 {
-    LOGD(HOOK_LOG, "GetDeviceCaps: hdc=%x index=%d\n", hdc, index);
+    LOGD(HOOK_LOG, "GetDeviceCaps: hdc=%p index=%d\n", hdc, index);
     return index == BITSPIXEL ? 16 : pfnGetDeviceCaps(hdc, index);
 }
 
 static int _DescribePixelFormat(HDC hdc, int iPixelFormat, UINT nBytes, LPPIXELFORMATDESCRIPTOR ppfd)
 {
-    LOGD(HOOK_LOG, "DescribePixelFormat: hdc=%x i=%d\n", hdc, iPixelFormat);
+    LOGD(HOOK_LOG, "DescribePixelFormat: hdc=%p i=%d\n", hdc, iPixelFormat);
 
     int ret = pfnDescribePixelFormat(hdc, iPixelFormat, nBytes, ppfd);
     if(ret != 0)
@@ -268,17 +268,17 @@ static int _DescribePixelFormat(HDC hdc, int iPixelFormat, UINT nBytes, LPPIXELF
 static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* function, FARPROC oldfunc, FARPROC newfunc)
 {       
 	PIMAGE_DOS_HEADER MZHeader = (PIMAGE_DOS_HEADER)hModule;
-	PIMAGE_NT_HEADERS NTHeader = (PIMAGE_NT_HEADERS)((LONG)MZHeader + MZHeader->e_lfanew);
+	PIMAGE_NT_HEADERS NTHeader = (PIMAGE_NT_HEADERS)((LONG_PTR)MZHeader + MZHeader->e_lfanew);
 
 	IMAGE_DATA_DIRECTORY idd = NTHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-	PIMAGE_IMPORT_DESCRIPTOR iid = (PIMAGE_IMPORT_DESCRIPTOR)((LONG)hModule + idd.VirtualAddress);
+	PIMAGE_IMPORT_DESCRIPTOR iid = (PIMAGE_IMPORT_DESCRIPTOR)((LONG_PTR)hModule + idd.VirtualAddress);
 
     int n = 0;
     char buff[4096];
 
 	while (iid->Name)
 	{
-        const char* name = (const char*)((LONG)MZHeader + iid->Name);
+        const char* name = (const char*)((LONG_PTR)MZHeader + iid->Name);
 
         //check if name is valid address
         {
@@ -297,8 +297,8 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
             continue;
         }
 
-		PIMAGE_THUNK_DATA oriThunk = (PIMAGE_THUNK_DATA)((LONG)MZHeader + iid->OriginalFirstThunk);
-		PIMAGE_THUNK_DATA Thunk = (PIMAGE_THUNK_DATA)((LONG)MZHeader + iid->FirstThunk);
+		PIMAGE_THUNK_DATA oriThunk = (PIMAGE_THUNK_DATA)((LONG_PTR)MZHeader + iid->OriginalFirstThunk);
+		PIMAGE_THUNK_DATA Thunk = (PIMAGE_THUNK_DATA)((LONG_PTR)MZHeader + iid->FirstThunk);
 
 		while (oriThunk->u1.AddressOfData != 0)
 		{
@@ -309,16 +309,16 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
 				continue;
 			}
 
-			const PIMAGE_IMPORT_BY_NAME imp = (PIMAGE_IMPORT_BY_NAME)((DWORD)MZHeader + (DWORD)oriThunk->u1.AddressOfData);
+			const PIMAGE_IMPORT_BY_NAME imp = (PIMAGE_IMPORT_BY_NAME)((DWORD_PTR)MZHeader + (DWORD_PTR)oriThunk->u1.AddressOfData);
 
 #if defined(_MSC_VER) && _MSC_VER <= 1200
 			if (Thunk->u1.Function == (ULONG*)oldfunc)
 #else
-			if (Thunk->u1.Function == (ULONG)oldfunc)
+			if (Thunk->u1.Function == (ULONG_PTR)oldfunc)
 #endif
             //if (stricmp((const char*)imp->Name, name) == 0)
 			{
-                //LOGD(INIT, "FN=%s, addr=%x,%x\n", imp->Name, Thunk->u1.Function, oldfunc);
+                //LOGD(INIT, "FN=%s, addr=%p,%p\n", imp->Name, Thunk->u1.Function, oldfunc);
 
 				MEMORY_BASIC_INFORMATION mbi;
 
@@ -332,7 +332,7 @@ static int Hook_LocalLibrary(HMODULE hModule, const char* library, const char* f
 #if defined(_MSC_VER) && _MSC_VER <= 1200
 				Thunk->u1.Function = (ULONG*)newfunc;
 #else
-				Thunk->u1.Function = (ULONG)newfunc;
+				Thunk->u1.Function = (ULONG_PTR)newfunc;
 #endif
 
                 ULONG dwDummy = 0;
@@ -398,7 +398,7 @@ static HHOOK WINAPI _SetWindowsHookExA(int idHook, HOOKPROC lpfn, HINSTANCE hmod
     if(hm) GetModuleFileName(hm, modulename, sizeof(modulename));
     #endif
 
-    LOGD(HOOK_LOG, "SetWindowsHookExA idHook=%x lpfn=%x (%s) hmod=%x, tid=%x ", idHook, lpfn, modulename, hmod, dwThreadId);
+    LOGD(HOOK_LOG, "SetWindowsHookExA idHook=%x lpfn=%p (%s) hmod=%p, tid=%x ", idHook, lpfn, modulename, hmod, dwThreadId);
     HHOOK ret;
     if(WindowsHooks.enabled)
         ret = pfnSetWindowsHookExA(idHook, lpfn, hmod, dwThreadId);
@@ -436,18 +436,18 @@ static HHOOK WINAPI _SetWindowsHookExA(int idHook, HOOKPROC lpfn, HINSTANCE hmod
     hook.dwThreadId = dwThreadId;
     hook.hhook = ret;
     hook.enabled = WindowsHooks.enabled;
-    LOGD(HOOK_LOG, "result=%x, index=%d\n", ret, index);
+    LOGD(HOOK_LOG, "result=%p, index=%d\n", ret, index);
     return (HHOOK)index;
 }
 
 static BOOL WINAPI _UnhookWindowsHookEx(HHOOK hhk)
 {
-    LOGD(HOOK_LOG, "UnhookWindowsHookEx %x ", hhk);
+    LOGD(HOOK_LOG, "UnhookWindowsHookEx %p ", hhk);
     int index = (int)hhk;
     if(index >= 0 && index < WindowsHooks.size())
     {
         WindowsHook& hook = WindowsHooks[index];
-        LOGD(HOOK_LOG, " %d - %x, enabled=%d", index, hook.hhook, hook.enabled);
+        LOGD(HOOK_LOG, " %d - %p, enabled=%d", index, hook.hhook, hook.enabled);
         if(hook.hhook && hook.enabled)
         {
             BOOL ret = pfnUnhookWindowsHookEx(hook.hhook);
@@ -471,7 +471,7 @@ void EnableWindowsHooks(BOOL enable)
             continue;
         if(enable && !hook.enabled)
         {
-            LOGD(1, "enable windows hook: %d-%x\n", i, hook.hhook);
+            LOGD(1, "enable windows hook: %d-%p\n", i, hook.hhook);
             HHOOK hhk = pfnSetWindowsHookExA(hook.idHook, hook.lpfn, hook.hModule, hook.dwThreadId);
             if(hhk)
             {
@@ -481,7 +481,7 @@ void EnableWindowsHooks(BOOL enable)
         }
         if(!enable && hook.enabled)
         {
-            LOGD(1, "disable windows hook: %d-%x\n", i, hook.hhook);
+            LOGD(1, "disable windows hook: %d-%p\n", i, hook.hhook);
             if(pfnUnhookWindowsHookEx(hook.hhook)) //DONOT clear hhook
                 hook.enabled = FALSE;
         }
@@ -585,7 +585,7 @@ void HookLibrariies()
     for(int j = 0; j < ARRAYSIZE(hooktab); ++j)
     {
         HINSTANCE curmodule = (HINSTANCE)GetModuleHandle(hooktab[j].library);
-        LOGD(HOOK_LOG, "lib: %s, handle %x function=%s\n", hooktab[j].library, curmodule, hooktab[j].function);
+        LOGD(HOOK_LOG, "lib: %s, handle %p function=%s\n", hooktab[j].library, curmodule, hooktab[j].function);
         //assert(curmodule); //should be loaded.
         if (!curmodule)
             continue;
@@ -698,7 +698,7 @@ bool GetExePath(char* buf, unsigned int size)
 {
     HMODULE hModule = NULL;
     if (!(hModule=GetModuleHandle(NULL))) {
-        LOGD(INIT, "gmh=%x\n", GetModuleHandle(NULL));
+        LOGD(INIT, "gmh=%p\n", GetModuleHandle(NULL));
         return false;
     }
     

@@ -37,6 +37,8 @@
 #include "sdk2_glidesys.h"
 #include "sdk2_sst1vid.h"
 
+#include <inttypes.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -51,7 +53,7 @@ typedef FxU8  GrAlpha_t;
 typedef FxU32 GrMipMapId_t;
 typedef FxU32 GrStipplePattern_t;
 typedef FxU8  GrFog_t;
-typedef unsigned long GrContext_t;
+typedef uintptr_t GrContext_t;
 typedef void (FX_CALL *GrProc)(void);
 
 /*
